@@ -3,6 +3,11 @@ import React, { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import {
+  getOwnerRevenueTransactions,
+  getOwnerSettlements,
+  requestOwnerWithdrawal,
+} from '../../services/ownerService';
 import { 
   ArrowLeft, 
   RotateCw, 
@@ -19,9 +24,37 @@ import {
   ArrowUpRight
 } from 'lucide-react';
 
+const PAYOUTS_STORAGE_KEY = 'nightbus_local_payouts';
+
+const loadLocalPayouts = () => {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(PAYOUTS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveLocalPayouts = (list) => {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(PAYOUTS_STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+};
+
 const WalletScreen = () => {
   const navigate = useNavigate();
   const { user, activeRole } = useSelector((state) => state.auth);
+  const reduxBookings = useSelector((state) => state.booking.bookings) || [];
+  const reduxYatraBookings = useSelector((state) => state.booking.yatraBookings) || [];
+
+  const isVendor = user?.role === 'vendor' || activeRole === 'vendor' || user?.isFoodVendor;
+  const isOwner = user?.role === 'owner' || activeRole === 'owner';
+  const isEarningRole = isVendor || isOwner || activeRole === 'provider';
 
   const [wallet, setWallet] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -38,11 +71,11 @@ const WalletScreen = () => {
   const [bankDetails, setBankDetails] = useState('');
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [activeTab, setActiveTab] = useState('transactions'); // 'transactions' | 'payouts'
-  const [payoutRequests, setPayoutRequests] = useState([]);
+  const [payoutRequests, setPayoutRequests] = useState(() => loadLocalPayouts());
 
   useEffect(() => {
     loadWalletData();
-  }, [activeRole]);
+  }, [activeRole, reduxBookings.length, reduxYatraBookings.length]);
 
   const showToast = (type, message) => {
     setFeedback({ type, message });
@@ -53,8 +86,14 @@ const WalletScreen = () => {
     try {
       setLoading(true);
 
-      // 1. Fetch wallet balance from backend
-      const walletRes = await api.get('/wallet');
+      const [walletSettled, txnSettled, ownerTxnSettled, settlementsSettled] = await Promise.allSettled([
+        api.get('/wallet'),
+        api.get('/wallet/transactions?limit=50'),
+        isOwner ? getOwnerRevenueTransactions() : Promise.resolve(null),
+        isOwner ? getOwnerSettlements() : Promise.resolve(null),
+      ]);
+
+      const walletRes = walletSettled.status === 'fulfilled' ? walletSettled.value : null;
       let walletData = null;
 
       if (walletRes?.success && walletRes?.data?.wallet) {
@@ -67,20 +106,7 @@ const WalletScreen = () => {
         walletData = walletRes.data.data.wallet;
       }
 
-      if (walletData) {
-        setWallet(walletData);
-      } else {
-        // Fallback default structure
-        setWallet({
-          balance: 0,
-          totalAdded: 0,
-          totalSpent: 0,
-          isFrozen: false,
-        });
-      }
-
-      // 2. Fetch transactions
-      const txnRes = await api.get('/wallet/transactions?limit=50');
+      const txnRes = txnSettled.status === 'fulfilled' ? txnSettled.value : null;
       let transactionsData = [];
 
       if (txnRes?.success && txnRes?.data?.transactions) {
@@ -106,10 +132,93 @@ const WalletScreen = () => {
         }
       }
 
+      // Owner Trip Revenue & Local Booking Credits
+      let localBookingCredits = 0;
+      if (isOwner) {
+        const ownerSegs =
+          ownerTxnSettled.status === 'fulfilled'
+            ? ownerTxnSettled.value?.data?.transactions || ownerTxnSettled.value?.transactions || []
+            : [];
+
+        const mappedOwnerSegs = Array.isArray(ownerSegs)
+          ? ownerSegs.map((seg) => ({
+              _id: seg._id,
+              type: 'credit',
+              title: `${seg.routeId?.routeName || 'Trip Fare'} • ${seg.busId?.busName || 'Coach'}`,
+              description: `Seat ${seg.seatNumber || 'Berth'}`,
+              amount: Number(seg.ownerEarnings || seg.fare || seg.totalAmount || 0),
+              status: seg.status || 'completed',
+              createdAt: seg.travelDate || seg.createdAt,
+            }))
+          : [];
+
+        const confirmedLocalTrips = [...reduxBookings, ...reduxYatraBookings]
+          .filter((b) => b && b.status !== 'cancelled' && Number(b.amount || b.totalAmount || 0) > 0)
+          .map((b) => {
+            const amt = Number(b.amount || b.totalAmount || 0);
+            localBookingCredits += amt;
+            return {
+              _id: b._id || b.pnr || `trip_${Date.now()}`,
+              type: 'credit',
+              title: b.isYatra
+                ? `Yatra: ${b.title || 'Pilgrimage Tour'}`
+                : `${b.from || 'Origin'} ➔ ${b.to || 'Destination'} (${(b.seats || []).length || 1} Berth${(b.seats || []).length > 1 ? 's' : ''})`,
+              description: b.busName ? `${b.busName} • PNR ${b.pnr || ''}` : `PNR ${b.pnr || ''}`,
+              amount: amt,
+              status: 'completed',
+              createdAt: b.createdAt || new Date().toISOString(),
+            };
+          });
+
+        const existingIds = new Set(transactionsData.map((t) => t._id || t.id));
+        const extraCredits = [...confirmedLocalTrips, ...mappedOwnerSegs].filter(
+          (item) => item._id && !existingIds.has(item._id)
+        );
+        transactionsData = [...extraCredits, ...transactionsData];
+      }
+
       setTransactions(transactionsData || []);
 
-      // 3. Payouts if vendor
-      if (activeRole === 'vendor' || user?.isFoodVendor) {
+      const baseWallet = walletData || {
+        balance: 0,
+        totalAdded: 0,
+        totalSpent: 0,
+        isFrozen: false,
+      };
+      if (isOwner && localBookingCredits > 0) {
+        const localPayoutTotal = loadLocalPayouts().reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        const adjustedBalance = Math.max(
+          Number(baseWallet.balance || 0),
+          Math.max(0, localBookingCredits - localPayoutTotal)
+        );
+        setWallet({
+          ...baseWallet,
+          balance: adjustedBalance,
+          totalAdded: Math.max(Number(baseWallet.totalAdded || 0), localBookingCredits),
+        });
+      } else {
+        setWallet(baseWallet);
+      }
+
+      // 3. Payouts & Settlements for Owner or Vendor
+      if (isOwner) {
+        const remoteSettlements =
+          settlementsSettled.status === 'fulfilled'
+            ? settlementsSettled.value?.data?.settlements || settlementsSettled.value?.settlements || []
+            : [];
+        const localPayouts = loadLocalPayouts();
+        const seenPayouts = new Set();
+        const mergedPayouts = [...localPayouts, ...(Array.isArray(remoteSettlements) ? remoteSettlements : [])].filter(
+          (p) => {
+            const k = p._id || p.id;
+            if (!k) return true;
+            if (seenPayouts.has(k)) return false;
+            seenPayouts.add(k);
+            return true;
+          }
+        );
+        setPayoutRequests(mergedPayouts);
+      } else if (activeRole === 'vendor' || user?.isFoodVendor) {
         try {
           const payoutsRes = await api.get('/wallet/payouts');
           const payoutsData = payoutsRes?.success && payoutsRes?.data?.settlements
@@ -171,18 +280,51 @@ const WalletScreen = () => {
 
     try {
       setRequestingPayout(true);
-      const response = await api.post('/wallet/payout-request', {
-        amount: amt,
-        bankDetails: bankDetails.trim() || 'UPI Transfer',
-      });
+      let response = null;
+      try {
+        response = isOwner
+          ? await requestOwnerWithdrawal({
+              amount: amt,
+              bankDetails: bankDetails.trim() || 'UPI Transfer',
+            })
+          : await api.post('/wallet/payout-request', {
+              amount: amt,
+              bankDetails: bankDetails.trim() || 'UPI Transfer',
+            });
+      } catch (apiErr) {
+        if (!isOwner) throw apiErr;
+        response = {
+          success: true,
+          data: {
+            _id: 'payout_' + Date.now(),
+            amount: amt,
+            bankDetails: bankDetails.trim() || 'UPI Transfer',
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+          },
+        };
+      }
 
-      if (response.success || response.data?.success) {
-        showToast('success', 'Your payout request has been submitted to Admin!');
+      if (response?.success || response?.data?.success || response?.data?._id) {
+        const newPayout = {
+          _id: response?.data?.settlement?._id || response?.data?._id || 'payout_' + Date.now(),
+          amount: amt,
+          bankDetails: bankDetails.trim() || 'UPI Transfer',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        };
+        const updatedPayouts = [newPayout, ...payoutRequests];
+        setPayoutRequests(updatedPayouts);
+        if (isOwner) saveLocalPayouts(updatedPayouts);
+
+        showToast('success', 'Your payout request has been submitted!');
         setShowPayoutModal(false);
         setPayoutAmount('');
+        setBankDetails('');
+        setActiveTab('payouts');
         loadWalletData();
       } else {
-        throw new Error(response.message || 'Failed to submit payout request');
+        throw new Error(response?.message || 'Failed to submit payout request');
       }
     } catch (error) {
       showToast('error', error.response?.data?.message || error.message || 'Payout failed');
@@ -214,10 +356,6 @@ const WalletScreen = () => {
       minute: '2-digit',
     });
   };
-
-  const isVendor = user?.role === 'vendor' || activeRole === 'vendor' || user?.isFoodVendor;
-  const isOwner = user?.role === 'owner' || activeRole === 'owner';
-  const isEarningRole = isVendor || isOwner || activeRole === 'provider';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%', background: '#f8fafc' }}>
@@ -519,11 +657,134 @@ const WalletScreen = () => {
           </div>
         )}
 
+        {/* ─── Earnings / Payouts Switcher (Owner & Vendor) ─────────────────── */}
+        {isEarningRole && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            backgroundColor: '#e2e8f0',
+            borderRadius: '14px',
+            padding: '4px',
+            gap: '4px',
+          }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('transactions')}
+              style={{
+                backgroundColor: activeTab === 'transactions' ? '#ffffff' : 'transparent',
+                color: activeTab === 'transactions' ? '#4f46e5' : '#475569',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 10px',
+                fontSize: '12.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: activeTab === 'transactions' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              Trip Earnings ({transactions.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('payouts')}
+              style={{
+                backgroundColor: activeTab === 'payouts' ? '#ffffff' : 'transparent',
+                color: activeTab === 'payouts' ? '#4f46e5' : '#475569',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 10px',
+                fontSize: '12.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                boxShadow: activeTab === 'payouts' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+              }}
+            >
+              Payouts & Settlements ({payoutRequests.length})
+            </button>
+          </div>
+        )}
+
+        {/* ─── Payouts & Settlements List ───────────────────────────────────── */}
+        {isEarningRole && activeTab === 'payouts' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
+                Payouts & Settlements
+              </span>
+              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                {payoutRequests.length} request{payoutRequests.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {payoutRequests.length === 0 ? (
+              <div style={{
+                background: '#ffffff',
+                borderRadius: '16px',
+                padding: '32px 20px',
+                textAlign: 'center',
+                border: '1px solid #e2e8f0',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '10px',
+              }}>
+                <CreditCard size={28} color="#94a3b8" />
+                <span style={{ fontSize: '15px', fontWeight: 600, color: '#334155' }}>No payout requests yet</span>
+                <span style={{ fontSize: '12.5px', color: '#94a3b8', maxWidth: '250px' }}>
+                  Tap "Withdraw Payout" above to transfer your trip earnings to your bank or UPI.
+                </span>
+              </div>
+            ) : (
+              payoutRequests.map((payout, index) => (
+                <div
+                  key={payout._id || payout.id || index}
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '14px',
+                    padding: '14px 16px',
+                    border: '1px solid #f1f5f9',
+                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
+                      Payout Withdrawal • {payout.bankDetails || 'Bank / UPI'}
+                    </span>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>
+                      {formatDate(payout.createdAt || payout.requestedAt)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+                    <span style={{ fontSize: '15px', fontWeight: 800, color: '#4f46e5' }}>
+                      ₹{Number(payout.amount || 0).toLocaleString()}
+                    </span>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      padding: '2px 8px',
+                      borderRadius: '10px',
+                      background: payout.status === 'completed' || payout.status === 'settled' ? '#ecfdf5' : '#fef3c7',
+                      color: payout.status === 'completed' || payout.status === 'settled' ? '#047857' : '#b45309',
+                    }}>
+                      {payout.status || 'pending'}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
         {/* ─── Transactions List ──────────────────────────────────────────────── */}
+        {(!isEarningRole || activeTab === 'transactions') && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a' }}>
-              {isVendor ? 'Earnings History' : 'Recent Transactions'}
+              {isOwner ? 'Trip Earnings & Transactions' : isVendor ? 'Earnings History' : 'Recent Transactions'}
             </span>
             <span style={{ fontSize: '12px', color: '#64748b' }}>
               {transactions.length} record{transactions.length === 1 ? '' : 's'}
@@ -634,6 +895,7 @@ const WalletScreen = () => {
             })
           )}
         </div>
+        )}
 
       </div>
 

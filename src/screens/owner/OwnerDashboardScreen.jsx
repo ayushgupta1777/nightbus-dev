@@ -27,6 +27,11 @@ import {
 const OwnerDashboardScreen = () => {
   const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
+  const reduxBookings = useSelector((state) => state.booking.bookings) || [];
+
+  const localTripRevenue = reduxBookings
+    .filter((b) => b && !b.isYatra && b.status !== 'cancelled')
+    .reduce((sum, b) => sum + Number(b.amount || b.totalAmount || 0), 0);
 
   const [stats, setStats] = useState({
     todayEarnings: 42800,
@@ -36,6 +41,8 @@ const OwnerDashboardScreen = () => {
     occupancyRate: '88%',
     todayBookings: 64,
   });
+
+  const displayTodayEarnings = stats.todayEarnings + localTripRevenue;
 
   const fleet = [
     { id: 'b1', name: 'Night Bus Royal Star', number: 'MP-04-NB-1122', type: 'AC Sleeper 2+1', seats: 36, status: 'On Route', route: 'Bhopal ➔ Indore' },
@@ -96,7 +103,7 @@ const OwnerDashboardScreen = () => {
               TODAY'S FLEET REVENUE
             </div>
             <div style={{ fontSize: '22px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
-              ₹{stats.todayEarnings.toLocaleString()}
+              ₹{displayTodayEarnings.toLocaleString()}
             </div>
           </div>
           <div style={{

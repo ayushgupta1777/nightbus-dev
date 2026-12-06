@@ -195,7 +195,7 @@ const BookingConfirmationScreen = () => {
       key: activeKey,
       amount: orderData?.amount || (pricing.total * 100),
       currency: orderData?.currency || 'INR',
-      name: 'Night Bus Transit Platform',
+      name: 'Night Bus',
       description: `${from} ➔ ${to} (${seats.length} Berths)`,
       image: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png',
       ...(orderId && { order_id: orderId }),

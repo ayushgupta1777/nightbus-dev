@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { setBookings } from '../../store/slices/bookingSlice';
+import { setBookings, setYatraBookings } from '../../store/slices/bookingSlice';
 import { getUserBookings, cancelBooking } from '../../services/bookingService';
 import { getMyYatraBookings } from '../../services/yatraService';
 import { 
@@ -225,6 +225,26 @@ const SEEDED_DEFAULT_YATRA = [
   },
 ];
 
+const mergeUniqueBookings = (...lists) => {
+  const seen = new Set();
+  const merged = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item) continue;
+      const key = item.pnr || item._id || item.bookingRef;
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged.sort((a, b) => {
+    const tA = new Date(a.createdAt || a.bookingDate || 0).getTime() || 0;
+    const tB = new Date(b.createdAt || b.bookingDate || 0).getTime() || 0;
+    return tB - tA;
+  });
+};
+
 const MyBookingsScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -232,14 +252,21 @@ const MyBookingsScreen = () => {
 
   const user = useSelector((state) => state.auth.user);
   const reduxBookings = useSelector((state) => state.booking.bookings) || [];
+  const reduxYatraBookings = useSelector((state) => state.booking.yatraBookings) || [];
 
-  const [activeTab, setActiveTab] = useState('bus'); // 'bus' or 'yatra'
+  const [activeTab, setActiveTab] = useState(location.state?.defaultTab || 'bus'); // 'bus' or 'yatra'
   const [filter, setFilter] = useState('all'); // 'all', 'confirmed', 'completed', 'cancelled'
   const [rawBookings, setRawBookings] = useState([]);
-  const [yatraBookings, setYatraBookings] = useState(SEEDED_DEFAULT_YATRA);
+  const [backendYatraBookings, setBackendYatraBookings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selectedQRBooking, setSelectedQRBooking] = useState(null);
   const [liveTrackingTour, setLiveTrackingTour] = useState(null);
+
+  useEffect(() => {
+    if (location.state?.defaultTab) {
+      setActiveTab(location.state.defaultTab);
+    }
+  }, [location.state?.defaultTab]);
 
   useEffect(() => {
     loadAllBookings();
@@ -253,9 +280,10 @@ const MyBookingsScreen = () => {
     if (userId) {
       try {
         const res = await getUserBookings(userId);
-        if (res && res.bookings && Array.isArray(res.bookings) && res.bookings.length > 0) {
-          setRawBookings(res.bookings);
-          dispatch(setBookings(res.bookings));
+        const fetchedBus = res?.bookings || res?.data?.bookings || (Array.isArray(res?.data) ? res.data : []);
+        if (Array.isArray(fetchedBus) && fetchedBus.length > 0) {
+          setRawBookings(fetchedBus);
+          dispatch(setBookings(fetchedBus));
         }
       } catch (e) {
         console.warn('Backend booking sync note:', e);
@@ -264,8 +292,10 @@ const MyBookingsScreen = () => {
       // 2. Fetch Yatra Bookings from backend
       try {
         const yRes = await getMyYatraBookings();
-        if (yRes && yRes.success && Array.isArray(yRes.data) && yRes.data.length > 0) {
-          setYatraBookings(yRes.data);
+        const fetchedYatra = Array.isArray(yRes?.data) ? yRes.data : [];
+        if (yRes?.success && fetchedYatra.length > 0) {
+          setBackendYatraBookings(fetchedYatra);
+          dispatch(setYatraBookings(fetchedYatra));
         }
       } catch (e) {}
     }
@@ -273,12 +303,11 @@ const MyBookingsScreen = () => {
     setLoading(false);
   };
 
-  // Combine and normalize bookings
-  const combinedList = rawBookings.length > 0 
-    ? rawBookings 
-    : reduxBookings.length > 0 
-    ? reduxBookings 
-    : SEEDED_DEFAULT_BOOKINGS;
+  // Combine local/Redux + backend bookings (keep newly booked tickets visible even if backend sync lagged)
+  const localBusOnly = reduxBookings.filter((b) => !b?.isYatra);
+  const localYatraFromBusSlice = reduxBookings.filter((b) => b?.isYatra);
+  const mergedBusBookings = mergeUniqueBookings(localBusOnly, rawBookings);
+  const combinedList = mergedBusBookings.length > 0 ? mergedBusBookings : SEEDED_DEFAULT_BOOKINGS;
 
   const normalizedBusBookings = combinedList
     .map(normalizeBusBooking)
@@ -289,7 +318,10 @@ const MyBookingsScreen = () => {
     return b.status === filter;
   });
 
-  const normalizedYatraBookings = yatraBookings.map((y) => {
+  const mergedYatraList = mergeUniqueBookings(reduxYatraBookings, localYatraFromBusSlice, backendYatraBookings);
+  const effectiveYatraList = mergedYatraList.length > 0 ? mergedYatraList : SEEDED_DEFAULT_YATRA;
+
+  const normalizedYatraBookings = effectiveYatraList.map((y) => {
     const rawStatus = (y.status || 'confirmed').toLowerCase();
     const end = parseTripDateTime(y.endDate || y.startDate);
     const isPast = end && end.getTime() < new Date().getTime();
@@ -581,13 +613,13 @@ const MyBookingsScreen = () => {
                 </div>
 
                 {/* Schedule & Berths */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#475569', fontWeight: 600 }}>
                     <Calendar size={14} color="#6366f1" />
                     <span>{booking.travelDate} at {booking.departureTime}</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                     <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Berths:</span>
                     {booking.seats.map((s) => (
                       <span
@@ -606,6 +638,15 @@ const MyBookingsScreen = () => {
                     ))}
                   </div>
                 </div>
+
+                {booking.passengers?.[0]?.name && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: '#475569', fontWeight: 600 }}>
+                    <Users size={13} color="#6366f1" />
+                    <span>
+                      {booking.passengers.map((p) => `${p.name}${p.age ? ` (${p.age})` : ''}`).join(', ')}
+                    </span>
+                  </div>
+                )}
 
                 {/* Action Buttons */}
                 <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
@@ -876,6 +917,11 @@ const MyBookingsScreen = () => {
                       <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                         {city} • {count} Pilgrim{count > 1 ? 's' : ''} ({yatra.mealPreference ? yatra.mealPreference.toUpperCase() : 'SATVIK VEG'})
                       </div>
+                      {Array.isArray(yatra.passengers) && yatra.passengers.length > 0 && (
+                        <div style={{ fontSize: '11px', color: '#475569', fontWeight: 600, marginTop: '3px' }}>
+                          {yatra.passengers.map((p) => `${p.name}${p.age ? ` (${p.age})` : ''}`).join(', ')}
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ textAlign: 'right' }}>

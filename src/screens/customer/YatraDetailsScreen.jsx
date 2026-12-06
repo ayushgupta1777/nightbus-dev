@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
 import { RAZORPAY_KEY_ID } from '../../config';
-import { addBooking } from '../../store/slices/bookingSlice';
+import { addYatraBooking } from '../../store/slices/bookingSlice';
 import confetti from 'canvas-confetti';
 import { 
   ArrowLeft, 
@@ -229,7 +229,7 @@ const YatraDetailsScreen = () => {
           key: RAZORPAY_KEY_ID,
           amount: totalAmount * 100,
           currency: 'INR',
-          name: 'Night Bus Yatra Corridors',
+          name: 'Night Bus',
           description: `${pkg.title} (${passengers.length} Pilgrims)`,
           image: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png',
           prefill: {
@@ -240,9 +240,15 @@ const YatraDetailsScreen = () => {
           handler: async function (response) {
             bookingPayload.paymentId = response.razorpay_payment_id;
             try {
-              await bookYatraPackage(bookingPayload);
+              await bookYatraPackage({
+                ...bookingPayload,
+                paymentMethod: 'razorpay',
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              });
             } catch (e) {}
-            dispatch(addBooking(bookingPayload));
+            dispatch(addYatraBooking(bookingPayload));
             setBookingSuccess(bookingPayload);
             setShowBookingModal(false);
             setBookingLoading(false);
@@ -265,9 +271,12 @@ const YatraDetailsScreen = () => {
     // Direct simulated confirmation
     setTimeout(async () => {
       try {
-        await bookYatraPackage(bookingPayload);
+        await bookYatraPackage({
+          ...bookingPayload,
+          paymentMethod: paymentMethod === 'wallet' ? 'wallet' : 'razorpay',
+        });
       } catch (e) {}
-      dispatch(addBooking(bookingPayload));
+      dispatch(addYatraBooking(bookingPayload));
       setBookingSuccess(bookingPayload);
       setShowBookingModal(false);
       setBookingLoading(false);
@@ -351,7 +360,7 @@ const YatraDetailsScreen = () => {
           </div>
 
           <button
-            onClick={() => navigate('/my-bookings')}
+            onClick={() => navigate('/my-bookings', { state: { defaultTab: 'yatra' } })}
             style={{
               width: '100%',
               backgroundColor: '#4f46e5',

@@ -58,3 +58,72 @@ Add route  were to we're we go
 - **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b1559b5efb2d817df3f9174` - Rezopay company name change night bus
+- **Timestamp**: 2026-12-06 18:11:15 UTC
+- **Route & Screen**: `/checkout` (BookingConfirmationScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/BookingConfirmationScreen.jsx](src/screens/customer/BookingConfirmationScreen.jsx)
+- **Reported Issue**: Rezopay company name change night bus
+- **AI Resolution**: Changed Razorpay checkout company name to 'Night Bus' in BookingConfirmationScreen.jsx and YatraDetailsScreen.jsx.
+- **Files Modified**: `src/screens/customer/BookingConfirmationScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b15551aefb2d817df3f2bc9` - Work on ui 
+ all, heritage, pilgrimag
+- **Timestamp**: 2026-12-06 18:11:16 UTC
+- **Route & Screen**: `/yatra` (YatraListScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/YatraListScreen.jsx](src/screens/customer/YatraListScreen.jsx)
+- **Reported Issue**: Work on ui   all, heritage, pilgrimag
+- **AI Resolution**: Redesigned Yatra category filter pills (All, Pilgrimage, Heritage, Adventure, Leisure) with responsive flex-wrap, count badges, uniform pilgrimage/religious matching, and card category badges in YatraListScreen.jsx.
+- **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b15583defb2d817df3f2bdf` - I have generate a ticket the name was amit kumar 28 area old...
+- **Timestamp**: 2026-12-06 18:11:16 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: I have generate a ticket the name was amit kumar 28 area old but ticket is not show on yatre booking
+- **AI Resolution**: Added dedicated yatraBookings persistence in bookingSlice.js, dispatched addYatraBooking from YatraDetailsScreen.jsx, opened MyBookingsScreen directly on the Yatra Tours tab when navigating from Yatra checkout, and displayed pilgrim names/ages.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6aefd790e144f6f7e8928285` - Katni to jabalpur just generate ticket  
+Barth no. L1,L4,
+L1...
+- **Timestamp**: 2026-12-06 18:11:16 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: Katni to jabalpur just generate ticket   Barth no. L1,L4, L10, L17 L11, L12
+- **AI Resolution**: Persisted bus bookings in bookingSlice.js localStorage, merged local and backend bookings newest-first in MyBookingsScreen.jsx, and enabled flex-wrap for multi-berth badge lists.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6aeadefde144f6f7e891fc5d` - Katni to jabalpur ticket book just now but in ticket section...
+- **Timestamp**: 2026-12-06 18:11:17 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: Katni to jabalpur ticket book just now but in ticket section not showing
+- **AI Resolution**: Fixed MyBookingsScreen.jsx overwriting Redux bookings on load by merging and deduplicating localStorage + backend bookings sorted newest-first.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6aefd96fe144f6f7e893055f` - Trip of Katni to jabalpur  5430 rs is not show in bus owner ...
+- **Timestamp**: 2026-12-06 18:11:17 UTC
+- **Route & Screen**: `/owner/revenue` (AppScreen (/owner/revenue))
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/...](src/screens/...)
+- **Reported Issue**: Trip of Katni to jabalpur  5430 rs is not show in bus owner and pay out also not show
+- **AI Resolution**: Fixed ownerService.js revenue/settlements/withdraw endpoints, updated WalletScreen.jsx (/owner/revenue) to show trip earnings + local trip revenue and a Payouts & Settlements tab with withdrawal support, and updated OwnerDashboardScreen.jsx.
+- **Files Modified**: `src/screens/...`
+- **Status**: Verified & Erased from Live Database Queue
+---

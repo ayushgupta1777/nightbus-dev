@@ -41,8 +41,20 @@ export const scheduleTrip = async (tripData) => {
   return await api.post('/trips', tripData);
 };
 
-export const getOwnerRevenue = async () => {
-  return await api.get('/bus-owner/revenue');
+export const getOwnerRevenue = async (period = '30days') => {
+  return await api.get(`/bus-owner/analytics/revenue?period=${period}`);
+};
+
+export const getOwnerRevenueTransactions = async () => {
+  return await api.get('/bus-owner/analytics/transactions');
+};
+
+export const getOwnerSettlements = async () => {
+  return await api.get('/bus-owner/settlements');
+};
+
+export const requestOwnerWithdrawal = async (data) => {
+  return await api.post('/bus-owner/wallet/withdraw', data);
 };
 
 export const getOwnerStaff = async () => {

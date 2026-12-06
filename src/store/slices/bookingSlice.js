@@ -1,12 +1,48 @@
 // ==================== src/store/slices/bookingSlice.js ====================
 import { createSlice } from '@reduxjs/toolkit';
 
+const BUS_BOOKINGS_STORAGE_KEY = 'nightbus_local_bookings';
+const YATRA_BOOKINGS_STORAGE_KEY = 'nightbus_local_yatra_bookings';
+
+const loadStoredList = (key) => {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveStoredList = (key, list) => {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    // Ignore storage quota errors in restricted environments
+  }
+};
+
+const dedupeBookings = (list) => {
+  const seen = new Set();
+  return list.filter((item) => {
+    if (!item) return false;
+    const key = item.pnr || item._id || item.bookingRef;
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 const bookingSlice = createSlice({
   name: 'booking',
   initialState: {
     selectedSeats: [],
     bookingDetails: null,
-    bookings: [],
+    bookings: loadStoredList(BUS_BOOKINGS_STORAGE_KEY),
+    yatraBookings: loadStoredList(YATRA_BOOKINGS_STORAGE_KEY),
     isLoading: false,
     error: null,
   },
@@ -27,10 +63,31 @@ const bookingSlice = createSlice({
       state.bookingDetails = action.payload;
     },
     addBooking: (state, action) => {
-      state.bookings.unshift(action.payload);
+      const payload = action.payload;
+      if (!payload) return;
+      if (payload.isYatra) {
+        state.yatraBookings = dedupeBookings([payload, ...state.yatraBookings]);
+        saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
+      } else {
+        state.bookings = dedupeBookings([payload, ...state.bookings]);
+        saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
+      }
+    },
+    addYatraBooking: (state, action) => {
+      const payload = action.payload;
+      if (!payload) return;
+      state.yatraBookings = dedupeBookings([payload, ...state.yatraBookings]);
+      saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     setBookings: (state, action) => {
-      state.bookings = action.payload;
+      const incoming = Array.isArray(action.payload) ? action.payload : [];
+      state.bookings = dedupeBookings([...state.bookings, ...incoming]);
+      saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
+    },
+    setYatraBookings: (state, action) => {
+      const incoming = Array.isArray(action.payload) ? action.payload : [];
+      state.yatraBookings = dedupeBookings([...state.yatraBookings, ...incoming]);
+      saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     setLoading: (state, action) => {
       state.isLoading = action.payload;
@@ -51,7 +108,9 @@ export const {
   toggleSeat,
   setBookingDetails,
   addBooking,
+  addYatraBooking,
   setBookings,
+  setYatraBookings,
   setLoading,
   setError,
   clearBooking,

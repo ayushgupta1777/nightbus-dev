@@ -21,11 +21,29 @@ import {
 
 const FILTERS = [
   { label: 'All', value: '' },
-  { label: '🕌 Religious', value: 'religious' },
-  { label: '⛰️ Adventure', value: 'adventure' },
+  { label: '🕌 Pilgrimage', value: 'pilgrimage' },
   { label: '🏛️ Heritage', value: 'heritage' },
+  { label: '⛰️ Adventure', value: 'adventure' },
   { label: '🌴 Leisure', value: 'leisure' },
 ];
+
+const matchesCategoryFilter = (pkgCategory, filterValue) => {
+  if (!filterValue) return true;
+  const cat = (pkgCategory || '').toLowerCase();
+  if (filterValue === 'pilgrimage') {
+    return cat === 'pilgrimage' || cat === 'religious';
+  }
+  return cat === filterValue;
+};
+
+const getCategoryBadgeLabel = (pkgCategory) => {
+  const cat = (pkgCategory || '').toLowerCase();
+  if (cat === 'religious' || cat === 'pilgrimage') return '🕌 Pilgrimage';
+  if (cat === 'heritage') return '🏛️ Heritage';
+  if (cat === 'adventure') return '⛰️ Adventure';
+  if (cat === 'leisure') return '🌴 Leisure';
+  return '✨ Tour';
+};
 
 const DEFAULT_YATRAS = [
   {
@@ -111,7 +129,7 @@ const YatraListScreen = () => {
   useEffect(() => {
     let list = [...packages];
     if (activeFilter) {
-      list = list.filter((p) => p.category === activeFilter);
+      list = list.filter((p) => matchesCategoryFilter(p.category, activeFilter));
     }
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -218,32 +236,51 @@ const YatraListScreen = () => {
       {/* ── Category Filters Row ────────────────────────────────────────── */}
       <div style={{
         display: 'flex',
+        flexWrap: 'wrap',
         gap: '8px',
         padding: '14px 16px 8px',
-        overflowX: 'auto',
-        scrollbarWidth: 'none',
       }}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            onClick={() => setActiveFilter(f.value)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '20px',
-              fontSize: '12px',
-              fontWeight: 800,
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: activeFilter === f.value ? '#4f46e5' : '#ffffff',
-              color: activeFilter === f.value ? '#ffffff' : '#64748b',
-              boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
-              whiteSpace: 'nowrap',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
+        {FILTERS.map((f) => {
+          const isActive = activeFilter === f.value;
+          const count = f.value
+            ? packages.filter((p) => matchesCategoryFilter(p.category, f.value)).length
+            : packages.length;
+          return (
+            <button
+              key={f.value || 'all'}
+              type="button"
+              onClick={() => setActiveFilter(f.value)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 13px',
+                borderRadius: '20px',
+                fontSize: '12px',
+                fontWeight: 800,
+                border: isActive ? '1.5px solid #4f46e5' : '1.5px solid #e2e8f0',
+                cursor: 'pointer',
+                backgroundColor: isActive ? '#4f46e5' : '#ffffff',
+                color: isActive ? '#ffffff' : '#334155',
+                boxShadow: isActive ? '0 3px 10px rgba(79, 70, 229, 0.24)' : '0 1px 3px rgba(0, 0, 0, 0.04)',
+                whiteSpace: 'nowrap',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span>{f.label}</span>
+              <span style={{
+                backgroundColor: isActive ? 'rgba(255, 255, 255, 0.25)' : '#f1f5f9',
+                color: isActive ? '#ffffff' : '#64748b',
+                padding: '1px 6px',
+                borderRadius: '10px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+              }}>
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* ── Yatra Packages List ─────────────────────────────────────────── */}
@@ -312,7 +349,7 @@ const YatraListScreen = () => {
                       fontWeight: 800,
                       textTransform: 'capitalize',
                     }}>
-                      {item.category === 'religious' ? '🕌 Religious' : item.category === 'adventure' ? '⛰️ Adventure' : '✨ Tour'}
+                      {getCategoryBadgeLabel(item.category)}
                     </span>
                   </div>
 
