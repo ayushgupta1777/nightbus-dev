@@ -43,3 +43,7 @@ This document tracks all QA issues reported during testing (manual and automated
 - **Status**: Verified & Erased from Live Database Queue
 
 ---
+
+
+
+tghat    will aculay  gaon start   righat so  why you are  say inthat  athat  on     journy  statuse shoudl be perfect like  yet  to  strt  an d   if  dta that come   to    perlt statuse chnage   and also  add more  few dta like  for  netc   one  week   add  ayatat  for  every dat y  that will  stsrat  for  somwher so that we can stet that    
