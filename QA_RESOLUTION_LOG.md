@@ -47,3 +47,14 @@ This document tracks all QA issues reported during testing (manual and automated
 
 
 tghat    will aculay  gaon start   righat so  why you are  say inthat  athat  on     journy  statuse shoudl be perfect like  yet  to  strt  an d   if  dta that come   to    perlt statuse chnage   and also  add more  few dta like  for  netc   one  week   add  ayatat  for  every dat y  that will  stsrat  for  somwher so that we can stet that    
+### [HIGH] Ticket `6aefd89ae144f6f7e89282d4` - Register new coach 
+Add route  were to we're we go
+- **Timestamp**: 2026-12-06 18:03:01 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/BusManagementScreen.jsx](src/screens/owner/BusManagementScreen.jsx)
+- **Reported Issue**: Register new coach  Add route  were to we're we go
+- **AI Resolution**: Added Primary Route (From origin, To destination, Departure Time, Arrival Time) fields to the Register New Coach modal in BusManagementScreen.jsx, synced Coach Type seat counts, and generated outbound/return corridors from the entered route instead of hardcoding Bhopal ISBT.
+- **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

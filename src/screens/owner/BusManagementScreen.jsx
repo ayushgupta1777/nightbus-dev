@@ -452,7 +452,7 @@ const BusManagementScreen = () => {
   const [searchManifestQuery, setSearchManifestQuery] = useState('');
 
   // New Coach Registration Form
-  const [newBus, setNewBus] = useState({
+  const INITIAL_NEW_BUS = {
     busName: '',
     chassisNumber: '',
     busType: 'AC Sleeper 2+1',
@@ -461,7 +461,12 @@ const BusManagementScreen = () => {
     amenities: ['WiFi', 'Charging Port', 'Blanket'],
     homeDepotCity: 'Bhopal',
     homeDepotPincode: '462001',
-  });
+    routeFrom: '',
+    routeTo: '',
+    departureTime: '21:30',
+    arrivalTime: '06:00',
+  };
+  const [newBus, setNewBus] = useState(INITIAL_NEW_BUS);
 
   // Helper to get active schedule config for any bus on a date
   const getScheduleConfig = (bus, dateStr) => {
@@ -1967,27 +1972,33 @@ const BusManagementScreen = () => {
 
             <form onSubmit={(e) => {
               e.preventDefault();
-              if (!newBus.busName.trim() || !newBus.chassisNumber.trim()) return;
+              const from = newBus.routeFrom.trim();
+              const to = newBus.routeTo.trim();
+              if (!newBus.busName.trim() || !newBus.chassisNumber.trim() || !from || !to) return;
+              const fare = Number(newBus.fare) || 899;
+              const depTime = newBus.departureTime || '21:30';
+              const arrTime = newBus.arrivalTime || '06:00';
               const created = {
                 _id: 'b_' + Date.now(),
                 busName: newBus.busName.trim(),
                 chassisNumber: newBus.chassisNumber.trim().toUpperCase(),
                 busType: newBus.busType,
                 totalSeats: Number(newBus.totalSeats),
-                fare: Number(newBus.fare) || 899,
+                fare,
                 isActive: true,
                 amenities: newBus.amenities,
-                homeDepot: { city: newBus.homeDepotCity, pincode: newBus.homeDepotPincode },
+                homeDepot: { city: from, pincode: newBus.homeDepotPincode },
                 corridors: [
                   {
                     id: 'c1',
-                    name: `${newBus.homeDepotCity} ⇄ Bhopal`,
-                    outbound: { from: `${newBus.homeDepotCity} Stand`, to: 'Bhopal ISBT', departureTime: '21:30', arrivalTime: '06:00', fare: Number(newBus.fare) || 899 },
-                    return: { from: 'Bhopal ISBT', to: `${newBus.homeDepotCity} Stand`, departureTime: '22:00', arrivalTime: '06:30', fare: Number(newBus.fare) || 899 },
+                    name: `${from} ⇄ ${to}`,
+                    outbound: { from, to, departureTime: depTime, arrivalTime: arrTime, fare },
+                    return: { from: to, to: from, departureTime: depTime, arrivalTime: arrTime, fare },
                   }
                 ]
               };
               setBuses([created, ...buses]);
+              setNewBus(INITIAL_NEW_BUS);
               setShowAddModal(false);
             }} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
@@ -2034,6 +2045,119 @@ const BusManagementScreen = () => {
                 />
               </div>
 
+              {/* ─── Primary Route (Where From -> Where To) ─── */}
+              <div style={{
+                backgroundColor: '#f8fafc',
+                border: '1.5px solid #e2e8f0',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#3730a3', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <MapPin size={13} />
+                    <span>Primary Route (Where to Where)</span>
+                  </span>
+                  {newBus.routeFrom.trim() && newBus.routeTo.trim() && (
+                    <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#4f46e5', backgroundColor: '#eef2ff', padding: '2px 7px', borderRadius: '6px' }}>
+                      {newBus.routeFrom.trim()} ⇄ {newBus.routeTo.trim()}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      From (Origin)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Bhopal ISBT"
+                      value={newBus.routeFrom}
+                      onChange={(e) => setNewBus({ ...newBus, routeFrom: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '9px',
+                        fontSize: '13px',
+                        marginTop: '3px',
+                        boxSizing: 'border-box',
+                        backgroundColor: '#ffffff',
+                      }}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      To (Destination)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Indore Radisson"
+                      value={newBus.routeTo}
+                      onChange={(e) => setNewBus({ ...newBus, routeTo: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '9px 10px',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '9px',
+                        fontSize: '13px',
+                        marginTop: '3px',
+                        boxSizing: 'border-box',
+                        backgroundColor: '#ffffff',
+                      }}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      Departure Time
+                    </label>
+                    <input
+                      type="time"
+                      value={newBus.departureTime}
+                      onChange={(e) => setNewBus({ ...newBus, departureTime: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '9px',
+                        fontSize: '13px',
+                        marginTop: '3px',
+                        boxSizing: 'border-box',
+                        backgroundColor: '#ffffff',
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      Arrival Time
+                    </label>
+                    <input
+                      type="time"
+                      value={newBus.arrivalTime}
+                      onChange={(e) => setNewBus({ ...newBus, arrivalTime: e.target.value })}
+                      style={{
+                        width: '100%',
+                        padding: '8px 10px',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '9px',
+                        fontSize: '13px',
+                        marginTop: '3px',
+                        boxSizing: 'border-box',
+                        backgroundColor: '#ffffff',
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
@@ -2041,7 +2165,15 @@ const BusManagementScreen = () => {
                   </label>
                   <select
                     value={newBus.busType}
-                    onChange={(e) => setNewBus({ ...newBus, busType: e.target.value })}
+                    onChange={(e) => {
+                      const busType = e.target.value;
+                      const seatMap = {
+                        'AC Sleeper 2+1': 36,
+                        'Multi-Axle Volvo Sleeper': 40,
+                        'Push-Back AC Seater': 45,
+                      };
+                      setNewBus({ ...newBus, busType, totalSeats: seatMap[busType] || 36 });
+                    }}
                     style={{
                       width: '100%',
                       padding: '10px 12px',
