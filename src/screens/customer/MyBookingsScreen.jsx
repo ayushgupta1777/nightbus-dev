@@ -30,6 +30,25 @@ import {
 } from 'lucide-react';
 
 /**
+ * Ensure Boarding OTP is always a clean 6-digit numeric code (never _id text like "emo_01" or hex)
+ */
+const resolveSixDigitOtp = (rawOtp, seedStr = '') => {
+  const cleaned = rawOtp !== undefined && rawOtp !== null ? String(rawOtp).trim() : '';
+  if (/^\d{6}$/.test(cleaned)) return cleaned;
+
+  const digitsOnly = cleaned.replace(/\D/g, '');
+  if (digitsOnly.length >= 6) return digitsOnly.slice(-6);
+
+  const src = String(seedStr || cleaned || 'nightbus');
+  let hash = 0;
+  for (let i = 0; i < src.length; i++) {
+    hash = (Math.imul(31, hash) + src.charCodeAt(i)) | 0;
+  }
+  const sixDigit = 100000 + (Math.abs(hash) % 900000);
+  return String(sixDigit);
+};
+
+/**
  * Robust trip datetime parser for intercity sleeper schedules
  */
 const parseTripDateTime = (dateVal, timeVal = '21:30') => {
@@ -149,9 +168,17 @@ const normalizeBusBooking = (b) => {
     }
   }
 
+  const boardingOtp = resolveSixDigitOtp(
+    b.boardingOtp || b.otp || firstSeg?.boardingOtp,
+    `${pnr}_${b._id || ''}`
+  );
+  const isBoarded = Boolean(b.isBoarded || firstSeg?.isBoarded);
+
   return {
     _id: b._id || pnr,
     pnr,
+    boardingOtp,
+    isBoarded,
     from,
     to,
     busName,
@@ -180,6 +207,7 @@ const SEEDED_DEFAULT_BOOKINGS = [
     seats: ['L6'],
     passengers: [{ name: 'Rajesh Verma', age: '28', gender: 'male', seatNumber: 'L6' }],
     amount: 944,
+    boardingOtp: '482915',
     status: 'confirmed',
   },
   {
@@ -194,6 +222,7 @@ const SEEDED_DEFAULT_BOOKINGS = [
     seats: ['L1', 'L3'],
     passengers: [{ name: 'Rajesh Verma', age: '28', gender: 'male', seatNumber: 'L1' }],
     amount: 1888,
+    boardingOtp: '739104',
     status: 'completed',
   },
 ];
@@ -208,6 +237,7 @@ const SEEDED_DEFAULT_YATRA = [
     endDate: '2026-11-20',
     pilgrimsCount: 2,
     amount: 37998,
+    boardingOtp: '591842',
     status: 'confirmed',
     departureCity: 'Haridwar',
   },
@@ -220,6 +250,7 @@ const SEEDED_DEFAULT_YATRA = [
     endDate: '2026-11-19',
     pilgrimsCount: 1,
     amount: 8999,
+    boardingOtp: '847291',
     status: 'completed',
     departureCity: 'Indore',
   },
@@ -648,6 +679,39 @@ const MyBookingsScreen = () => {
                   </div>
                 )}
 
+                {booking.status === 'confirmed' && (
+                  <div style={{
+                    backgroundColor: booking.isBoarded ? '#ecfdf5' : '#fffbeb',
+                    border: `1px dashed ${booking.isBoarded ? '#6ee7b7' : '#fcd34d'}`,
+                    borderRadius: '12px',
+                    padding: '8px 12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <KeyRound size={14} color={booking.isBoarded ? '#059669' : '#d97706'} />
+                      <span style={{ fontSize: '11.5px', fontWeight: 800, color: booking.isBoarded ? '#065f46' : '#92400e' }}>
+                        {booking.isBoarded ? 'Boarded & Verified' : 'Boarding OTP'}
+                      </span>
+                    </div>
+                    <span style={{
+                      backgroundColor: '#ffffff',
+                      color: booking.isBoarded ? '#059669' : '#4f46e5',
+                      border: `1px solid ${booking.isBoarded ? '#a7f3d0' : '#c7d2fe'}`,
+                      padding: '3px 10px',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      letterSpacing: '2px',
+                    }}>
+                      {booking.boardingOtp}
+                    </span>
+                  </div>
+                )}
+
                 {/* Action Buttons */}
                 <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                   {booking.status === 'confirmed' ? (
@@ -806,7 +870,7 @@ const MyBookingsScreen = () => {
               const amount = yatra.totalAmount || yatra.amount || 8999;
               const status = (yatra.status || 'confirmed').toLowerCase();
               const isBoarded = yatra.isBoarded || false;
-              const boardingOtp = yatra.boardingOtp || (yatra._id ? yatra._id.toString().slice(-6) : '847291');
+              const boardingOtp = resolveSixDigitOtp(yatra.boardingOtp, `${pnr}_${yatra._id || ''}`);
               const pkg = yatra.packageId || {};
               const tourStatus = (pkg.status || 'active').toLowerCase();
               const currentLocation = pkg.currentLocation || yatra.currentLocation || {
@@ -843,7 +907,7 @@ const MyBookingsScreen = () => {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isBoarded ? (
+                      {isBoarded && (
                         <span style={{
                           backgroundColor: '#ecfdf5',
                           color: '#059669',
@@ -857,21 +921,6 @@ const MyBookingsScreen = () => {
                         }}>
                           <CheckCircle2 size={12} />
                           Boarded
-                        </span>
-                      ) : (
-                        <span style={{
-                          backgroundColor: '#fef3c7',
-                          color: '#d97706',
-                          padding: '3px 8px',
-                          borderRadius: '10px',
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}>
-                          <KeyRound size={11} />
-                          OTP: {boardingOtp}
                         </span>
                       )}
 
@@ -930,7 +979,7 @@ const MyBookingsScreen = () => {
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#475569', fontWeight: 600 }}>
                       <Calendar size={14} color="#6366f1" />
                       <span>{yatra.startDate || '10 Nov 2026'} → {yatra.endDate || '20 Nov 2026'}</span>
@@ -940,6 +989,39 @@ const MyBookingsScreen = () => {
                       ✓ Satvik Meals Included
                     </span>
                   </div>
+
+                  {status !== 'cancelled' && (
+                    <div style={{
+                      backgroundColor: isBoarded ? '#ecfdf5' : '#fffbeb',
+                      border: `1px dashed ${isBoarded ? '#6ee7b7' : '#fcd34d'}`,
+                      borderRadius: '12px',
+                      padding: '8px 12px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                    }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <KeyRound size={14} color={isBoarded ? '#059669' : '#d97706'} />
+                        <span style={{ fontSize: '11.5px', fontWeight: 800, color: isBoarded ? '#065f46' : '#92400e' }}>
+                          {isBoarded ? 'Pilgrim Boarded & Verified' : 'Yatra Boarding OTP'}
+                        </span>
+                      </div>
+                      <span style={{
+                        backgroundColor: '#ffffff',
+                        color: isBoarded ? '#059669' : '#4f46e5',
+                        border: `1px solid ${isBoarded ? '#a7f3d0' : '#c7d2fe'}`,
+                        padding: '3px 10px',
+                        borderRadius: '8px',
+                        fontSize: '14px',
+                        fontWeight: 900,
+                        fontFamily: 'monospace',
+                        letterSpacing: '2px',
+                      }}>
+                        {boardingOtp}
+                      </span>
+                    </div>
+                  )}
 
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                     <button

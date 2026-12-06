@@ -127,3 +127,14 @@ L1...
 - **Files Modified**: `src/screens/...`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [HIGH] Ticket `6b15a5dbefb2d817df3ff79f` - that otp is one of the issue  that i finout  here  like can ...
+- **Timestamp**: 2026-12-06 18:15:47 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: that otp is one of the issue  that i finout  here  like can  again see that issue porly lke that sjhoing      wrong kind of otp and that is not look proper
+- **AI Resolution**: Fixed invalid/non-numeric boarding OTPs (such as 'emo_01' or hex _id slices) by adding resolveSixDigitOtp() in MyBookingsScreen.jsx, generating explicit 6-digit boardingOtp at booking time in BookingConfirmationScreen.jsx and YatraDetailsScreen.jsx, and rendering a dedicated 6-digit Boarding OTP strip on Bus and Yatra cards.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

@@ -200,9 +200,11 @@ const YatraDetailsScreen = () => {
 
     const totalAmount = pkg.pricePerPerson * passengers.length;
     const pnrNumber = 'YT' + Math.floor(10000000 + Math.random() * 90000000);
+    const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
     const bookingPayload = {
       pnr: pnrNumber,
+      boardingOtp,
       isYatra: true,
       packageId: pkg._id,
       title: pkg.title,

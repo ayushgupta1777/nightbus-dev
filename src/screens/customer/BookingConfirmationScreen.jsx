@@ -78,8 +78,10 @@ const BookingConfirmationScreen = () => {
 
   const finalizeBooking = async (paymentRefId, method, razorpayResponse = null) => {
     const pnrNumber = 'NB' + Math.floor(10000000 + Math.random() * 90000000);
+    const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const bookingPayload = {
       pnr: pnrNumber,
+      boardingOtp,
       busId: bus._id || 'bus_demo_101',
       busName: bus.operatorName || 'Night Bus Royal Star',
       busNumber: bus.busNumber || 'MP-04-NB-1122',
