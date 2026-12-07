@@ -138,3 +138,25 @@ L1...
 - **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [HIGH] Ticket `6b16816cefb2d817df410f9e` - Their in save button
+- **Timestamp**: 2026-12-07 10:04:38 UTC
+- **Route & Screen**: `/owner/routes/builder` (SmartRouteBuilderScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **Reported Issue**: Their in save button
+- **AI Resolution**: Added a top header Save Route button, sticky bottom Save Action Bar, explicit validation toast feedback, and Edit & Save actions on existing corridor cards in SmartRouteBuilderScreen.jsx.
+- **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b168134efb2d817df410f9b` - Complete the full setup of bus route setting
+- **Timestamp**: 2026-12-07 10:04:39 UTC
+- **Route & Screen**: `/owner/routes/builder` (SmartRouteBuilderScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **Reported Issue**: Complete the full setup of bus route setting
+- **AI Resolution**: Completed full bus route settings in SmartRouteBuilderScreen.jsx and ownerService.js: added Assigned Coach/Bus selector, editable Total Distance and Rate/KM, Operating Days (Mon-Sun + Daily/Weekdays/Weekends presets), Schedule Type, Multi-Round trip departures, Manual Approval toggle, Auto-Create Return Corridor option, Sort KM for stops, and full route editing.
+- **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

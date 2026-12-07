@@ -1,7 +1,7 @@
 // ==================== src/screens/owner/SmartRouteBuilderScreen.jsx (ROUTE CREATION, LISTING & DELETION ENGINE) ====================
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { getOwnerRoutes, createRoute, deleteRoute, updateRouteStatus } from '../../services/ownerService';
+import { getOwnerRoutes, getOwnerBuses, createRoute, updateRoute, deleteRoute, updateRouteStatus } from '../../services/ownerService';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -26,8 +26,20 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Layers,
-  X
+  X,
+  Save,
+  Calendar,
+  ShieldCheck,
+  SlidersHorizontal
 } from 'lucide-react';
+
+const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const DEFAULT_FLEET_BUSES = [
+  { _id: 'b1', busName: 'Night Bus Royal Star', chassisNumber: 'MP-04-NB-1122', busType: 'AC Sleeper 2+1' },
+  { _id: 'b2', busName: 'Night Bus Gold Line', chassisNumber: 'MP-09-NB-5544', busType: 'Multi-Axle Volvo Sleeper' },
+  { _id: 'b3', busName: 'Night Bus Express Cruiser', chassisNumber: 'MP-20-NB-7788', busType: 'Push-Back AC Sleeper' },
+];
 
 const INITIAL_CORRIDORS = [
   {
@@ -157,7 +169,12 @@ const SmartRouteBuilderScreen = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'paused'
 
-  // Route Form State (Builder)
+  // Fleet Buses for Coach Assignment
+  const [fleetBuses, setFleetBuses] = useState(DEFAULT_FLEET_BUSES);
+
+  // Route Form State (Builder & Full Route Settings)
+  const [editingRouteId, setEditingRouteId] = useState(null);
+  const [selectedBusId, setSelectedBusId] = useState('b1');
   const [routeName, setRouteName] = useState('Bhopal - Indore Direct Overnight');
   const [sourceCity, setSourceCity] = useState('Bhopal');
   const [sourceTerminal, setSourceTerminal] = useState('ISBT Terminal');
@@ -165,7 +182,14 @@ const SmartRouteBuilderScreen = () => {
   const [destinationTerminal, setDestinationTerminal] = useState('Vijay Nagar Bus Port');
   const [departureTime, setDepartureTime] = useState('21:30');
   const [arrivalTime, setArrivalTime] = useState('06:00');
+  const [distanceKm, setDistanceKm] = useState(194);
   const [baseFare, setBaseFare] = useState(899);
+  const [pricePerKm, setPricePerKm] = useState(4.5);
+  const [scheduleType, setScheduleType] = useState('daily'); // 'daily' | 'specific-days' | 'on-demand'
+  const [operatingDays, setOperatingDays] = useState([...DAYS_OF_WEEK]);
+  const [rounds, setRounds] = useState([{ startTime: '21:30', roundLabel: 'Night Express' }]);
+  const [requiresManualApproval, setRequiresManualApproval] = useState(false);
+  const [autoGenerateReturn, setAutoGenerateReturn] = useState(false);
 
   const [intermediateStops, setIntermediateStops] = useState([
     { stopName: 'Mandideep Toll Bypass', km: 22, haltMins: 5, fare: 150, type: 'pickup' },
@@ -175,6 +199,7 @@ const SmartRouteBuilderScreen = () => {
 
   const [loading, setLoading] = useState(false);
   const [notification, setNotification] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Delete Confirmation Modal State
   const [routeToDelete, setRouteToDelete] = useState(null);
@@ -186,22 +211,40 @@ const SmartRouteBuilderScreen = () => {
     } catch {}
   }, [routes]);
 
-  // Load online routes if available
+  // Load online routes & buses if available
   useEffect(() => {
-    const fetchRoutes = async () => {
+    const fetchData = async () => {
+      try {
+        const bRes = await getOwnerBuses();
+        const remoteBuses = bRes?.data?.buses || bRes?.buses || [];
+        if (Array.isArray(remoteBuses) && remoteBuses.length > 0) {
+          setFleetBuses(remoteBuses);
+        }
+      } catch {
+        // Keep seeded fleet buses
+      }
+
       try {
         const res = await getOwnerRoutes();
-        if (res && res.success && Array.isArray(res.routes) && res.routes.length > 0) {
-          // Merge with unique IDs
-          const normalized = res.routes.map(r => ({
+        const remoteRoutes = res?.routes || res?.data?.routes || [];
+        if (res?.success && Array.isArray(remoteRoutes) && remoteRoutes.length > 0) {
+          const normalized = remoteRoutes.map(r => ({
             _id: r._id,
             name: r.name || r.routeName || `${r.fromStop?.name || 'Origin'} - ${r.toStop?.name || 'Destination'}`,
-            source: { city: r.fromStop?.city || r.source?.city || 'Bhopal', terminal: r.fromStop?.name || r.source?.terminal || 'ISBT' },
-            destination: { city: r.toStop?.city || r.destination?.city || 'Indore', terminal: r.toStop?.name || r.destination?.terminal || 'Stand' },
+            busId: r.busId?._id || r.busId || 'b1',
+            busName: r.busId?.busName || r.busName || 'Night Bus Royal Star',
+            busNumber: r.busId?.chassisNumber || r.busNumber || 'MP-04-NB-1122',
+            source: { city: r.fromStop?.city || r.fromLocation?.name || r.source?.city || 'Bhopal', terminal: r.fromStop?.name || r.source?.terminal || 'ISBT' },
+            destination: { city: r.toStop?.city || r.toLocation?.name || r.destination?.city || 'Indore', terminal: r.toStop?.name || r.destination?.terminal || 'Stand' },
             departureTime: r.schedule?.[0]?.departureTime || r.departureTime || '21:30',
             arrivalTime: r.schedule?.[0]?.arrivalTime || r.arrivalTime || '06:00',
             baseFare: r.basePrice || r.baseFare || 899,
-            distanceKm: r.distance || 194,
+            pricePerKm: r.pricePerKm || 4.5,
+            distanceKm: r.totalDistance || r.distance || 194,
+            days: Array.isArray(r.days) && r.days.length > 0 ? r.days : [...DAYS_OF_WEEK],
+            scheduleType: r.scheduleType || 'daily',
+            rounds: Array.isArray(r.rounds) && r.rounds.length > 0 ? r.rounds : [{ startTime: r.departureTime || '21:30', roundLabel: 'Primary Trip' }],
+            requiresManualApproval: Boolean(r.requiresManualApproval),
             status: r.status || (r.isActive ? 'active' : 'paused'),
             intermediateStops: r.stops || [],
           }));
@@ -215,15 +258,22 @@ const SmartRouteBuilderScreen = () => {
         // Fallback to local storage state
       }
     };
-    fetchRoutes();
+    fetchData();
   }, []);
 
   const showToast = (msg) => {
+    setErrorMsg('');
     setNotification(msg);
-    setTimeout(() => setNotification(''), 3000);
+    setTimeout(() => setNotification(''), 3500);
+  };
+
+  const showError = (msg) => {
+    setErrorMsg(msg);
+    setTimeout(() => setErrorMsg(''), 4000);
   };
 
   const applyPreset = (preset) => {
+    setEditingRouteId(null);
     setRouteName(preset.name);
     setSourceCity(preset.sourceCity);
     setSourceTerminal(preset.sourceTerminal);
@@ -232,70 +282,231 @@ const SmartRouteBuilderScreen = () => {
     setDepartureTime(preset.departureTime);
     setArrivalTime(preset.arrivalTime);
     setBaseFare(preset.baseFare);
-    setIntermediateStops([...preset.stops]);
+    const lastStopKm = preset.stops?.[preset.stops.length - 1]?.km;
+    setDistanceKm(lastStopKm ? Math.round(Number(lastStopKm) + 30) : 194);
+    setRounds([{ startTime: preset.departureTime, roundLabel: 'Night Express' }]);
+    setIntermediateStops(preset.stops.map(s => ({ ...s })));
+  };
+
+  const startNewRoute = () => {
+    setEditingRouteId(null);
+    setAutoGenerateReturn(false);
+    setActiveTab('create');
+  };
+
+  const handleEditRoute = (route) => {
+    setEditingRouteId(route._id);
+    setSelectedBusId(route.busId || fleetBuses[0]?._id || 'b1');
+    setRouteName(route.name || `${route.source?.city || ''} - ${route.destination?.city || ''}`);
+    setSourceCity(route.source?.city || '');
+    setSourceTerminal(route.source?.terminal || '');
+    setDestinationCity(route.destination?.city || '');
+    setDestinationTerminal(route.destination?.terminal || '');
+    setDepartureTime(route.departureTime || '21:30');
+    setArrivalTime(route.arrivalTime || '06:00');
+    setDistanceKm(Number(route.distanceKm) || 194);
+    setBaseFare(Number(route.baseFare) || 899);
+    setPricePerKm(Number(route.pricePerKm) || 4.5);
+    setScheduleType(route.scheduleType || 'daily');
+    setOperatingDays(Array.isArray(route.days) && route.days.length > 0 ? [...route.days] : [...DAYS_OF_WEEK]);
+    setRounds(
+      Array.isArray(route.rounds) && route.rounds.length > 0
+        ? route.rounds.map(r => ({ ...r }))
+        : [{ startTime: route.departureTime || '21:30', roundLabel: 'Primary Trip' }]
+    );
+    setRequiresManualApproval(Boolean(route.requiresManualApproval));
+    setIntermediateStops(
+      Array.isArray(route.intermediateStops)
+        ? route.intermediateStops.map(s => ({
+            stopName: s.stopName || s.name || '',
+            km: s.km ?? s.cumDistance ?? '',
+            haltMins: s.haltMins ?? s.stopDuration ?? 10,
+            fare: s.fare ?? '',
+            type: s.type || 'pickup',
+          }))
+        : []
+    );
+    setAutoGenerateReturn(false);
+    setErrorMsg('');
+    setActiveTab('create');
+  };
+
+  const toggleDay = (day) => {
+    setScheduleType('specific-days');
+    setOperatingDays(prev =>
+      prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
+    );
+  };
+
+  const applyDaysPreset = (presetType) => {
+    setScheduleType(presetType === 'daily' ? 'daily' : 'specific-days');
+    if (presetType === 'daily') setOperatingDays([...DAYS_OF_WEEK]);
+    else if (presetType === 'weekdays') setOperatingDays(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+    else if (presetType === 'weekends') setOperatingDays(['Sat', 'Sun']);
+  };
+
+  const handleAddRound = () => {
+    setRounds(prev => [...prev, { startTime: '08:00', roundLabel: `Trip #${prev.length + 1}` }]);
+  };
+
+  const handleUpdateRound = (idx, field, val) => {
+    setRounds(prev => prev.map((r, i) => (i === idx ? { ...r, [field]: val } : r)));
+  };
+
+  const handleRemoveRound = (idx) => {
+    if (rounds.length <= 1) return;
+    setRounds(prev => prev.filter((_, i) => i !== idx));
   };
 
   const handleAddStop = () => {
-    setIntermediateStops([
-      ...intermediateStops,
+    setIntermediateStops(prev => [
+      ...prev,
       { stopName: '', km: '', haltMins: 10, fare: '', type: 'pickup' },
     ]);
   };
 
   const handleRemoveStop = (index) => {
-    const updated = intermediateStops.filter((_, idx) => idx !== index);
-    setIntermediateStops(updated);
+    setIntermediateStops(prev => prev.filter((_, idx) => idx !== index));
   };
 
   const handleStopChange = (index, field, value) => {
-    const updated = [...intermediateStops];
-    updated[index][field] = value;
-    setIntermediateStops(updated);
+    setIntermediateStops(prev =>
+      prev.map((stop, idx) => (idx === index ? { ...stop, [field]: value } : stop))
+    );
   };
 
-  const calculateDuration = () => {
+  const handleSortStopsByKm = () => {
+    setIntermediateStops(prev =>
+      [...prev].sort((a, b) => (Number(a.km) || 0) - (Number(b.km) || 0))
+    );
+  };
+
+  const calculateDurationMins = () => {
     try {
       const [depH, depM] = departureTime.split(':').map(Number);
       const [arrH, arrM] = arrivalTime.split(':').map(Number);
       let diffMins = (arrH * 60 + arrM) - (depH * 60 + depM);
       if (diffMins < 0) diffMins += 24 * 60;
-      const h = Math.floor(diffMins / 60);
-      const m = diffMins % 60;
-      return `${h}h ${m > 0 ? `${m}m` : ''} duration`;
+      return diffMins || 510;
     } catch {
-      return '8h 30m duration';
+      return 510;
     }
   };
 
-  // Create & Save New Route
+  const calculateDuration = () => {
+    const diffMins = calculateDurationMins();
+    const h = Math.floor(diffMins / 60);
+    const m = diffMins % 60;
+    return `${h}h ${m > 0 ? `${m}m` : ''} duration`;
+  };
+
+  // Create or Save Updated Route
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
+    setErrorMsg('');
+
+    if (!routeName.trim() || !sourceCity.trim() || !destinationCity.trim()) {
+      showError('Please fill in Route Name, Source City, and Destination City.');
+      return;
+    }
+    if (operatingDays.length === 0 && scheduleType !== 'on-demand') {
+      showError('Please select at least one operating day.');
+      return;
+    }
+    const cleanedStops = intermediateStops
+      .filter(s => (s.stopName || '').trim().length > 0)
+      .map(s => ({
+        ...s,
+        stopName: s.stopName.trim(),
+        km: Number(s.km) || 0,
+        haltMins: Number(s.haltMins) || 5,
+        fare: Number(s.fare) || 0,
+      }));
+
     setLoading(true);
 
-    const newRouteId = 'rt_' + Date.now();
-    const newRouteObj = {
-      _id: newRouteId,
+    const assignedBus = fleetBuses.find(b => b._id === selectedBusId) || fleetBuses[0] || {};
+    const targetId = editingRouteId || ('rt_' + Date.now());
+    const parsedDistance = Math.max(1, Number(distanceKm) || 194);
+    const parsedBaseFare = Math.max(50, Number(baseFare) || 899);
+    const parsedPricePerKm = Math.max(0.5, Number(pricePerKm) || 4.5);
+
+    const routeObj = {
+      _id: targetId,
       name: routeName.trim(),
-      source: { city: sourceCity.trim(), terminal: sourceTerminal.trim() },
-      destination: { city: destinationCity.trim(), terminal: destinationTerminal.trim() },
+      busId: assignedBus._id || selectedBusId || 'b1',
+      busName: assignedBus.busName || 'Night Bus Royal Star',
+      busNumber: assignedBus.chassisNumber || 'MP-04-NB-1122',
+      source: { city: sourceCity.trim(), terminal: sourceTerminal.trim() || `${sourceCity.trim()} Stand` },
+      destination: { city: destinationCity.trim(), terminal: destinationTerminal.trim() || `${destinationCity.trim()} Stand` },
       departureTime,
       arrivalTime,
-      baseFare: Number(baseFare),
-      distanceKm: Math.round(150 + Math.random() * 250),
-      status: 'active',
-      intermediateStops: [...intermediateStops],
+      baseFare: parsedBaseFare,
+      pricePerKm: parsedPricePerKm,
+      distanceKm: parsedDistance,
+      days: [...operatingDays],
+      scheduleType,
+      rounds: rounds.filter(r => r.startTime).map(r => ({ ...r })),
+      requiresManualApproval,
+      status: editingRouteId ? (routes.find(r => r._id === editingRouteId)?.status || 'active') : 'active',
+      intermediateStops: cleanedStops,
     };
 
-    try {
-      await createRoute(newRouteObj);
-    } catch {}
+    const apiPayload = {
+      routeName: routeObj.name,
+      busId: routeObj.busId,
+      fromLocation: { name: routeObj.source.city, district: routeObj.source.terminal },
+      toLocation: { name: routeObj.destination.city, district: routeObj.destination.terminal },
+      totalDistance: parsedDistance,
+      estimatedDuration: calculateDurationMins(),
+      basePrice: parsedBaseFare,
+      pricePerKm: parsedPricePerKm,
+      days: routeObj.days,
+      scheduleType: routeObj.scheduleType,
+      departureTime,
+      rounds: routeObj.rounds,
+      requiresManualApproval,
+      stops: cleanedStops.map((s, idx) => ({
+        name: s.stopName,
+        sequence: idx + 1,
+        cumDistance: s.km,
+        stopDuration: s.haltMins,
+        stopType: s.type === 'food' ? 'major' : 'minor',
+      })),
+    };
 
-    // Add to list and persist
-    setRoutes(prev => [newRouteObj, ...prev]);
-    showToast(`🎉 Route "${newRouteObj.name}" created and published!`);
+    if (editingRouteId) {
+      try {
+        await updateRoute(editingRouteId, apiPayload);
+      } catch {}
+      setRoutes(prev => prev.map(r => (r._id === editingRouteId ? routeObj : r)));
+      showToast(`✅ Route settings saved for "${routeObj.name}"!`);
+      setEditingRouteId(null);
+    } else {
+      try {
+        await createRoute(apiPayload);
+      } catch {}
+
+      const newItems = [routeObj];
+      if (autoGenerateReturn) {
+        newItems.push({
+          ...routeObj,
+          _id: 'rt_ret_' + (Date.now() + 1),
+          name: `${routeObj.destination.city} - ${routeObj.source.city} Return Express`,
+          source: { ...routeObj.destination },
+          destination: { ...routeObj.source },
+          intermediateStops: [...cleanedStops].reverse(),
+        });
+      }
+      setRoutes(prev => [...newItems, ...prev]);
+      showToast(
+        autoGenerateReturn
+          ? `🎉 Outbound & Return corridors saved for "${routeObj.name}"!`
+          : `🎉 Route "${routeObj.name}" saved & published!`
+      );
+    }
+
     setLoading(false);
-
-    // Switch to All Routes list view so user can see it immediately with deletion options
     setActiveTab('list');
   };
 
@@ -419,10 +630,56 @@ const SmartRouteBuilderScreen = () => {
             </span>
           </div>
           <p style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px', marginBottom: 0 }}>
-            Create new corridors, assign stops & manage or delete active route schedules.
+            Configure coach assignment, schedule days, stops, pricing & save corridors.
           </p>
         </div>
+
+        {activeTab === 'create' && (
+          <button
+            type="button"
+            onClick={() => handleSubmit()}
+            disabled={loading}
+            style={{
+              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '8px 14px',
+              fontSize: '12px',
+              fontWeight: 800,
+              cursor: loading ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+              flexShrink: 0,
+              boxShadow: '0 3px 10px rgba(245, 158, 11, 0.3)',
+            }}
+          >
+            <Save size={14} />
+            <span>{loading ? 'Saving...' : editingRouteId ? 'Save' : 'Save Route'}</span>
+          </button>
+        )}
       </div>
+
+      {/* ─── Error Toast Banner ─── */}
+      {errorMsg && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          background: '#fef2f2',
+          border: '1.5px solid #fecaca',
+          borderRadius: '14px',
+          padding: '12px 16px',
+          marginBottom: '14px',
+          color: '#b91c1c',
+          fontSize: '0.85rem',
+          fontWeight: 700,
+        }}>
+          <AlertCircle size={18} color="#dc2626" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
 
       {/* ─── Notification Toast Banner ─── */}
       {notification && (
@@ -480,7 +737,7 @@ const SmartRouteBuilderScreen = () => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('create')}
+          onClick={startNewRoute}
           style={{
             flex: 1,
             background: activeTab === 'create' ? '#ffffff' : 'transparent',
@@ -499,8 +756,8 @@ const SmartRouteBuilderScreen = () => {
             transition: 'all 0.15s ease',
           }}
         >
-          <Plus size={15} color={activeTab === 'create' ? '#10b981' : '#64748b'} />
-          <span>+ Create New Route</span>
+          {editingRouteId ? <Edit3 size={15} color="#4f46e5" /> : <Plus size={15} color={activeTab === 'create' ? '#10b981' : '#64748b'} />}
+          <span>{editingRouteId ? 'Edit Route Settings' : 'Route Setup & Save'}</span>
         </button>
       </div>
 
@@ -657,7 +914,8 @@ const SmartRouteBuilderScreen = () => {
                     </div>
 
                     <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                      ID: <span style={{ fontFamily: 'monospace' }}>{route._id}</span> • {route.distanceKm || 194} km highway corridor
+                      {route.busName ? `${route.busName} (${route.busNumber || ''}) • ` : ''}
+                      {route.distanceKm || 194} km • {(route.days && route.days.length < 7) ? route.days.join(', ') : 'Daily'}
                     </div>
                   </div>
 
@@ -752,6 +1010,28 @@ const SmartRouteBuilderScreen = () => {
                   >
                     {isActive ? <Pause size={13} /> : <Play size={13} />}
                     <span>{isActive ? 'Pause' : 'Resume'}</span>
+                  </button>
+
+                  {/* Edit Full Route Settings */}
+                  <button
+                    type="button"
+                    onClick={() => handleEditRoute(route)}
+                    style={{
+                      background: '#eef2ff',
+                      border: '1px solid #c7d2fe',
+                      color: '#4338ca',
+                      borderRadius: '8px',
+                      padding: '6px 11px',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Edit3 size={13} />
+                    <span>Edit & Save</span>
                   </button>
 
                   {/* 1-Click Generate Return Route */}
@@ -1024,30 +1304,63 @@ const SmartRouteBuilderScreen = () => {
                 </h3>
               </div>
 
-              <div style={{ marginBottom: '14px' }}>
-                <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
-                  Route Display Name
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Bhopal - Indore Direct Overnight"
-                    value={routeName}
-                    onChange={(e) => setRouteName(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '11px 14px 11px 36px',
-                      background: '#f8fafc',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '12px',
-                      fontSize: '13.5px',
-                      fontWeight: 600,
-                      color: '#0f172a',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                  <Navigation size={16} color="#64748b" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px', marginBottom: '14px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    Route Display Name
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Bhopal - Indore Direct Overnight"
+                      value={routeName}
+                      onChange={(e) => setRouteName(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px 11px 36px',
+                        background: '#f8fafc',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '12px',
+                        fontSize: '13.5px',
+                        fontWeight: 600,
+                        color: '#0f172a',
+                        boxSizing: 'border-box',
+                      }}
+                    />
+                    <Navigation size={16} color="#64748b" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                  </div>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#4338ca', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    Assigned Coach / Bus
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    <select
+                      value={selectedBusId}
+                      onChange={(e) => setSelectedBusId(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '11px 14px 11px 36px',
+                        background: '#f8fafc',
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '12px',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        color: '#0f172a',
+                        boxSizing: 'border-box',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {fleetBuses.map((bus) => (
+                        <option key={bus._id} value={bus._id}>
+                          {bus.busName} ({bus.chassisNumber || bus.registrationNumber || 'Fleet Coach'})
+                        </option>
+                      ))}
+                    </select>
+                    <Bus size={16} color="#4f46e5" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                  </div>
                 </div>
               </div>
 
@@ -1269,6 +1582,296 @@ const SmartRouteBuilderScreen = () => {
                     <IndianRupee size={16} color="#10b981" style={{ position: 'absolute', left: '10px', top: '12px' }} />
                   </div>
                 </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    Total Distance (km)
+                  </label>
+                  <input
+                    type="number"
+                    min="5"
+                    value={distanceKm}
+                    onChange={(e) => setDistanceKm(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    Rate / KM (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    value={pricePerKm}
+                    onChange={(e) => setPricePerKm(e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      fontSize: '13px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Card 2B: Full Route Schedule, Operating Days & Approval Settings */}
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '18px',
+              padding: '18px',
+              marginBottom: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
+            }}>
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '14px',
+                borderBottom: '1px solid #f1f5f9',
+                paddingBottom: '10px',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <SlidersHorizontal size={18} color="#4f46e5" />
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                    Operating Days, Rounds & Booking Rules
+                  </h3>
+                </div>
+                <select
+                  value={scheduleType}
+                  onChange={(e) => setScheduleType(e.target.value)}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '4px 8px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    color: '#334155',
+                  }}
+                >
+                  <option value="daily">Daily Service</option>
+                  <option value="specific-days">Specific Days</option>
+                  <option value="on-demand">On-Demand Charter</option>
+                </select>
+              </div>
+
+              {/* Operating Days */}
+              <div style={{ marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Calendar size={13} color="#4f46e5" />
+                    <span>Active Days</span>
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {[
+                      { id: 'daily', label: 'Daily' },
+                      { id: 'weekdays', label: 'Weekdays' },
+                      { id: 'weekends', label: 'Weekends' },
+                    ].map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => applyDaysPreset(p.id)}
+                        style={{
+                          background: '#f1f5f9',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '6px',
+                          padding: '2px 8px',
+                          fontSize: '10.5px',
+                          fontWeight: 700,
+                          color: '#475569',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '6px' }}>
+                  {DAYS_OF_WEEK.map((day) => {
+                    const active = operatingDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleDay(day)}
+                        style={{
+                          padding: '8px 2px',
+                          borderRadius: '10px',
+                          fontSize: '11.5px',
+                          fontWeight: 800,
+                          border: active ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
+                          background: active ? '#4f46e5' : '#f8fafc',
+                          color: active ? '#ffffff' : '#64748b',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Multi-Round Departures */}
+              <div style={{ marginBottom: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                    Daily Trip Rounds ({rounds.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddRound}
+                    style={{
+                      background: '#eef2ff',
+                      border: '1px solid #c7d2fe',
+                      color: '#4338ca',
+                      borderRadius: '8px',
+                      padding: '4px 10px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <Plus size={12} />
+                    <span>Add Round</span>
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {rounds.map((r, rIdx) => (
+                    <div key={rIdx} style={{ display: 'grid', gridTemplateColumns: '1fr 120px auto', gap: '8px', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        placeholder="Trip label (e.g. Night Express)"
+                        value={r.roundLabel}
+                        onChange={(e) => handleUpdateRound(rIdx, 'roundLabel', e.target.value)}
+                        style={{
+                          padding: '8px 10px',
+                          background: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          color: '#0f172a',
+                        }}
+                      />
+                      <input
+                        type="time"
+                        value={r.startTime}
+                        onChange={(e) => handleUpdateRound(rIdx, 'startTime', e.target.value)}
+                        style={{
+                          padding: '8px 8px',
+                          background: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          fontSize: '12.5px',
+                          fontWeight: 700,
+                          fontFamily: 'monospace',
+                          color: '#0f172a',
+                        }}
+                      />
+                      {rounds.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRound(rIdx)}
+                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '4px' }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Approval & Auto-Return Toggles */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '10px 12px',
+                  cursor: 'pointer',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ShieldCheck size={16} color={requiresManualApproval ? '#d97706' : '#10b981'} />
+                    <div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                        {requiresManualApproval ? 'Manual Owner Approval Required' : 'Instant Auto-Confirm Bookings'}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>
+                        {requiresManualApproval ? 'Approve passenger seat requests manually' : 'Seats confirm immediately on checkout'}
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={requiresManualApproval}
+                    onChange={(e) => setRequiresManualApproval(e.target.checked)}
+                    style={{ width: '16px', height: '16px', accentColor: '#4f46e5' }}
+                  />
+                </label>
+
+                {!editingRouteId && (
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    cursor: 'pointer',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <ArrowLeftRight size={16} color="#d97706" />
+                      <div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#92400e' }}>
+                          Auto-Create Return Corridor
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#b45309' }}>
+                          Also save {destinationCity || 'Destination'} ➔ {sourceCity || 'Origin'}
+                        </div>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={autoGenerateReturn}
+                      onChange={(e) => setAutoGenerateReturn(e.target.checked)}
+                      style={{ width: '16px', height: '16px', accentColor: '#d97706' }}
+                    />
+                  </label>
+                )}
               </div>
             </div>
 
@@ -1311,27 +1914,46 @@ const SmartRouteBuilderScreen = () => {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddStop}
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.18) 100%)',
-                    border: '1px solid rgba(245, 158, 11, 0.4)',
-                    color: '#b45309',
-                    borderRadius: '10px',
-                    padding: '6px 12px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    flexShrink: 0,
-                  }}
-                >
-                  <Plus size={14} />
-                  <span>Add Stop</span>
-                </button>
+                <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                  {intermediateStops.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={handleSortStopsByKm}
+                      style={{
+                        background: '#f1f5f9',
+                        border: '1px solid #cbd5e1',
+                        color: '#334155',
+                        borderRadius: '10px',
+                        padding: '6px 10px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Sort KM
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddStop}
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.18) 100%)',
+                      border: '1px solid rgba(245, 158, 11, 0.4)',
+                      color: '#b45309',
+                      borderRadius: '10px',
+                      padding: '6px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>Add Stop</span>
+                  </button>
+                </div>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1406,7 +2028,6 @@ const SmartRouteBuilderScreen = () => {
                     <div style={{ marginBottom: '8px' }}>
                       <input
                         type="text"
-                        required
                         placeholder="Stop Name (e.g. Mandideep Toll Bypass, Sihora Dhaba)"
                         value={stop.stopName}
                         onChange={(e) => handleStopChange(idx, 'stopName', e.target.value)}
@@ -1505,11 +2126,14 @@ const SmartRouteBuilderScreen = () => {
 
             {/* Bottom Save Action Bar */}
             <div style={{
+              position: 'sticky',
+              bottom: '8px',
+              zIndex: 20,
               background: '#ffffff',
               borderRadius: '16px',
               padding: '14px 16px',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
-              border: '1px solid #e2e8f0',
+              boxShadow: '0 8px 28px rgba(15, 23, 42, 0.14)',
+              border: '1.5px solid #cbd5e1',
               display: 'flex',
               flexDirection: 'column',
               gap: '10px',
@@ -1520,35 +2144,69 @@ const SmartRouteBuilderScreen = () => {
                 justifyContent: 'space-between',
                 fontSize: '12.5px',
                 color: '#475569',
+                flexWrap: 'wrap',
+                gap: '4px',
               }}>
-                <span>Ready: <strong>{sourceCity} → {destinationCity}</strong></span>
-                <span style={{ fontWeight: 700, color: '#047857' }}>₹{baseFare} • {intermediateStops.length} Stages</span>
+                <span>Ready: <strong>{sourceCity || 'Origin'} → {destinationCity || 'Destination'}</strong></span>
+                <span style={{ fontWeight: 700, color: '#047857' }}>
+                  ₹{baseFare} • {distanceKm} km • {intermediateStops.length} Stages
+                </span>
               </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                style={{
-                  width: '100%',
-                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '13px 20px',
-                  borderRadius: '12px',
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
-                  transition: 'transform 0.15s ease',
-                }}
-              >
-                <Sparkles size={17} />
-                <span>{loading ? 'Publishing Fleet Corridor...' : 'Publish & Save Smart Route'}</span>
-              </button>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {editingRouteId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingRouteId(null);
+                      setActiveTab('list');
+                    }}
+                    style={{
+                      background: '#f1f5f9',
+                      color: '#334155',
+                      border: '1px solid #cbd5e1',
+                      padding: '13px 16px',
+                      borderRadius: '12px',
+                      fontWeight: 700,
+                      fontSize: '13.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  style={{
+                    flex: 1,
+                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                    color: '#ffffff',
+                    border: 'none',
+                    padding: '13px 20px',
+                    borderRadius: '12px',
+                    fontWeight: 800,
+                    fontSize: '14px',
+                    cursor: loading ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
+                    transition: 'transform 0.15s ease',
+                  }}
+                >
+                  <Save size={17} />
+                  <span>
+                    {loading
+                      ? 'Saving Route Settings...'
+                      : editingRouteId
+                        ? 'Save Route Settings'
+                        : 'Save & Publish Smart Route'}
+                  </span>
+                </button>
+              </div>
             </div>
           </form>
         </>

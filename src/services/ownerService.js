@@ -25,6 +25,10 @@ export const createRoute = async (routeData) => {
   return await api.post('/routes', routeData);
 };
 
+export const updateRoute = async (routeId, routeData) => {
+  return await api.put(`/routes/${routeId}`, routeData);
+};
+
 export const updateRouteStatus = async (routeId, statusData) => {
   return await api.put(`/routes/${routeId}`, statusData);
 };
