@@ -100,6 +100,8 @@ const OwnerYatraScreen = () => {
     totalSeats: 30,
     contactPhone: '8765432109',
     description: '',
+    pickupPointsText: '',
+    dropPointsText: '',
   });
 
   useEffect(() => {
@@ -311,6 +313,15 @@ const OwnerYatraScreen = () => {
 
     setActionLoading(true);
     try {
+      const pickupPoints = (newTour.pickupPointsText || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const dropPoints = (newTour.dropPointsText || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
       const created = {
         busId: newTour.busId || (buses[0]?._id) || '6a94801a81b7ce23c04f40a4',
         title: newTour.title.trim(),
@@ -323,6 +334,8 @@ const OwnerYatraScreen = () => {
           time: newTour.departureTime,
           address: `${newTour.departureCity} Central Bus Depot`
         },
+        pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${newTour.departureCity} Main Bus Stand`, `${newTour.departureCity} Railway Gate`],
+        dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.destinationCity} Central Stand`],
         startDate: newTour.startDate,
         endDate: newTour.endDate,
         pricePerPerson: Number(newTour.pricePerPerson),
@@ -360,6 +373,8 @@ const OwnerYatraScreen = () => {
         totalSeats: 30,
         contactPhone: '8765432109',
         description: '',
+        pickupPointsText: '',
+        dropPointsText: '',
       });
       alert('Yatra spiritual tour package published successfully!');
     } catch (err) {
@@ -978,6 +993,71 @@ const OwnerYatraScreen = () => {
                     required
                   />
                 </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>
+                    Pickup Points (comma-sep)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. ISBT Gate 1, Station"
+                    value={newTour.pickupPointsText}
+                    onChange={(e) => setNewTour({ ...newTour, pickupPointsText: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #e2e8f0',
+                      fontSize: '12.5px',
+                      marginTop: '4px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', textTransform: 'uppercase' }}>
+                    Drop Points (comma-sep)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Temple Gate, Stand"
+                    value={newTour.dropPointsText}
+                    onChange={(e) => setNewTour({ ...newTour, dropPointsText: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '10px',
+                      borderRadius: '10px',
+                      border: '1.5px solid #e2e8f0',
+                      fontSize: '12.5px',
+                      marginTop: '4px',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
+                  Tour Details & Itinerary Summary
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Meals, hotel stays, darshan highlights..."
+                  value={newTour.description}
+                  onChange={(e) => setNewTour({ ...newTour, description: e.target.value })}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    borderRadius: '10px',
+                    border: '1.5px solid #e2e8f0',
+                    fontSize: '12.5px',
+                    marginTop: '4px',
+                    boxSizing: 'border-box',
+                    fontFamily: 'inherit',
+                  }}
+                />
               </div>
 
               <button

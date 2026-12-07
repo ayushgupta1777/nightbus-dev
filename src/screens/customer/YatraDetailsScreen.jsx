@@ -595,6 +595,48 @@ const YatraDetailsScreen = () => {
               </div>
             </div>
 
+            {/* Pickup & Drop Points Card */}
+            <div style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '16px',
+              padding: '16px',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+              border: '1px solid #f1f5f9',
+            }}>
+              <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 10px' }}>
+                📍 Pickup & Drop Points
+              </h3>
+              {pkg.description && (
+                <p style={{ fontSize: '12px', color: '#475569', lineHeight: 1.45, margin: '0 0 10px' }}>
+                  {pkg.description}
+                </p>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
+                <div style={{ backgroundColor: '#ecfdf5', padding: '10px 12px', borderRadius: '10px', border: '1px solid #a7f3d0' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#065f46', textTransform: 'uppercase', marginBottom: '3px' }}>
+                    Pickup Boarding Points
+                  </div>
+                  <div style={{ color: '#047857', fontWeight: 700 }}>
+                    {(pkg.pickupPoints && pkg.pickupPoints.length > 0
+                      ? pkg.pickupPoints
+                      : [pkg.departurePoint?.location || `${pkg.departurePoint?.city || 'Origin'} Main Stand`]
+                    ).join(' • ')}
+                  </div>
+                </div>
+                <div style={{ backgroundColor: '#fef2f2', padding: '10px 12px', borderRadius: '10px', border: '1px solid #fecaca' }}>
+                  <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#991b1b', textTransform: 'uppercase', marginBottom: '3px' }}>
+                    Drop Points
+                  </div>
+                  <div style={{ color: '#b91c1c', fontWeight: 700 }}>
+                    {(pkg.dropPoints && pkg.dropPoints.length > 0
+                      ? pkg.dropPoints
+                      : [`${pkg.destinationCity || 'Destination'} Main Stand`, `${pkg.departurePoint?.city || 'Origin'} Return Point`]
+                    ).join(' • ')}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {/* Inclusions Card */}
             <div style={{
               backgroundColor: '#ffffff',

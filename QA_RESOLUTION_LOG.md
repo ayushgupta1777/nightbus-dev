@@ -259,3 +259,14 @@ L1...
 - **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b16fbbfefb2d817df430af4` - Give all details of yatra and pickups and drop point
+- **Timestamp**: 2026-12-07 18:34:08 UTC
+- **Route & Screen**: `/yatra` (YatraListScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/YatraListScreen.jsx](src/screens/customer/YatraListScreen.jsx)
+- **Reported Issue**: Give all details of yatra and pickups and drop point
+- **AI Resolution**: Added full Yatra package descriptions, departure times, pickupPoints, dropPoints, and all highlights on YatraListScreen.jsx cards, Pickup & Drop Points card on YatraDetailsScreen.jsx, and pickup/drop inputs in OwnerYatraScreen.jsx.
+- **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

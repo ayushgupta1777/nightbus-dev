@@ -51,7 +51,11 @@ const DEFAULT_YATRAS = [
     title: 'Char Dham Deluxe Pilgrimage',
     category: 'religious',
     destinationCity: 'Badrinath & Kedarnath',
-    departurePoint: { city: 'Haridwar', time: '06:00 AM' },
+    description: '11-day AC Sleeper pilgrimage covering Yamunotri, Gangotri, Kedarnath & Badrinath with Satvik meals, hotel stay, and tour doctor.',
+    coachType: 'AC Sleeper 2+1',
+    departurePoint: { city: 'Haridwar', time: '06:00 AM', address: 'Haridwar Railway Station Gateway' },
+    pickupPoints: ['Haridwar Railway Station', 'Rishikesh Bypass', 'Dehradun ISBT'],
+    dropPoints: ['Badrinath Bus Terminal', 'Sonprayag Base', 'Haridwar Return Stand'],
     startDate: '2026-11-10',
     endDate: '2026-11-20',
     pricePerPerson: 18999,
@@ -67,7 +71,11 @@ const DEFAULT_YATRAS = [
     title: 'Jyotirlinga Darshan Corridor',
     category: 'religious',
     destinationCity: 'Ujjain & Omkareshwar',
-    departurePoint: { city: 'Indore', time: '07:30 AM' },
+    description: 'Overnight sleeper corridor tour with Mahakal Bhasma Aarti pass, Narmada Ghat cruise, and pure veg / Jain meal plan.',
+    coachType: 'Multi-Axle Volvo Sleeper',
+    departurePoint: { city: 'Indore', time: '07:30 AM', address: 'Vijay Nagar Bus Terminal' },
+    pickupPoints: ['Indore Vijay Nagar', 'Indore Sarwate Stand', 'Dewas Naka'],
+    dropPoints: ['Mahakal Corridor Gate', 'Omkareshwar Temple Parking', 'Indore Return'],
     startDate: '2026-11-15',
     endDate: '2026-11-19',
     pricePerPerson: 8999,
@@ -83,7 +91,11 @@ const DEFAULT_YATRAS = [
     title: 'Pachmari Highland Nature Retreat',
     category: 'adventure',
     destinationCity: 'Pachmari Hill Station',
-    departurePoint: { city: 'Bhopal', time: '05:30 AM' },
+    description: 'Guided highland retreat covering Bee Falls, Dhoopgarh Sunset, luxury camp stay, bonfire, and all-inclusive meals.',
+    coachType: 'AC Sleeper 2+1',
+    departurePoint: { city: 'Bhopal', time: '05:30 AM', address: 'Bhopal ISBT Gate 2' },
+    pickupPoints: ['Bhopal ISBT', 'Habibganj Naka', 'Mandideep Bypass'],
+    dropPoints: ['Pachmarhi Main Stand', 'Satpura Eco Camp', 'Bhopal ISBT'],
     startDate: '2026-11-22',
     endDate: '2026-11-25',
     pricePerPerson: 6499,
@@ -99,7 +111,11 @@ const DEFAULT_YATRAS = [
     title: 'Kashi Vishwanath & Ayodhya Ram Mandir Darshan',
     category: 'heritage',
     destinationCity: 'Varanasi & Ayodhya',
-    departurePoint: { city: 'Jabalpur', time: '08:00 PM' },
+    description: 'Heritage & spiritual sleeper journey with Ganga Aarti boat cruise, Ram Mandir VIP darshan assist, and local guide.',
+    coachType: 'AC Volvo Sleeper',
+    departurePoint: { city: 'Jabalpur', time: '08:00 PM', address: 'Jabalpur ISBT Damoh Naka' },
+    pickupPoints: ['Jabalpur ISBT', 'Katni New Bus Stand', 'Maihar Bypass', 'Rewa Old Stand'],
+    dropPoints: ['Ayodhya Dham Parking', 'Varanasi Dashashwamedh Ghat', 'Jabalpur ISBT'],
     startDate: '2026-11-28',
     endDate: '2026-12-02',
     pricePerPerson: 11499,
@@ -420,6 +436,8 @@ const YatraListScreen = () => {
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '6px',
                     paddingBottom: '10px',
                     borderBottom: '1px solid #f1f5f9',
                     fontSize: '12px',
@@ -433,15 +451,55 @@ const YatraListScreen = () => {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <MapPin size={13} color="#f59e0b" />
-                      <span style={{ fontWeight: 600 }}>From {item.departurePoint?.city}</span>
+                      <Clock size={13} color="#f59e0b" />
+                      <span style={{ fontWeight: 700, color: '#0f172a' }}>
+                        {item.departurePoint?.time || '06:00 AM'} • From {item.departurePoint?.city}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Full Tour Details + Pickup & Drop Points */}
+                  {item.description && (
+                    <p style={{ fontSize: '12px', color: '#475569', lineHeight: 1.45, margin: '8px 0 8px' }}>
+                      {item.description}
+                    </p>
+                  )}
+
+                  <div style={{
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '12px',
+                    padding: '9px 11px',
+                    margin: '8px 0 10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                    fontSize: '11.5px',
+                  }}>
+                    <div>
+                      <span style={{ fontWeight: 800, color: '#059669' }}>🟢 Pickup Points: </span>
+                      <span style={{ color: '#334155', fontWeight: 600 }}>
+                        {(item.pickupPoints && item.pickupPoints.length > 0
+                          ? item.pickupPoints
+                          : [item.departurePoint?.address || `${item.departurePoint?.city || 'Origin'} Main Stand`]
+                        ).join(' • ')}
+                      </span>
+                    </div>
+                    <div>
+                      <span style={{ fontWeight: 800, color: '#dc2626' }}>🔴 Drop Points: </span>
+                      <span style={{ color: '#334155', fontWeight: 600 }}>
+                        {(item.dropPoints && item.dropPoints.length > 0
+                          ? item.dropPoints
+                          : [`${item.destinationCity || 'Shrine'} Main Gate`, `${item.departurePoint?.city || 'Origin'} Return Stand`]
+                        ).join(' • ')}
+                      </span>
                     </div>
                   </div>
 
                   {/* Highlights Chips */}
                   {item.highlights && item.highlights.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '10px 0 12px' }}>
-                      {item.highlights.slice(0, 3).map((h, i) => (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '8px 0 12px' }}>
+                      {item.highlights.map((h, i) => (
                         <span
                           key={i}
                           style={{
