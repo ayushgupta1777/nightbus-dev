@@ -38,10 +38,29 @@ import {
   ArrowRight
 } from 'lucide-react';
 
+const YATRA_STORAGE_KEY = 'nightbus_owner_yatra_packages';
+const BUSES_STORAGE_KEY = 'nightbus_owner_buses';
+
+const loadLocalYatras = () => {
+  try {
+    const raw = localStorage.getItem(YATRA_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveLocalYatras = (list) => {
+  try {
+    localStorage.setItem(YATRA_STORAGE_KEY, JSON.stringify(list));
+  } catch {}
+};
+
 const OwnerYatraScreen = () => {
   const navigate = useNavigate();
 
-  const [packages, setPackages] = useState([]);
+  const [packages, setPackages] = useState(() => loadLocalYatras());
   const [buses, setBuses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -90,30 +109,57 @@ const OwnerYatraScreen = () => {
 
   const loadPackages = async () => {
     setLoading(true);
+    const localList = loadLocalYatras();
     try {
       const res = await getOwnerYatraPackages();
       if (res && res.success && Array.isArray(res.data)) {
-        setPackages(res.data);
+        const seen = new Set();
+        const merged = [...localList, ...res.data].filter((p) => {
+          const k = p._id || p.title;
+          if (!k || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        setPackages(merged);
+        saveLocalYatras(merged);
+        return;
       }
     } catch (err) {
       console.warn('Failed to fetch packages:', err);
     } finally {
       setLoading(false);
     }
+    if (localList.length > 0) setPackages(localList);
   };
 
   const loadBuses = async () => {
+    let localBuses = [];
     try {
-      const res = await api.get('/owner/buses');
+      const raw = localStorage.getItem(BUSES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) localBuses = parsed;
+    } catch {}
+
+    try {
+      const res = await api.get('/bus-owner/buses');
       const busList = res?.data?.buses || res?.buses || res?.data || [];
       if (Array.isArray(busList) && busList.length > 0) {
-        setBuses(busList);
+        const merged = [...busList, ...localBuses];
+        setBuses(merged);
         if (!newTour.busId) {
-          setNewTour((prev) => ({ ...prev, busId: busList[0]._id }));
+          setNewTour((prev) => ({ ...prev, busId: merged[0]._id }));
         }
+        return;
       }
     } catch (err) {
       console.warn('Could not load owner buses:', err);
+    }
+
+    if (localBuses.length > 0) {
+      setBuses(localBuses);
+      if (!newTour.busId) {
+        setNewTour((prev) => ({ ...prev, busId: localBuses[0]._id }));
+      }
     }
   };
 
@@ -286,11 +332,19 @@ const OwnerYatraScreen = () => {
       };
 
       const res = await createYatraPackage(created);
-      if (res && res.success && res.data) {
-        setPackages([res.data, ...packages]);
-      } else {
-        setPackages([{ _id: 'pkg_' + Date.now(), ...created, bookedSeats: 0 }, ...packages]);
-      }
+      const newPkg =
+        res && res.success && res.data
+          ? res.data
+          : {
+              _id: 'pkg_' + Date.now(),
+              ...created,
+              bookedSeats: 0,
+              images: ['https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=600&auto=format&fit=crop&q=80'],
+            };
+
+      const updatedList = [newPkg, ...packages];
+      setPackages(updatedList);
+      saveLocalYatras(updatedList);
 
       setShowCreateModal(false);
       setNewTour({

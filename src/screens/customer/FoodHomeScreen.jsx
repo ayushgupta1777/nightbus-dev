@@ -242,7 +242,7 @@ const FoodHomeScreen = () => {
   const halt = activeBooking?.haltPoint || SEEDED_DEFAULT_BOOKINGS[0].haltPoint;
 
   return (
-    <div style={{ backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: cartItemsCount > 0 ? '110px' : '40px' }}>
+    <div style={{ backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: cartItemsCount > 0 ? '180px' : '120px' }}>
       
       {/* ── Top Header Bar ─────────────────────────────────────────────────── */}
       <div style={{
@@ -806,19 +806,19 @@ const FoodHomeScreen = () => {
       {/* ── FLOATING BOTTOM CART BAR ─────────────────────────────────────────── */}
       {cartItemsCount > 0 && !ordered && (
         <div style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
+          position: 'sticky',
+          bottom: '72px',
+          margin: '0 12px 12px',
+          borderRadius: '16px',
           backgroundColor: '#0f172a',
           color: '#ffffff',
-          padding: '12px 18px',
-          boxShadow: '0 -4px 20px rgba(0,0,0,0.25)',
+          padding: '12px 16px',
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.35)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          zIndex: 500,
-          borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+          zIndex: 85,
+          border: '1px solid rgba(255, 255, 255, 0.14)',
         }}>
           <div>
             <div style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 600 }}>

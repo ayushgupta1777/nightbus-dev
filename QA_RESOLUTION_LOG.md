@@ -160,3 +160,91 @@ L1...
 - **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [HIGH] Ticket `6b16fa00efb2d817df42d65c` - Change of color combination to ui
+- **Timestamp**: 2026-12-07 18:31:21 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Change of color combination to ui
+- **AI Resolution**: Refreshed HomeScreen.jsx color combination with Midnight Navy-Indigo gradient (#0f172a -> #1e1b4b -> #312e81), warm amber gold (#f59e0b) accents, and high-contrast card surfaces.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b16f9beefb2d817df42d64d` - Admin can approval of withdrawal payout to bus owner
+- **Timestamp**: 2026-12-07 18:31:22 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `admin` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: Admin can approval of withdrawal payout to bus owner
+- **AI Resolution**: Added Admin Payout Approvals queue to OwnerDashboardScreen.jsx when activeRole is admin, integrating GET /admin/settlements/all, local payout requests, and Approve/Reject actions via PATCH /admin/settlements/:id/status.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b16f8dfefb2d817df42d608` - Give all overview of all companies buses show in the admin
+- **Timestamp**: 2026-12-07 18:31:23 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `admin` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: Give all overview of all companies buses show in the admin
+- **AI Resolution**: Added Admin All Companies & Buses overview in OwnerDashboardScreen.jsx grouping all operators and fleet buses (from /admin/buses, localStorage, and multi-company fleet data) with search and seat counts.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b16f7cdefb2d817df42bbb9` - The food order bottom page  hide by ui give a full page of b...
+- **Timestamp**: 2026-12-07 18:31:24 UTC
+- **Route & Screen**: `/food` (FoodHomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/FoodHomeScreen.jsx](src/screens/customer/FoodHomeScreen.jsx)
+- **Reported Issue**: The food order bottom page  hide by ui give a full page of bottom
+- **AI Resolution**: Fixed bottom clipping and BottomNav overlap in FoodHomeScreen.jsx by increasing scroll bottom clearance and switching the floating cart bar to sticky positioning above BottomNav.
+- **Files Modified**: `src/screens/customer/FoodHomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b16f6e6efb2d817df42bbb0` - I have generate a ti yatra packag but not show in page
+- **Timestamp**: 2026-12-07 18:31:24 UTC
+- **Route & Screen**: `/yatra` (YatraListScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/YatraListScreen.jsx](src/screens/customer/YatraListScreen.jsx)
+- **Reported Issue**: I have generate a ti yatra packag but not show in page
+- **AI Resolution**: Persisted owner-generated Yatra packages in localStorage from OwnerYatraScreen.jsx (also fixed /bus-owner/buses endpoint) and merged them into YatraListScreen.jsx and YatraDetailsScreen.jsx.
+- **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b16f629efb2d817df42bba9` - Instant booking feature give pickup-drop pointto set by the ...
+- **Timestamp**: 2026-12-07 18:31:24 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Instant booking feature give pickup-drop pointto set by the bus owner
+- **AI Resolution**: Added owner-defined Pickup & Drop Point selectors and Instant Book flow in HomeScreen.jsx, carried through JourneyResultsScreen, SeatSelectionScreen, PassengerDetailsScreen, and BookingConfirmationScreen, with pickup/drop configuration in BusManagementScreen.jsx.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b16adddefb2d817df42bb61` - I have setup of nayak night bus  40 seater did not show  in ...
+- **Timestamp**: 2026-12-07 18:31:25 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/BusManagementScreen.jsx](src/screens/owner/BusManagementScreen.jsx)
+- **Reported Issue**: I have setup of nayak night bus  40 seater did not show  in buses page
+- **AI Resolution**: Connected BusManagementScreen.jsx to getOwnerBuses() and addBus() on mount/submit, added editable seat capacity (e.g. 40-seater) and pickup/drop inputs, and synced localStorage + toast feedback.
+- **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b16862cefb2d817df428563` - Intermediate  halt full page is not show
+- **Timestamp**: 2026-12-07 18:31:25 UTC
+- **Route & Screen**: `/owner/routes/builder` (SmartRouteBuilderScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **Reported Issue**: Intermediate  halt full page is not show
+- **AI Resolution**: Added a dedicated 3rd top mode tab (Halts) and Full Page button in SmartRouteBuilderScreen.jsx so Intermediate Halts and Pickup/Drop stages open in a full-screen editor.
+- **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

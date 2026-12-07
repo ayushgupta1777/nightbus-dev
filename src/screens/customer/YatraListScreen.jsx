@@ -112,12 +112,44 @@ const DEFAULT_YATRAS = [
   },
 ];
 
+const YATRA_STORAGE_KEY = 'nightbus_owner_yatra_packages';
+
+const loadOwnerGeneratedYatras = () => {
+  try {
+    const raw = localStorage.getItem(YATRA_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const mergeYatraPackages = (...lists) => {
+  const seen = new Set();
+  const merged = [];
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item) continue;
+      const key = item._id || item.title;
+      if (key && seen.has(key)) continue;
+      if (key) seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged;
+};
+
 const YatraListScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [packages, setPackages] = useState(DEFAULT_YATRAS);
-  const [filtered, setFiltered] = useState(DEFAULT_YATRAS);
+  const [packages, setPackages] = useState(() =>
+    mergeYatraPackages(loadOwnerGeneratedYatras(), DEFAULT_YATRAS)
+  );
+  const [filtered, setFiltered] = useState(() =>
+    mergeYatraPackages(loadOwnerGeneratedYatras(), DEFAULT_YATRAS)
+  );
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -145,13 +177,17 @@ const YatraListScreen = () => {
 
   const loadPackages = async () => {
     setLoading(true);
+    const ownerLocal = loadOwnerGeneratedYatras();
     try {
       const res = await getYatraPackages();
       if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-        setPackages(res.data);
+        setPackages(mergeYatraPackages(ownerLocal, res.data, DEFAULT_YATRAS));
+      } else {
+        setPackages(mergeYatraPackages(ownerLocal, DEFAULT_YATRAS));
       }
     } catch (e) {
-      console.warn('Using seeded yatra tours:', e);
+      console.warn('Using seeded + owner yatra tours:', e);
+      setPackages(mergeYatraPackages(ownerLocal, DEFAULT_YATRAS));
     } finally {
       setLoading(false);
     }

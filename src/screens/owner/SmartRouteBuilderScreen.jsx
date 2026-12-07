@@ -766,20 +766,45 @@ const SmartRouteBuilderScreen = () => {
             color: activeTab === 'create' ? '#0f172a' : '#64748b',
             border: 'none',
             borderRadius: '10px',
-            padding: '9px 12px',
-            fontSize: '12.5px',
+            padding: '9px 10px',
+            fontSize: '12px',
             fontWeight: 800,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '6px',
+            gap: '5px',
             boxShadow: activeTab === 'create' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
             transition: 'all 0.15s ease',
           }}
         >
-          {editingRouteId ? <Edit3 size={15} color="#4f46e5" /> : <Plus size={15} color={activeTab === 'create' ? '#10b981' : '#64748b'} />}
-          <span>{editingRouteId ? 'Edit Route Settings' : 'Route Setup & Save'}</span>
+          {editingRouteId ? <Edit3 size={14} color="#4f46e5" /> : <Plus size={14} color={activeTab === 'create' ? '#10b981' : '#64748b'} />}
+          <span>{editingRouteId ? 'Edit Route' : 'Route Setup'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('halts')}
+          style={{
+            flex: 1,
+            background: activeTab === 'halts' ? '#ffffff' : 'transparent',
+            color: activeTab === 'halts' ? '#0f172a' : '#64748b',
+            border: 'none',
+            borderRadius: '10px',
+            padding: '9px 10px',
+            fontSize: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '5px',
+            boxShadow: activeTab === 'halts' ? '0 2px 6px rgba(0,0,0,0.08)' : 'none',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          <Coffee size={14} color={activeTab === 'halts' ? '#ea580c' : '#64748b'} />
+          <span>Halts ({intermediateStops.length})</span>
         </button>
       </div>
 
@@ -1107,6 +1132,264 @@ const SmartRouteBuilderScreen = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {/* MODE 3: INTERMEDIATE HALTS FULL PAGE                                */}
+      {/* ─────────────────────────────────────────────────────────────────── */}
+      {activeTab === 'halts' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div style={{
+            background: 'linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%)',
+            color: '#ffffff',
+            borderRadius: '18px',
+            padding: '16px',
+            boxShadow: '0 6px 20px rgba(15, 23, 42, 0.2)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <div style={{ fontSize: '11px', color: '#fbbf24', fontWeight: 800, textTransform: 'uppercase' }}>
+                  Intermediate Halts & Pickup/Drop Points
+                </div>
+                <div style={{ fontSize: '16px', fontWeight: 900, marginTop: '2px' }}>
+                  {sourceCity || 'Origin'} ➔ {destinationCity || 'Destination'}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#cbd5e1', marginTop: '2px' }}>
+                  {intermediateStops.length} Halts • {distanceKm} km Total • Base ₹{baseFare}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {intermediateStops.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleSortStopsByKm}
+                    style={{
+                      background: 'rgba(255,255,255,0.14)',
+                      border: '1px solid rgba(255,255,255,0.25)',
+                      color: '#ffffff',
+                      borderRadius: '10px',
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Sort by KM
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleAddStop}
+                  style={{
+                    background: '#f59e0b',
+                    border: 'none',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '8px 14px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <Plus size={14} />
+                  <span>Add Halt</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {intermediateStops.length === 0 ? (
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '16px',
+              padding: '32px 20px',
+              textAlign: 'center',
+              border: '1px solid #e2e8f0',
+            }}>
+              <Coffee size={34} color="#cbd5e1" style={{ margin: '0 auto 8px' }} />
+              <div style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>No Intermediate Halts Added</div>
+              <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 14px' }}>
+                Add pickup points, drop points, toll bypasses, or highway food rest stops for this route.
+              </p>
+              <button
+                type="button"
+                onClick={handleAddStop}
+                style={{
+                  background: '#f59e0b',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '9px 16px',
+                  fontSize: '12.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                + Add First Halt
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {intermediateStops.map((stop, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: '#ffffff',
+                    border: '1.5px solid #e2e8f0',
+                    borderRadius: '16px',
+                    padding: '14px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{
+                        background: '#eef2ff',
+                        color: '#4338ca',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        padding: '3px 8px',
+                        borderRadius: '8px',
+                      }}>
+                        Halt #{idx + 1}
+                      </span>
+                      <select
+                        value={stop.type || 'pickup'}
+                        onChange={(e) => handleStopChange(idx, 'type', e.target.value)}
+                        style={{
+                          background: stop.type === 'food' ? '#ffedd5' : stop.type === 'drop' ? '#fef2f2' : '#ecfdf5',
+                          color: stop.type === 'food' ? '#c2410c' : stop.type === 'drop' ? '#b91c1c' : '#047857',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          padding: '4px 8px',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <option value="pickup">🟢 Pickup Point</option>
+                        <option value="drop">🔴 Drop Point</option>
+                        <option value="food">☕ Food Rest Stop</option>
+                        <option value="toll">🛣️ Toll Bypass</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveStop(idx)}
+                      style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', color: '#dc2626', cursor: 'pointer', padding: '5px 8px', fontSize: '11px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}
+                    >
+                      <Trash2 size={13} />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Halt / Pickup / Drop Point Name"
+                    value={stop.stopName}
+                    onChange={(e) => handleStopChange(idx, 'stopName', e.target.value)}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      background: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '10px',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                      boxSizing: 'border-box',
+                      marginBottom: '10px',
+                    }}
+                  />
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', color: '#64748b', fontWeight: 700, marginBottom: '3px' }}>
+                        KM FROM ORIGIN
+                      </label>
+                      <input
+                        type="number"
+                        value={stop.km}
+                        onChange={(e) => handleStopChange(idx, 'km', e.target.value)}
+                        style={{ width: '100%', padding: '8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12.5px', fontWeight: 700, boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', color: '#64748b', fontWeight: 700, marginBottom: '3px' }}>
+                        HALT (MINS)
+                      </label>
+                      <input
+                        type="number"
+                        value={stop.haltMins}
+                        onChange={(e) => handleStopChange(idx, 'haltMins', e.target.value)}
+                        style={{ width: '100%', padding: '8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12.5px', fontWeight: 700, boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '10px', color: '#059669', fontWeight: 700, marginBottom: '3px' }}>
+                        STAGE FARE (₹)
+                      </label>
+                      <input
+                        type="number"
+                        value={stop.fare}
+                        onChange={(e) => handleStopChange(idx, 'fare', e.target.value)}
+                        style={{ width: '100%', padding: '8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800, color: '#047857', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('create')}
+              style={{
+                flex: 1,
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                color: '#334155',
+                borderRadius: '12px',
+                padding: '12px',
+                fontSize: '13px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Back to Route Setup
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubmit()}
+              disabled={loading}
+              style={{
+                flex: 1,
+                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                border: 'none',
+                color: '#ffffff',
+                borderRadius: '12px',
+                padding: '12px',
+                fontSize: '13px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+              }}
+            >
+              <Save size={15} />
+              <span>{loading ? 'Saving...' : 'Save Route & Halts'}</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -1936,7 +2219,23 @@ const SmartRouteBuilderScreen = () => {
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+                <div style={{ display: 'flex', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('halts')}
+                    style={{
+                      background: '#eef2ff',
+                      border: '1px solid #c7d2fe',
+                      color: '#4338ca',
+                      borderRadius: '10px',
+                      padding: '6px 10px',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Full Page
+                  </button>
                   {intermediateStops.length > 1 && (
                     <button
                       type="button"

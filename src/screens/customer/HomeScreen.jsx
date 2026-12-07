@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { setSearchCriteria } from '../../store/slices/journeySlice';
+import { setSearchCriteria, setSelectedBus } from '../../store/slices/journeySlice';
 import { getHomeContent } from '../../services/journeyService';
 import api from '../../services/api';
 import { BASE_URL } from '../../config';
@@ -100,6 +100,69 @@ const getImageUrl = (path) => {
   return path.startsWith('/') ? path : '/' + path;
 };
 
+const getOwnerPickupDropOptions = (fromCity, toCity) => {
+  const fromQ = (fromCity || '').trim().toLowerCase();
+  const toQ = (toCity || '').trim().toLowerCase();
+  const pickups = new Set();
+  const drops = new Set();
+
+  try {
+    const rawRoutes = localStorage.getItem('nightbus_fleet_routes');
+    const routes = rawRoutes ? JSON.parse(rawRoutes) : [];
+    if (Array.isArray(routes)) {
+      routes.forEach((r) => {
+        const srcMatch = !fromQ || (r.source?.city || '').toLowerCase().includes(fromQ);
+        const dstMatch = !toQ || (r.destination?.city || '').toLowerCase().includes(toQ);
+        if (srcMatch && r.source?.terminal) pickups.add(r.source.terminal);
+        if (dstMatch && r.destination?.terminal) drops.add(r.destination.terminal);
+        if (Array.isArray(r.intermediateStops)) {
+          r.intermediateStops.forEach((s) => {
+            const name = s.stopName || s.name;
+            if (!name) return;
+            if (s.type === 'drop') drops.add(name);
+            else pickups.add(name);
+          });
+        }
+      });
+    }
+  } catch {}
+
+  try {
+    const rawBuses = localStorage.getItem('nightbus_owner_buses');
+    const buses = rawBuses ? JSON.parse(rawBuses) : [];
+    if (Array.isArray(buses)) {
+      buses.forEach((b) => {
+        (b.pickupPoints || []).forEach((p) => pickups.add(p));
+        (b.dropPoints || []).forEach((d) => drops.add(d));
+        (b.corridors || []).forEach((c) => {
+          if (c.outbound?.from && (!fromQ || c.outbound.from.toLowerCase().includes(fromQ))) {
+            pickups.add(c.outbound.from);
+          }
+          if (c.outbound?.to && (!toQ || c.outbound.to.toLowerCase().includes(toQ))) {
+            drops.add(c.outbound.to);
+          }
+        });
+      });
+    }
+  } catch {}
+
+  const cleanFrom = (fromCity || 'Origin').trim();
+  const cleanTo = (toCity || 'Destination').trim();
+  if (pickups.size === 0) {
+    pickups.add(`${cleanFrom} Main Bus Stand`);
+    pickups.add(`${cleanFrom} Bypass Highway Gate`);
+  }
+  if (drops.size === 0) {
+    drops.add(`${cleanTo} Central Bus Terminal`);
+    drops.add(`${cleanTo} Main Crossing`);
+  }
+
+  return {
+    pickupOptions: Array.from(pickups),
+    dropOptions: Array.from(drops),
+  };
+};
+
 const HomeScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -112,6 +175,18 @@ const HomeScreen = () => {
   const [travelDate, setTravelDate] = useState(
     searchCriteria.date || new Date().toISOString().split('T')[0]
   );
+  const { pickupOptions, dropOptions } = getOwnerPickupDropOptions(fromCity, toCity);
+  const [pickupPoint, setPickupPoint] = useState(searchCriteria.pickupPoint || pickupOptions[0] || '');
+  const [dropPoint, setDropPoint] = useState(searchCriteria.dropPoint || dropOptions[0] || '');
+
+  useEffect(() => {
+    if (!pickupOptions.includes(pickupPoint)) {
+      setPickupPoint(pickupOptions[0] || '');
+    }
+    if (!dropOptions.includes(dropPoint)) {
+      setDropPoint(dropOptions[0] || '');
+    }
+  }, [fromCity, toCity]);
 
   // Suggestions state
   const [sourceSuggestions, setSourceSuggestions] = useState([]);
@@ -275,16 +350,65 @@ const HomeScreen = () => {
       return;
     }
 
+    const from = fromCity.trim();
+    const to = toCity.trim();
+    const chosenPickup = pickupPoint || `${from} Main Bus Stand`;
+    const chosenDrop = dropPoint || `${to} Central Stand`;
+
     dispatch(
       setSearchCriteria({
-        from: fromCity.trim(),
-        to: toCity.trim(),
+        from,
+        to,
         date: travelDate,
+        pickupPoint: chosenPickup,
+        dropPoint: chosenDrop,
         passengers: 1,
       })
     );
 
-    navigate(`/results?from=${encodeURIComponent(fromCity.trim())}&to=${encodeURIComponent(toCity.trim())}&date=${travelDate}`);
+    navigate(
+      `/results?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${travelDate}&pickup=${encodeURIComponent(chosenPickup)}&drop=${encodeURIComponent(chosenDrop)}`
+    );
+  };
+
+  const handleInstantBook = () => {
+    if (!fromCity.trim() || !toCity.trim()) {
+      showToast('Please enter both origin and destination cities');
+      return;
+    }
+
+    const from = fromCity.trim();
+    const to = toCity.trim();
+    const chosenPickup = pickupPoint || `${from} Main Bus Stand`;
+    const chosenDrop = dropPoint || `${to} Central Stand`;
+
+    dispatch(
+      setSearchCriteria({
+        from,
+        to,
+        date: travelDate,
+        pickupPoint: chosenPickup,
+        dropPoint: chosenDrop,
+        passengers: 1,
+      })
+    );
+
+    dispatch(
+      setSelectedBus({
+        _id: 'bus_instant_101',
+        operatorName: 'Night Bus Royal Star',
+        busNumber: 'MP-04-NB-1122',
+        busType: 'AC Sleeper 2+1',
+        fare: 899,
+        departureTime: '21:30',
+        pickupPoint: chosenPickup,
+        dropPoint: chosenDrop,
+      })
+    );
+
+    navigate(
+      `/seat-selection/bus_instant_101?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${travelDate}&pickup=${encodeURIComponent(chosenPickup)}&drop=${encodeURIComponent(chosenDrop)}`
+    );
   };
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'Traveler';
@@ -329,7 +453,7 @@ const HomeScreen = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f8fafc', minHeight: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f1f5f9', minHeight: '100%' }}>
       {/* ── Toast Notification ────────────────────────────────────────────── */}
       {toastMessage && (
         <div style={{
@@ -354,14 +478,14 @@ const HomeScreen = () => {
         </div>
       )}
 
-      {/* ─── Hero Gradient Header ────────────────────────────────────────── */}
+      {/* ─── Hero Gradient Header (Midnight Navy + Warm Amber Accent) ───────── */}
       <div style={{
         position: 'relative',
-        background: 'linear-gradient(135deg, #3730a3 0%, #4f46e5 50%, #6366f1 100%)',
+        background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%)',
         padding: '16px 16px 36px',
         borderBottomLeftRadius: '28px',
         borderBottomRightRadius: '28px',
-        boxShadow: '0 10px 25px rgba(79, 70, 229, 0.25)',
+        boxShadow: '0 10px 28px rgba(15, 23, 42, 0.28)',
       }}>
         {/* Brand Row */}
         <div style={{
@@ -375,16 +499,17 @@ const HomeScreen = () => {
               width: '32px',
               height: '32px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(255, 255, 255, 0.2)',
+              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               color: '#ffffff',
+              boxShadow: '0 2px 8px rgba(245, 158, 11, 0.35)',
             }}>
               <Bus size={18} />
             </div>
             <span style={{ fontSize: '17px', fontWeight: 900, color: '#ffffff', letterSpacing: '0.8px' }}>
-              NIGHT BUS
+              NIGHT <span style={{ color: '#fbbf24' }}>BUS</span>
             </span>
           </div>
 
@@ -759,30 +884,117 @@ const HomeScreen = () => {
             </button>
           </div>
 
-          {/* SEARCH BUSES CTA BUTTON */}
-          <button
-            type="button"
-            onClick={handleSearchBuses}
-            style={{
-              background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '12px',
-              padding: '14px',
-              fontSize: '15px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              boxShadow: '0 4px 14px rgba(99, 102, 241, 0.4)',
-              transition: 'transform 0.15s ease',
-            }}
-          >
-            <span>SEARCH BUSES</span>
-            <ArrowRight size={18} />
-          </button>
+          {/* Owner-Set Pickup & Drop Points (For Instant Booking) */}
+          <div style={{
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: '12px',
+            padding: '10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}>
+            <span style={{ fontSize: '10px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+              Owner Pickup & Drop Points (Instant Booking)
+            </span>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label style={{ fontSize: '10px', fontWeight: 700, color: '#059669', display: 'block', marginBottom: '2px' }}>
+                  PICKUP POINT
+                </label>
+                <select
+                  value={pickupPoint}
+                  onChange={(e) => setPickupPoint(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '7px 8px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#ffffff',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    color: '#0f172a',
+                  }}
+                >
+                  {pickupOptions.map((pt) => (
+                    <option key={pt} value={pt}>{pt}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: '10px', fontWeight: 700, color: '#dc2626', display: 'block', marginBottom: '2px' }}>
+                  DROP POINT
+                </label>
+                <select
+                  value={dropPoint}
+                  onChange={(e) => setDropPoint(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '7px 8px',
+                    borderRadius: '8px',
+                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#ffffff',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    color: '#0f172a',
+                  }}
+                >
+                  {dropOptions.map((pt) => (
+                    <option key={pt} value={pt}>{pt}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* SEARCH BUSES & INSTANT BOOK CTA BUTTONS */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={handleSearchBuses}
+              style={{
+                background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '13px 12px',
+                fontSize: '13.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                boxShadow: '0 4px 14px rgba(30, 27, 75, 0.35)',
+              }}
+            >
+              <span>SEARCH BUSES</span>
+              <ArrowRight size={16} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleInstantBook}
+              style={{
+                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '13px 10px',
+                fontSize: '13px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '5px',
+                boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
+              }}
+            >
+              <Zap size={15} />
+              <span>Instant Book</span>
+            </button>
+          </div>
 
           {/* Popular Fast Corridors */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingTop: '2px' }}>

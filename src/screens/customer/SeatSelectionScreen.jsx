@@ -21,6 +21,8 @@ const SeatSelectionScreen = () => {
   const from = searchParams.get('from') || 'Bhopal';
   const to = searchParams.get('to') || 'Indore';
   const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+  const pickupPoint = searchParams.get('pickup') || selectedBus?.pickupPoint || '';
+  const dropPoint = searchParams.get('drop') || selectedBus?.dropPoint || '';
 
   const selectedBus = useSelector((state) => state.journey.selectedBus) || {
     operatorName: 'Night Bus Royal Star',
@@ -88,7 +90,7 @@ const SeatSelectionScreen = () => {
     }
 
     dispatch(selectSeats(selectedSeatList));
-    navigate(`/passengers?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&seats=${selectedSeatList.map((s) => s.number).join(',')}`);
+    navigate(`/passengers?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&seats=${selectedSeatList.map((s) => s.number).join(',')}&pickup=${encodeURIComponent(pickupPoint)}&drop=${encodeURIComponent(dropPoint)}`);
   };
 
   return (

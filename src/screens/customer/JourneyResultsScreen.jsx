@@ -202,6 +202,8 @@ const JourneyResultsScreen = () => {
   const from = searchParams.get('from') || 'Katni';
   const to = searchParams.get('to') || 'Rupnath';
   const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+  const pickupPoint = searchParams.get('pickup') || '';
+  const dropPoint = searchParams.get('drop') || '';
 
   const [journeys, setJourneys] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -325,9 +327,11 @@ const JourneyResultsScreen = () => {
       busNumber: journey.operator?.regNumber || primaryLeg.busNumber || 'MP-04-NB-1122',
       fare: primaryLeg.totalPrice || journey.totalPrice || 899,
       ownerDetails: journey.operator,
+      pickupPoint,
+      dropPoint,
     };
     dispatch(setSelectedBus(busPayload));
-    navigate(`/seat-selection/${journey._id || 'trip'}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}`);
+    navigate(`/seat-selection/${journey._id || 'trip'}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&pickup=${encodeURIComponent(pickupPoint)}&drop=${encodeURIComponent(dropPoint)}`);
   };
 
   const openDetailsModal = (journey, initialTab = 'owner') => {

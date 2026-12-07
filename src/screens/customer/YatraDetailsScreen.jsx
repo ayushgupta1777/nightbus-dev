@@ -142,15 +142,24 @@ const YatraDetailsScreen = () => {
 
   const loadDetails = async () => {
     setLoading(true);
+    let localMatch = null;
+    try {
+      const raw = localStorage.getItem('nightbus_owner_yatra_packages');
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) {
+        localMatch = parsed.find((p) => p._id === packageId);
+      }
+    } catch {}
+
     try {
       const res = await getYatraPackageDetails(packageId);
       if (res && res.success && res.data) {
         setPkg(res.data);
       } else {
-        setPkg(SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
+        setPkg(localMatch || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
       }
     } catch {
-      setPkg(SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
+      setPkg(localMatch || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
     } finally {
       setLoading(false);
     }

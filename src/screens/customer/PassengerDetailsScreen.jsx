@@ -119,11 +119,17 @@ const PassengerDetailsScreen = () => {
       return;
     }
 
+    const params = new URLSearchParams(location.search);
+    const pickupPoint = params.get('pickup') || searchCriteria?.pickupPoint || selectedBus?.pickupPoint || '';
+    const dropPoint = params.get('drop') || searchCriteria?.dropPoint || selectedBus?.dropPoint || '';
+
     const payload = {
       bus: selectedBus,
-      from: searchCriteria.from || 'Katni',
-      to: searchCriteria.to || 'Jabalpur',
-      date: searchCriteria.date || new Date().toISOString().split('T')[0],
+      from: params.get('from') || searchCriteria?.from || 'Katni',
+      to: params.get('to') || searchCriteria?.to || 'Jabalpur',
+      date: params.get('date') || searchCriteria?.date || new Date().toISOString().split('T')[0],
+      pickupPoint,
+      dropPoint,
       seats: seatsList,
       passengers,
       contact: { phone: contactPhone.trim(), email: contactEmail.trim() },

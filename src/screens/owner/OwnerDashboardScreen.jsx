@@ -1,7 +1,8 @@
 // ==================== src/screens/owner/OwnerDashboardScreen.jsx (100% AUTHENTIC MOBILE APP REPLICA) ====================
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import api from '../../services/api';
 import { getOwnerDashboard } from '../../services/ownerService';
 import { 
   Bus, 
@@ -21,13 +22,187 @@ import {
   DollarSign,
   ChevronRight,
   ShieldCheck,
-  Bell
+  Bell,
+  Building2,
+  XCircle,
+  Search
 } from 'lucide-react';
+
+const SEEDED_COMPANIES_BUSES = [
+  { _id: 'adm_b1', companyName: 'Royal Star Fleet Logistics', ownerName: 'Rajesh Verma', busName: 'Night Bus Royal Star', chassisNumber: 'MP-04-NB-1122', busType: 'AC Sleeper 2+1', totalSeats: 36, route: 'Bhopal ➔ Indore', status: 'On Route' },
+  { _id: 'adm_b2', companyName: 'Verma Intercity Transways', ownerName: 'Sunita Verma', busName: 'Night Bus Gold Line', chassisNumber: 'MP-09-NB-5544', busType: 'Multi-Axle Volvo Sleeper', totalSeats: 40, route: 'Indore ➔ Ujjain', status: 'Boarding' },
+  { _id: 'adm_b3', companyName: 'Madhya Bharat Syndicate', ownerName: 'Amit Patel', busName: 'Night Bus Express Cruiser', chassisNumber: 'MP-20-NB-7788', busType: 'Push-Back AC Sleeper', totalSeats: 36, route: 'Jabalpur ➔ Katni', status: 'Scheduled' },
+  { _id: 'adm_b4', companyName: 'Nayak Night Bus Travels', ownerName: 'Nayak Operators', busName: 'Nayak Night Bus 40 Seater', chassisNumber: 'MP-21-NB-4040', busType: 'Multi-Axle Volvo Sleeper', totalSeats: 40, route: 'Katni ➔ Bhopal', status: 'On Route' },
+];
+
+const SEEDED_PAYOUT_REQUESTS = [
+  { _id: 'pay_req_01', ownerName: 'Rajesh Verma', companyName: 'Royal Star Fleet Logistics', amount: 5430, bankDetails: 'UPI: rajesh.fleet@okicici', status: 'pending', createdAt: new Date().toISOString() },
+  { _id: 'pay_req_02', ownerName: 'Sunita Verma', companyName: 'Verma Intercity Transways', amount: 12800, bankDetails: 'HDFC A/C •••• 4419', status: 'pending', createdAt: new Date(Date.now() - 3600000 * 5).toISOString() },
+  { _id: 'pay_req_03', ownerName: 'Amit Patel', companyName: 'Madhya Bharat Syndicate', amount: 8950, bankDetails: 'SBI A/C •••• 8821', status: 'paid', createdAt: new Date(Date.now() - 86400000).toISOString() },
+];
 
 const OwnerDashboardScreen = () => {
   const navigate = useNavigate();
-  const user = useSelector((state) => state.auth.user);
+  const { user, activeRole } = useSelector((state) => state.auth);
   const reduxBookings = useSelector((state) => state.booking.bookings) || [];
+  const isAdmin = activeRole === 'admin' || user?.role === 'admin';
+
+  // Admin Oversight State
+  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'payouts'
+  const [adminSearch, setAdminSearch] = useState('');
+  const [adminToast, setAdminToast] = useState('');
+  const [allCompanyBuses, setAllCompanyBuses] = useState(SEEDED_COMPANIES_BUSES);
+  const [payoutRequests, setPayoutRequests] = useState(SEEDED_PAYOUT_REQUESTS);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    // 1. Load all companies & buses (API + owner localStorage + seeded)
+    const loadAdminData = async () => {
+      let localBuses = [];
+      try {
+        const raw = localStorage.getItem('nightbus_owner_buses');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          localBuses = parsed.map((b) => ({
+            _id: b._id,
+            companyName: b.companyName || b.busName || 'Registered Fleet Partner',
+            ownerName: b.ownerName || 'Bus Owner',
+            busName: b.busName || 'Night Bus Coach',
+            chassisNumber: b.chassisNumber || 'MP-04-NB-0000',
+            busType: b.busType || 'AC Sleeper 2+1',
+            totalSeats: Number(b.totalSeats) || 36,
+            route: b.corridors?.[0]?.name || 'Intercity Corridor',
+            status: b.isActive === false ? 'In Depot' : 'Active',
+          }));
+        }
+      } catch {}
+
+      let remoteBuses = [];
+      try {
+        const res = await api.get('/admin/buses');
+        const list = res?.buses || res?.data?.buses || [];
+        if (Array.isArray(list)) {
+          remoteBuses = list.map((b) => ({
+            _id: b._id,
+            companyName: b.ownerId?.companyName || b.ownerId?.name || b.operatorName || b.busName || 'Fleet Company',
+            ownerName: b.ownerId?.name || 'Verified Owner',
+            busName: b.busName || b.operatorName || 'Coach',
+            chassisNumber: b.chassisNumber || b.registrationNumber || 'MP-NB',
+            busType: b.busType || 'Sleeper',
+            totalSeats: Number(b.totalSeats) || 36,
+            route: 'Active Route',
+            status: b.isActive === false ? 'In Depot' : 'On Route',
+          }));
+        }
+      } catch {}
+
+      const seen = new Set();
+      const mergedBuses = [...remoteBuses, ...localBuses, ...SEEDED_COMPANIES_BUSES].filter((b) => {
+        const k = (b.chassisNumber || b._id || '').toUpperCase();
+        if (!k || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      setAllCompanyBuses(mergedBuses);
+
+      // 2. Load withdrawal payout requests
+      let localPayouts = [];
+      try {
+        const rawP = localStorage.getItem('nightbus_local_payouts');
+        const parsedP = rawP ? JSON.parse(rawP) : [];
+        if (Array.isArray(parsedP)) {
+          localPayouts = parsedP.map((p) => ({
+            ...p,
+            ownerName: p.ownerName || 'Rajesh Verma',
+            companyName: p.companyName || 'Owner Fleet Payout',
+          }));
+        }
+      } catch {}
+
+      let remotePayouts = [];
+      try {
+        const pRes = await api.get('/admin/settlements/all');
+        const sList = pRes?.settlements || pRes?.data?.settlements || [];
+        if (Array.isArray(sList)) {
+          remotePayouts = sList.map((s) => ({
+            _id: s._id,
+            ownerName: s.ownerId?.name || 'Bus Owner',
+            companyName: s.ownerId?.companyName || s.ownerId?.phone || 'Fleet Operator',
+            amount: Number(s.amount) || 0,
+            bankDetails: s.bankDetails || s.upiId || 'Bank Transfer',
+            status: s.status || 'pending',
+            createdAt: s.createdAt,
+          }));
+        }
+      } catch {}
+
+      const seenP = new Set();
+      const mergedPayouts = [...localPayouts, ...remotePayouts, ...SEEDED_PAYOUT_REQUESTS].filter((p) => {
+        const k = p._id || p.id;
+        if (!k || seenP.has(k)) return false;
+        seenP.add(k);
+        return true;
+      });
+      setPayoutRequests(mergedPayouts);
+    };
+
+    loadAdminData();
+  }, [isAdmin]);
+
+  const handleAdminPayoutDecision = async (payoutId, decision) => {
+    const targetStatus = decision === 'approve' ? 'paid' : 'cancelled';
+    try {
+      await api.patch(`/admin/settlements/${payoutId}/status`, {
+        status: targetStatus,
+        transactionId: decision === 'approve' ? `TXN_${Date.now()}` : undefined,
+        notes: decision === 'approve' ? 'Approved by Admin Oversight' : 'Rejected by Admin',
+      });
+    } catch {}
+
+    setPayoutRequests((prev) => {
+      const next = prev.map((p) =>
+        p._id === payoutId ? { ...p, status: targetStatus, paidAt: new Date().toISOString() } : p
+      );
+      try {
+        const raw = localStorage.getItem('nightbus_local_payouts');
+        const local = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(local)) {
+          localStorage.setItem(
+            'nightbus_local_payouts',
+            JSON.stringify(local.map((p) => (p._id === payoutId ? { ...p, status: targetStatus } : p)))
+          );
+        }
+      } catch {}
+      return next;
+    });
+
+    setAdminToast(
+      decision === 'approve'
+        ? '✅ Withdrawal payout approved & released to bus owner!'
+        : '❌ Withdrawal payout request rejected.'
+    );
+    setTimeout(() => setAdminToast(''), 3500);
+  };
+
+  const companiesGrouped = useMemo(() => {
+    const q = adminSearch.trim().toLowerCase();
+    const filtered = allCompanyBuses.filter(
+      (b) =>
+        !q ||
+        b.companyName?.toLowerCase().includes(q) ||
+        b.busName?.toLowerCase().includes(q) ||
+        b.chassisNumber?.toLowerCase().includes(q)
+    );
+    const map = {};
+    filtered.forEach((b) => {
+      const comp = b.companyName || 'Independent Operator';
+      if (!map[comp]) map[comp] = { companyName: comp, ownerName: b.ownerName, buses: [], totalSeats: 0 };
+      map[comp].buses.push(b);
+      map[comp].totalSeats += Number(b.totalSeats) || 36;
+    });
+    return Object.values(map);
+  }, [allCompanyBuses, adminSearch]);
 
   const localTripRevenue = reduxBookings
     .filter((b) => b && !b.isYatra && b.status !== 'cancelled')
@@ -43,6 +218,339 @@ const OwnerDashboardScreen = () => {
   });
 
   const displayTodayEarnings = stats.todayEarnings + localTripRevenue;
+
+  if (isAdmin) {
+    const pendingCount = payoutRequests.filter((p) => p.status === 'pending').length;
+    const totalPendingAmt = payoutRequests
+      .filter((p) => p.status === 'pending')
+      .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: '100px' }}>
+        {/* ── Admin Control Header ── */}
+        <div style={{
+          background: 'linear-gradient(135deg, #0f172a 0%, #7f1d1d 55%, #b91c1c 100%)',
+          padding: '18px 18px 22px',
+          color: '#ffffff',
+          borderBottomLeftRadius: '26px',
+          borderBottomRightRadius: '26px',
+          boxShadow: '0 6px 20px rgba(185, 28, 28, 0.25)',
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+            <div>
+              <div style={{ fontSize: '10.5px', color: '#fecaca', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                Platform Admin Oversight
+              </div>
+              <div style={{ fontSize: '20px', fontWeight: 900, marginTop: '2px' }}>
+                {user?.name || 'System Admin'} 🛡️
+              </div>
+            </div>
+            <span style={{
+              backgroundColor: 'rgba(255,255,255,0.18)',
+              padding: '5px 10px',
+              borderRadius: '20px',
+              fontSize: '11px',
+              fontWeight: 800,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}>
+              <ShieldCheck size={13} />
+              <span>Admin Active</span>
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: '10px', color: '#fecaca', fontWeight: 700 }}>COMPANIES</div>
+              <div style={{ fontSize: '18px', fontWeight: 900 }}>{companiesGrouped.length}</div>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: '10px', color: '#fecaca', fontWeight: 700 }}>TOTAL BUSES</div>
+              <div style={{ fontSize: '18px', fontWeight: 900 }}>{allCompanyBuses.length}</div>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
+              <div style={{ fontSize: '10px', color: '#fef08a', fontWeight: 700 }}>PENDING PAYOUTS</div>
+              <div style={{ fontSize: '18px', fontWeight: 900 }}>{pendingCount}</div>
+            </div>
+          </div>
+        </div>
+
+        {adminToast && (
+          <div style={{
+            margin: '12px 16px 0',
+            padding: '10px 14px',
+            borderRadius: '12px',
+            backgroundColor: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            color: '#065f46',
+            fontSize: '12.5px',
+            fontWeight: 800,
+          }}>
+            {adminToast}
+          </div>
+        )}
+
+        {/* ── Admin Mode Switcher Tabs ── */}
+        <div style={{ padding: '14px 16px 6px' }}>
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            backgroundColor: '#e2e8f0',
+            borderRadius: '14px',
+            padding: '4px',
+            gap: '4px',
+          }}>
+            <button
+              type="button"
+              onClick={() => setAdminTab('companies')}
+              style={{
+                backgroundColor: adminTab === 'companies' ? '#ffffff' : 'transparent',
+                color: adminTab === 'companies' ? '#0f172a' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 10px',
+                fontSize: '12px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              All Companies & Buses ({allCompanyBuses.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('payouts')}
+              style={{
+                backgroundColor: adminTab === 'payouts' ? '#ffffff' : 'transparent',
+                color: adminTab === 'payouts' ? '#b91c1c' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 10px',
+                fontSize: '12px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Payout Approvals ({pendingCount})
+            </button>
+          </div>
+        </div>
+
+        {/* ── Tab 1: All Companies & Buses Overview ── */}
+        {adminTab === 'companies' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: '#ffffff',
+              border: '1px solid #cbd5e1',
+              borderRadius: '12px',
+              padding: '8px 12px',
+            }}>
+              <Search size={15} color="#64748b" />
+              <input
+                type="text"
+                placeholder="Search company, bus name, or reg number..."
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                style={{ width: '100%', border: 'none', outline: 'none', fontSize: '12.5px', color: '#0f172a', background: 'transparent' }}
+              />
+            </div>
+
+            {companiesGrouped.map((comp) => (
+              <div
+                key={comp.companyName}
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '18px',
+                  padding: '14px',
+                  border: '1px solid #e2e8f0',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#eef2ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5' }}>
+                      <Building2 size={18} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{comp.companyName}</div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>Owner: {comp.ownerName}</div>
+                    </div>
+                  </div>
+                  <span style={{ backgroundColor: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '8px' }}>
+                    {comp.buses.length} Bus{comp.buses.length > 1 ? 'es' : ''} • {comp.totalSeats} Seats
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {comp.buses.map((b) => (
+                    <div
+                      key={b._id}
+                      style={{
+                        backgroundColor: '#f8fafc',
+                        border: '1px solid #f1f5f9',
+                        borderRadius: '10px',
+                        padding: '9px 11px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#0f172a' }}>
+                          {b.busName} ({b.totalSeats} Seater)
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>
+                          {b.chassisNumber} • {b.busType} • {b.route}
+                        </div>
+                      </div>
+                      <span style={{
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        backgroundColor: b.status === 'In Depot' ? '#f1f5f9' : '#ecfdf5',
+                        color: b.status === 'In Depot' ? '#64748b' : '#059669',
+                      }}>
+                        {b.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* ── Tab 2: Admin Withdrawal Payout Approvals ── */}
+        {adminTab === 'payouts' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '14px',
+              padding: '12px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                  Pending Withdrawal Queue
+                </div>
+                <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                  ₹{totalPendingAmt.toLocaleString()} awaiting approval
+                </div>
+              </div>
+              <Wallet size={22} color="#d97706" />
+            </div>
+
+            {payoutRequests.map((req) => {
+              const isPending = req.status === 'pending';
+              const isPaid = req.status === 'paid' || req.status === 'approved' || req.status === 'completed';
+
+              return (
+                <div
+                  key={req._id}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '16px',
+                    padding: '14px',
+                    border: isPending ? '1.5px solid #fde68a' : '1px solid #e2e8f0',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>
+                        {req.companyName || 'Bus Owner Fleet'}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        Owner: {req.ownerName} • {req.bankDetails}
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '16px', fontWeight: 900, color: '#059669' }}>
+                        ₹{Number(req.amount || 0).toLocaleString()}
+                      </div>
+                      <span style={{
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        backgroundColor: isPaid ? '#ecfdf5' : isPending ? '#fef3c7' : '#fef2f2',
+                        color: isPaid ? '#059669' : isPending ? '#b45309' : '#dc2626',
+                      }}>
+                        {isPaid ? 'Approved & Paid' : isPending ? 'Pending' : 'Rejected'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {isPending && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleAdminPayoutDecision(req._id, 'approve')}
+                        style={{
+                          backgroundColor: '#059669',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '10px',
+                          padding: '9px',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <CheckCircle2 size={14} />
+                        <span>Approve Payout</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleAdminPayoutDecision(req._id, 'reject')}
+                        style={{
+                          backgroundColor: '#fef2f2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
+                          borderRadius: '10px',
+                          padding: '9px',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <XCircle size={14} />
+                        <span>Reject</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const fleet = [
     { id: 'b1', name: 'Night Bus Royal Star', number: 'MP-04-NB-1122', type: 'AC Sleeper 2+1', seats: 36, status: 'On Route', route: 'Bhopal ➔ Indore' },

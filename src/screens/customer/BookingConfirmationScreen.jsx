@@ -64,7 +64,7 @@ const BookingConfirmationScreen = () => {
     pricing: { baseFare: 899, gst: 45, discount: 0, total: 944 },
   };
 
-  const { bus, from, to, date, seats, passengers, contact, pricing } = details;
+  const { bus, from, to, date, pickupPoint, dropPoint, seats, passengers, contact, pricing } = details;
 
   const triggerConfetti = () => {
     try {
@@ -87,6 +87,8 @@ const BookingConfirmationScreen = () => {
       busNumber: bus.busNumber || 'MP-04-NB-1122',
       from,
       to,
+      pickupPoint: pickupPoint || `${from} Main Bus Stand`,
+      dropPoint: dropPoint || `${to} Central Stand`,
       travelDate: date,
       departureTime: bus.departureTime || '21:30',
       seats: seats.map((s) => s.number || s),
