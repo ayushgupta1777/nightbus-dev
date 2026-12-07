@@ -248,3 +248,14 @@ L1...
 - **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b16fa71efb2d817df430ab6` - Clearly full page no show
+- **Timestamp**: 2026-12-07 18:32:31 UTC
+- **Route & Screen**: `/owner/routes/builder` (SmartRouteBuilderScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **Reported Issue**: Clearly full page no show
+- **AI Resolution**: Made SmartRouteBuilderScreen.jsx full-width (width: 100%, boxSizing: border-box) with 140px bottom clearance, dedicated Halts full-page tab, and sticky header Save button on both Route Setup and Halts views.
+- **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

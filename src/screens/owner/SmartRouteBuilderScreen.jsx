@@ -591,9 +591,9 @@ const SmartRouteBuilderScreen = () => {
 
   return (
     <div style={{
-      maxWidth: '680px',
-      margin: '0 auto',
-      padding: '16px 16px 100px',
+      width: '100%',
+      boxSizing: 'border-box',
+      padding: '14px 14px 140px',
       background: '#f8fafc',
       minHeight: '100%',
     }}>
@@ -656,7 +656,7 @@ const SmartRouteBuilderScreen = () => {
           </p>
         </div>
 
-        {activeTab === 'create' && (
+        {(activeTab === 'create' || activeTab === 'halts') && (
           <button
             type="button"
             onClick={() => handleSubmit()}
