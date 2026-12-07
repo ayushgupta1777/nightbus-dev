@@ -417,10 +417,27 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
   };
 };
 
+const BUSES_STORAGE_KEY = 'nightbus_owner_buses';
+
 const BusManagementScreen = () => {
   const navigate = useNavigate();
 
-  const [buses, setBuses] = useState(SEEDED_BUSES);
+  const [buses, setBuses] = useState(() => {
+    try {
+      const saved = localStorage.getItem(BUSES_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return SEEDED_BUSES;
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(buses));
+    } catch {}
+  }, [buses]);
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 

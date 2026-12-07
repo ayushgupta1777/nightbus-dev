@@ -143,6 +143,18 @@ const CORRIDOR_PRESETS = [
 ];
 
 const LOCAL_STORAGE_KEY = 'nightbus_fleet_routes';
+const BUSES_STORAGE_KEY = 'nightbus_owner_buses';
+
+const loadStoredFleetBuses = () => {
+  try {
+    const saved = localStorage.getItem(BUSES_STORAGE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {}
+  return DEFAULT_FLEET_BUSES;
+};
 
 const SmartRouteBuilderScreen = () => {
   const navigate = useNavigate();
@@ -152,6 +164,10 @@ const SmartRouteBuilderScreen = () => {
   const [activeTab, setActiveTab] = useState(() => {
     return location.pathname.includes('/builder') ? 'create' : 'list';
   });
+
+  useEffect(() => {
+    setActiveTab(location.pathname.includes('/builder') ? 'create' : 'list');
+  }, [location.pathname]);
 
   // Routes dataset with local storage persistence
   const [routes, setRoutes] = useState(() => {
@@ -170,11 +186,11 @@ const SmartRouteBuilderScreen = () => {
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'paused'
 
   // Fleet Buses for Coach Assignment
-  const [fleetBuses, setFleetBuses] = useState(DEFAULT_FLEET_BUSES);
+  const [fleetBuses, setFleetBuses] = useState(() => loadStoredFleetBuses());
 
   // Route Form State (Builder & Full Route Settings)
   const [editingRouteId, setEditingRouteId] = useState(null);
-  const [selectedBusId, setSelectedBusId] = useState('b1');
+  const [selectedBusId, setSelectedBusId] = useState(() => loadStoredFleetBuses()[0]?._id || 'b1');
   const [routeName, setRouteName] = useState('Bhopal - Indore Direct Overnight');
   const [sourceCity, setSourceCity] = useState('Bhopal');
   const [sourceTerminal, setSourceTerminal] = useState('ISBT Terminal');
@@ -219,6 +235,9 @@ const SmartRouteBuilderScreen = () => {
         const remoteBuses = bRes?.data?.buses || bRes?.buses || [];
         if (Array.isArray(remoteBuses) && remoteBuses.length > 0) {
           setFleetBuses(remoteBuses);
+          setSelectedBusId((prev) =>
+            remoteBuses.some((b) => b._id === prev) ? prev : remoteBuses[0]._id
+          );
         }
       } catch {
         // Keep seeded fleet buses
@@ -578,16 +597,19 @@ const SmartRouteBuilderScreen = () => {
       background: '#f8fafc',
       minHeight: '100%',
     }}>
-      {/* ─── Top Header Banner ─── */}
+      {/* ─── Top Header Banner (Sticky at Top so Save button is always reachable) ─── */}
       <div style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 40,
         display: 'flex',
         alignItems: 'center',
         gap: '12px',
         marginBottom: '16px',
         background: '#ffffff',
-        padding: '16px',
+        padding: '14px 16px',
         borderRadius: '16px',
-        boxShadow: '0 2px 10px rgba(0, 0, 0, 0.04)',
+        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
         border: '1px solid #e2e8f0',
       }}>
         <button 
@@ -2126,13 +2148,11 @@ const SmartRouteBuilderScreen = () => {
 
             {/* Bottom Save Action Bar */}
             <div style={{
-              position: 'sticky',
-              bottom: '8px',
-              zIndex: 20,
               background: '#ffffff',
               borderRadius: '16px',
               padding: '14px 16px',
-              boxShadow: '0 8px 28px rgba(15, 23, 42, 0.14)',
+              marginBottom: '12px',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.08)',
               border: '1.5px solid #cbd5e1',
               display: 'flex',
               flexDirection: 'column',
