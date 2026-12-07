@@ -133,13 +133,22 @@ body {
   min-height: 0; /* CRITICAL for flex children to enable internal overflow-y scroll */
   overflow-y: auto;
   overflow-x: hidden;
-  padding-bottom: 100px; /* ample space so bottom features are never cut off by bottom nav */
+  padding-bottom: 24px;
   box-sizing: border-box;
   background-color: var(--bg-app);
   display: flex;
   flex-direction: column;
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
+}
+
+/* Guaranteed flex-child spacer so the bottom of ANY screen clears BottomNav + FAB */
+.mobile-screen-scroll::after {
+  content: '';
+  display: block;
+  flex: 0 0 116px;
+  min-height: 116px;
+  width: 100%;
 }
 
 .mobile-screen-scroll::-webkit-scrollbar {

@@ -4,6 +4,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { setSelectedBus } from '../../store/slices/journeySlice';
 import { searchJourneys } from '../../services/journeyService';
+import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import { 
   ArrowLeft, 
   Bus, 
@@ -320,6 +321,7 @@ const JourneyResultsScreen = () => {
 
   const handleSelectJourney = (journey) => {
     const primaryLeg = journey.legs ? journey.legs[0] : journey;
+    const ownerPolicy = getPolicyForEntity(journey, false);
     const busPayload = {
       ...journey,
       operatorName: journey.operator?.name || primaryLeg.busName || 'Night Bus Royal Star',
@@ -327,6 +329,8 @@ const JourneyResultsScreen = () => {
       busNumber: journey.operator?.regNumber || primaryLeg.busNumber || 'MP-04-NB-1122',
       fare: primaryLeg.totalPrice || journey.totalPrice || 899,
       ownerDetails: journey.operator,
+      cancellationPolicyId: ownerPolicy.id,
+      cancellationPolicy: ownerPolicy,
       pickupPoint,
       dropPoint,
     };
@@ -390,7 +394,7 @@ const JourneyResultsScreen = () => {
         </button>
       </div>
 
-      <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div style={{ padding: '14px 16px 140px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {/* ─── Filter Pills ─────────────────────────────────────────────────── */}
         <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}>
           {[
@@ -617,6 +621,45 @@ const JourneyResultsScreen = () => {
                     )}
                   </div>
                 )}
+
+                {/* Highlighted Owner Cancellation Policy Strip */}
+                {(() => {
+                  const busPolicy = getPolicyForEntity(journey, false);
+                  return (
+                    <div style={{
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      borderRadius: '10px',
+                      padding: '8px 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                    }}>
+                      <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 700, lineHeight: 1.3 }}>
+                        <span style={{ fontWeight: 900 }}>{busPolicy.name}</span>
+                        {busPolicy.badgeText ? ` • ${busPolicy.badgeText}` : ''}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openDetailsModal(journey, 'policies')}
+                        style={{
+                          background: '#0f172a',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '4px 8px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        View Policies
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* 5. Footer: Fare & Action Buttons */}
                 <div style={{
@@ -936,38 +979,63 @@ const JourneyResultsScreen = () => {
             )}
 
             {/* Tab 4: Policies */}
-            {activeModalTab === 'policies' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
-                <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px' }}>
-                    Cancellation Refund Timeline
+            {activeModalTab === 'policies' && (() => {
+              const busPolicy = getPolicyForEntity(detailsModal, false);
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px' }}>
+                  <div style={{ background: '#fffbeb', padding: '12px', borderRadius: '12px', border: '1px solid #fde68a' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 900, textTransform: 'uppercase' }}>
+                        {busPolicy.name}
+                      </div>
+                      <span style={{ fontSize: '10px', background: '#fef3c7', color: '#b45309', padding: '2px 7px', borderRadius: '6px', fontWeight: 800 }}>
+                        {busPolicy.badgeText || 'Official Policy'}
+                      </span>
+                    </div>
+                    {(busPolicy.slabs || []).map((slab, sIdx) => (
+                      <div
+                        key={slab.id || sIdx}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '6px 0',
+                          borderBottom: sIdx < busPolicy.slabs.length - 1 ? '1px solid #fde68a' : 'none',
+                        }}
+                      >
+                        <span style={{ color: '#475569' }}>{slab.label}</span>
+                        <strong style={{ color: slab.refundPercent >= 75 ? '#10b981' : slab.refundPercent > 0 ? '#d97706' : '#ef4444' }}>
+                          {slab.refundPercent}% Refund
+                        </strong>
+                      </div>
+                    ))}
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #e2e8f0' }}>
-                    <span style={{ color: '#475569' }}>&gt; 7 days before departure</span>
-                    <strong style={{ color: '#10b981' }}>100% Refund</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #e2e8f0' }}>
-                    <span style={{ color: '#475569' }}>3 to 7 days before departure</span>
-                    <strong style={{ color: '#f59e0b' }}>50% Refund</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0' }}>
-                    <span style={{ color: '#475569' }}>Within 3 days of departure</span>
-                    <strong style={{ color: '#ef4444' }}>No Refund</strong>
-                  </div>
-                </div>
 
-                <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
-                    Baggage & Child Policy
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
-                    • Up to <strong>15 kg</strong> of luggage allowed per passenger in under-bus luggage boot.<br />
-                    • Children under 5 years travel free without separate berth allotment.<br />
+                  {Array.isArray(busPolicy.rules) && busPolicy.rules.length > 0 && (
+                    <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                      <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
+                        Policy Terms & Guarantees
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>
+                        {busPolicy.rules.map((r, rIdx) => (
+                          <div key={rIdx}>• {r}</div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 800, textTransform: 'uppercase', marginBottom: '6px' }}>
+                      Baggage & Child Policy
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#475569', lineHeight: 1.4 }}>
+                      • Up to <strong>15 kg</strong> of luggage allowed per passenger in under-bus luggage boot.<br />
+                      • Children under 5 years travel free without separate berth allotment.<br />
                     • Pets are strictly prohibited inside AC sleeper coach compartments for hygiene.
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Modal Bottom Proceed Bar */}
             <div style={{

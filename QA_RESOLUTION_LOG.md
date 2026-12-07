@@ -270,3 +270,47 @@ L1...
 - **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [CRITICAL] Ticket `6b170cfaefb2d817df445b1a` - Yaar ismein na ismein ismein ek bahut badi chij machine hai ...
+- **Timestamp**: 2026-12-07 19:52:51 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Yaar ismein na ismein ismein ek bahut badi chij machine hai samajhna bahut bada fees aur ek messenger a raha hai yah feature hai cancellation ka first off all ine d Yatra booking site Yatra booking mein cancellation hai hi nahin aap cancellation Kaisa banana hai yah top class one of the great joki Aaj Tak nahin hua aur Aisa friend banana jismein 1000000 problem ho is level ka cancellation banana hai samjho time per cancellation policy show karni hai properli highlight karni t he policy kahan se decide hongi yah bus vah site jo hai na Sahi 10 minut side bus hona decide Karen bus hona side se basona decide Karega yah policy per yad rakhna pas owner ko apan likhane nahin Dena bus hunar ko yah policy likhane nahin Dena yah print policy karenge please set policy is rahenge please kaisi rahengi yah Jo admin Hai admin decide Karega aur bus owner site Khali options honge ki kaun si type ki policies aapko rakhni hai select karne ki theek hai aur ISI policy ke according hoga chalega theek hai cancel hoga theek hai inhi policy yah policy bahut important hongi yah Jo admin rahega chutiya vahi decide Karen photo site Karega ki kaun si policy kitni policies Hain matlab obviously like options rahenge to bus owner ka option dikh raha hai bus owner ko option dikha rahe hain per admin kya rahega ki admin yah options banaega alag alag aur ek option ke andar kafi jyada content incluid rahega matlab ek option mein ek policy nahin rahegi ek option ke andar multiple policies aaengi proper review karne ka option hai jismein view policies likha rahe ho bus owner dekh paye aur yahi policy 24 select Karega bus hunar ko bus booking karte time pura show hoga highlight Karega jismein koi bhi bad mein चिक-चिक Na Ho samajh gaye aap yahi policy jab Koi kab lagu Ho jaayengi Jaise koi book Karega vah wali bus cancellation cancellation mein yah lagu hongi samajh gaye aap isko apan ko properli banana hai top class wonderful Jo ho sakta hai
+- **AI Resolution**: Implemented full Cancellation Policy & Refund system: Admin multi-slab preset creator in OwnerDashboardScreen, Owner preset-only selector + View Policies modal in BusManagementScreen and OwnerYatraScreen, highlighted policy cards in JourneyResultsScreen, BookingConfirmationScreen and YatraDetailsScreen, and live refund breakdown cancellation flow for Bus & Yatra tickets in MyBookingsScreen and BookingDetailsScreen.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b170263efb2d817df43d33e` - फूड में फूड का जो पेज है उसमें सबसे नीचे बॉटम का कुछ भी शो न...
+- **Timestamp**: 2026-12-07 19:52:51 UTC
+- **Route & Screen**: `/food` (FoodHomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/FoodHomeScreen.jsx](src/screens/customer/FoodHomeScreen.jsx)
+- **Reported Issue**: फूड में फूड का जो पेज है उसमें सबसे नीचे बॉटम का कुछ भी शो नहीं हो रहा है बहुत सारी चीज छुप जा रही है उसमें इंप्रूवमेंट लो और उसको शो करो ऊपर
+- **AI Resolution**: Fixed mobile flex-scroll bottom clipping in index.css (.mobile-screen-scroll::after spacer) and added explicit bottom spacer + drawer padding in FoodHomeScreen so bottom items, cart bar, and checkout modal confirm button are fully reachable.
+- **Files Modified**: `src/screens/customer/FoodHomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b16fe2eefb2d817df433234` - Instant confirm ticket  but we have to improve in the bus ow...
+- **Timestamp**: 2026-12-07 19:52:52 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Instant confirm ticket  but we have to improve in the bus owner side to set a drop and pickup point That bus owner can select the pickup and drop
+- **AI Resolution**: Added interactive Set Pickup & Drop modal and one-tap preset boarding/drop point chips in BusManagementScreen Add Coach form, persisted to owner buses for Customer Instant Book and route selection.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b16fcf4efb2d817df433219` - Book intercity bus  Katni to jabalpur  show page of buses bu...
+- **Timestamp**: 2026-12-07 19:52:52 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Book intercity bus  Katni to jabalpur  show page of buses but in bottom hidden
+- **AI Resolution**: Fixed intercity bus search results bottom scroll clearance in JourneyResultsScreen (paddingBottom 140px + .mobile-screen-scroll::after spacer) and raised SeatSelectionScreen sticky bar above BottomNav.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

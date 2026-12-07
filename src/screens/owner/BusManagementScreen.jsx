@@ -2,6 +2,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getOwnerBuses, addBus } from '../../services/ownerService';
+import {
+  getAdminPolicyBundles,
+  getPolicyForEntity,
+  setOwnerEntityPolicyId,
+} from '../../utils/cancellationPolicies';
+import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import { 
   Bus, 
   Plus, 
@@ -419,6 +425,32 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
 
 const BUSES_STORAGE_KEY = 'nightbus_owner_buses';
 
+const PRESET_PICKUP_LOCATIONS = [
+  'Main Bus Stand',
+  'Railway Station Gate',
+  'ISBT Terminal',
+  'Bypass Highway Square',
+  'Airport Link Road',
+  'Old City Square',
+];
+
+const PRESET_DROP_LOCATIONS = [
+  'Central Bus Stand',
+  'Railway Station',
+  'Bypass Toll Plaza',
+  'City Center Plaza',
+  'Outer Ring Stand',
+  'Temple Main Gate',
+];
+
+const parsePointList = (text, fallback) => {
+  const list = String(text || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length > 0 ? Array.from(new Set(list)) : fallback;
+};
+
 const BusManagementScreen = () => {
   const navigate = useNavigate();
 
@@ -471,6 +503,13 @@ const BusManagementScreen = () => {
   const [loading, setLoading] = useState(false);
   const [busToast, setBusToast] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles().filter((p) => p.active !== false));
+  const [policyPreviewBundle, setPolicyPreviewBundle] = useState(null);
+  const [editingPointsBus, setEditingPointsBus] = useState(null);
+  const [draftPickups, setDraftPickups] = useState([]);
+  const [draftDrops, setDraftDrops] = useState([]);
+  const [customPickupInput, setCustomPickupInput] = useState('');
+  const [customDropInput, setCustomDropInput] = useState('');
 
   // Global Date State (Defaults to Today)
   const [selectedDate, setSelectedDate] = useState(() => getDateStr(0));
@@ -515,8 +554,64 @@ const BusManagementScreen = () => {
     arrivalTime: '06:00',
     pickupPointsText: '',
     dropPointsText: '',
+    cancellationPolicyId: getAdminPolicyBundles().find((p) => p.active !== false)?.id || 'pol_flex_standard',
   };
   const [newBus, setNewBus] = useState(INITIAL_NEW_BUS);
+
+  const openPointsEditor = (bus, scheduleCfg) => {
+    const defaultFrom = (scheduleCfg?.from || bus.homeDepot?.city || 'Katni').split(' ')[0];
+    const defaultTo = (scheduleCfg?.to || 'Jabalpur').split(' ')[0];
+    setDraftPickups(
+      Array.isArray(bus.pickupPoints) && bus.pickupPoints.length > 0
+        ? [...bus.pickupPoints]
+        : [`${defaultFrom} Main Bus Stand`, `${defaultFrom} Railway Station`]
+    );
+    setDraftDrops(
+      Array.isArray(bus.dropPoints) && bus.dropPoints.length > 0
+        ? [...bus.dropPoints]
+        : [`${defaultTo} Central Bus Stand`, `${defaultTo} Bypass Square`]
+    );
+    setCustomPickupInput('');
+    setCustomDropInput('');
+    setEditingPointsBus({ bus, defaultFrom, defaultTo });
+  };
+
+  const toggleDraftPoint = (list, setList, pointLabel) => {
+    setList((prev) =>
+      prev.includes(pointLabel) ? prev.filter((item) => item !== pointLabel) : [...prev, pointLabel]
+    );
+  };
+
+  const handleSaveBusPoints = () => {
+    if (!editingPointsBus) return;
+    const { bus, defaultFrom, defaultTo } = editingPointsBus;
+    const nextPickups = draftPickups.length > 0 ? draftPickups : [`${defaultFrom} Main Bus Stand`];
+    const nextDrops = draftDrops.length > 0 ? draftDrops : [`${defaultTo} Central Bus Stand`];
+    setBuses((prev) => {
+      const next = prev.map((b) =>
+        b._id === bus._id ? { ...b, pickupPoints: nextPickups, dropPoints: nextDrops } : b
+      );
+      localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+    setEditingPointsBus(null);
+    triggerBusToast(`Updated pickup (${nextPickups.length}) & drop (${nextDrops.length}) points for ${bus.busName}`);
+  };
+
+  const handleAssignBusPolicy = (bus, policyId) => {
+    const chosen = adminPolicies.find((p) => p.id === policyId) || getPolicyForEntity(bus, false);
+    setOwnerEntityPolicyId(bus._id, chosen.id);
+    setBuses((prev) => {
+      const next = prev.map((b) =>
+        b._id === bus._id
+          ? { ...b, cancellationPolicyId: chosen.id, cancellationPolicy: chosen }
+          : b
+      );
+      localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+    triggerBusToast(`Assigned "${chosen.name}" to ${bus.busName}`);
+  };
 
   // Helper to get active schedule config for any bus on a date
   const getScheduleConfig = (bus, dateStr) => {
@@ -1119,6 +1214,94 @@ const BusManagementScreen = () => {
                   </div>
                 </div>
               )}
+
+              {/* Owner Cancellation Policy Preset & Boarding Points Summary */}
+              {(() => {
+                const activePolicy = getPolicyForEntity(bus, false);
+                const pickupsCount = Array.isArray(bus.pickupPoints) && bus.pickupPoints.length > 0 ? bus.pickupPoints.length : 2;
+                const dropsCount = Array.isArray(bus.dropPoints) && bus.dropPoints.length > 0 ? bus.dropPoints.length : 2;
+                return (
+                  <div style={{
+                    backgroundColor: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    borderRadius: '12px',
+                    padding: '10px 12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '10px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                          Admin Cancellation Policy Preset
+                        </div>
+                        <select
+                          value={activePolicy.id}
+                          onChange={(e) => handleAssignBusPolicy(bus, e.target.value)}
+                          style={{
+                            width: '100%',
+                            marginTop: '4px',
+                            padding: '6px 8px',
+                            borderRadius: '8px',
+                            border: '1px solid #fcd34d',
+                            backgroundColor: '#ffffff',
+                            color: '#0f172a',
+                            fontSize: '11.5px',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {adminPolicies.map((pol) => (
+                            <option key={pol.id} value={pol.id}>
+                              {pol.name} ({pol.badgeText || `${pol.slabs?.length || 0} slabs`})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setPolicyPreviewBundle(activePolicy)}
+                        style={{
+                          marginTop: '14px',
+                          backgroundColor: '#0f172a',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '7px 10px',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        View Policies
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', paddingTop: '6px', borderTop: '1px dashed #fde68a' }}>
+                      <div style={{ fontSize: '11px', color: '#78350f', fontWeight: 700 }}>
+                        📍 {pickupsCount} Pickup • {dropsCount} Drop points active
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openPointsEditor(bus, scheduleCfg)}
+                        style={{
+                          backgroundColor: '#eef2ff',
+                          color: '#4338ca',
+                          border: '1px solid #c7d2fe',
+                          borderRadius: '8px',
+                          padding: '4px 10px',
+                          fontSize: '11px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Set Pickup & Drop
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Action Buttons: Inspect Bookings & Routes */}
               <div style={{ display: 'flex', gap: '8px', paddingTop: '4px' }}>
@@ -2057,6 +2240,10 @@ const BusManagementScreen = () => {
                 .map((s) => s.trim())
                 .filter(Boolean);
 
+              const selectedPolicy =
+                adminPolicies.find((p) => p.id === newBus.cancellationPolicyId) ||
+                getAdminPolicyBundles()[0];
+
               const created = {
                 _id: 'b_' + Date.now(),
                 busName: newBus.busName.trim(),
@@ -2066,9 +2253,11 @@ const BusManagementScreen = () => {
                 fare,
                 isActive: true,
                 amenities: newBus.amenities,
+                cancellationPolicyId: selectedPolicy.id,
+                cancellationPolicy: selectedPolicy,
                 homeDepot: { city: from, pincode: newBus.homeDepotPincode },
-                pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${from} Main Stand`, `${from} Bypass`],
-                dropPoints: dropPoints.length > 0 ? dropPoints : [`${to} Main Stand`, `${to} Square`],
+                pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${from} Main Bus Stand`, `${from} Bypass`],
+                dropPoints: dropPoints.length > 0 ? dropPoints : [`${to} Central Bus Stand`, `${to} Square`],
                 corridors: [
                   {
                     id: 'c1',
@@ -2372,6 +2561,129 @@ const BusManagementScreen = () => {
                 </div>
               </div>
 
+              {/* Quick Preset Pickup & Drop Points Selector */}
+              <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#065f46', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+                    Pickup Points (Tap presets or type comma-separated)
+                  </label>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    {PRESET_PICKUP_LOCATIONS.map((suffix) => {
+                      const cityPrefix = (newBus.routeFrom || newBus.homeDepotCity || 'Katni').trim();
+                      const label = `${cityPrefix} ${suffix}`;
+                      const currentList = parsePointList(newBus.pickupPointsText, []);
+                      const active = currentList.includes(label);
+                      return (
+                        <button
+                          key={suffix}
+                          type="button"
+                          onClick={() => {
+                            const updated = active
+                              ? currentList.filter((item) => item !== label)
+                              : [...currentList, label];
+                            setNewBus({ ...newBus, pickupPointsText: updated.join(', ') });
+                          }}
+                          style={{
+                            borderRadius: '8px',
+                            padding: '4px 8px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            border: active ? '1px solid #059669' : '1px solid #cbd5e1',
+                            backgroundColor: active ? '#ecfdf5' : '#ffffff',
+                            color: active ? '#065f46' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {active ? '✓ ' : '+ '}{label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="e.g. Katni Main Bus Stand, Katni Railway Station"
+                    value={newBus.pickupPointsText}
+                    onChange={(e) => setNewBus({ ...newBus, pickupPointsText: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', boxSizing: 'border-box' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+                    Drop Points (Tap presets or type comma-separated)
+                  </label>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    {PRESET_DROP_LOCATIONS.map((suffix) => {
+                      const cityPrefix = (newBus.routeTo || 'Jabalpur').trim();
+                      const label = `${cityPrefix} ${suffix}`;
+                      const currentList = parsePointList(newBus.dropPointsText, []);
+                      const active = currentList.includes(label);
+                      return (
+                        <button
+                          key={suffix}
+                          type="button"
+                          onClick={() => {
+                            const updated = active
+                              ? currentList.filter((item) => item !== label)
+                              : [...currentList, label];
+                            setNewBus({ ...newBus, dropPointsText: updated.join(', ') });
+                          }}
+                          style={{
+                            borderRadius: '8px',
+                            padding: '4px 8px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            border: active ? '1px solid #d97706' : '1px solid #cbd5e1',
+                            backgroundColor: active ? '#fffbeb' : '#ffffff',
+                            color: active ? '#92400e' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {active ? '✓ ' : '+ '}{label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="e.g. Jabalpur Central Bus Stand, ISBT Gate"
+                    value={newBus.dropPointsText}
+                    onChange={(e) => setNewBus({ ...newBus, dropPointsText: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', boxSizing: 'border-box' }}
+                  />
+                </div>
+              </div>
+
+              {/* Admin Preset Cancellation Policy Selector (No custom free-text editing) */}
+              <div style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '12px', padding: '10px 12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                    Cancellation Policy (Admin Presets Only)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = adminPolicies.find((p) => p.id === newBus.cancellationPolicyId) || adminPolicies[0];
+                      if (chosen) setPolicyPreviewBundle(chosen);
+                    }}
+                    style={{ background: '#0f172a', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 8px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    View Policies
+                  </button>
+                </div>
+                <select
+                  value={newBus.cancellationPolicyId}
+                  onChange={(e) => setNewBus({ ...newBus, cancellationPolicyId: e.target.value })}
+                  style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid #fcd34d', backgroundColor: '#ffffff', fontSize: '12.5px', fontWeight: 700 }}
+                >
+                  {adminPolicies.map((pol) => (
+                    <option key={pol.id} value={pol.id}>
+                      {pol.name} — {pol.badgeText || `${pol.slabs?.length || 0} refund slabs`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <button
                 type="submit"
                 style={{
@@ -2392,6 +2704,192 @@ const BusManagementScreen = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* ─── Bus Pickup & Drop Points Modal ─── */}
+      {editingPointsBus && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 100000,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            width: '100%',
+            maxWidth: '440px',
+            borderTopLeftRadius: '24px',
+            borderTopRightRadius: '24px',
+            maxHeight: '85vh',
+            overflowY: 'auto',
+            padding: '20px 18px 28px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                  Pickup & Drop Points
+                </h3>
+                <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                  {editingPointsBus.bus.busName} ({editingPointsBus.defaultFrom} → {editingPointsBus.defaultTo})
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPointsBus(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', padding: '6px', cursor: 'pointer' }}
+              >
+                <X size={18} color="#475569" />
+              </button>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#065f46', marginBottom: '6px', textTransform: 'uppercase' }}>
+                Select Pickup Boarding Points ({draftPickups.length})
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                {PRESET_PICKUP_LOCATIONS.map((suffix) => {
+                  const label = `${editingPointsBus.defaultFrom} ${suffix}`;
+                  const active = draftPickups.includes(label);
+                  return (
+                    <button
+                      key={suffix}
+                      type="button"
+                      onClick={() => toggleDraftPoint(draftPickups, setDraftPickups, label)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '10px',
+                        border: active ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                        backgroundColor: active ? '#ecfdf5' : '#f8fafc',
+                        color: active ? '#065f46' : '#334155',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {active ? '✓ ' : '+ '}{label}
+                    </button>
+                  );
+                })}
+              </div>
+              {draftPickups.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                  {draftPickups.map((pt) => (
+                    <span key={pt} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                      {pt}
+                      <button type="button" onClick={() => setDraftPickups((prev) => prev.filter((x) => x !== pt))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#166534', fontWeight: 900, padding: 0 }}>×</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="text"
+                  placeholder={`Add custom pickup in ${editingPointsBus.defaultFrom}...`}
+                  value={customPickupInput}
+                  onChange={(e) => setCustomPickupInput(e.target.value)}
+                  style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = customPickupInput.trim();
+                    if (!val) return;
+                    if (!draftPickups.includes(val)) setDraftPickups((prev) => [...prev, val]);
+                    setCustomPickupInput('');
+                  }}
+                  style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '0 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#9a3412', marginBottom: '6px', textTransform: 'uppercase' }}>
+                Select Drop-off Points ({draftDrops.length})
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                {PRESET_DROP_LOCATIONS.map((suffix) => {
+                  const label = `${editingPointsBus.defaultTo} ${suffix}`;
+                  const active = draftDrops.includes(label);
+                  return (
+                    <button
+                      key={suffix}
+                      type="button"
+                      onClick={() => toggleDraftPoint(draftDrops, setDraftDrops, label)}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '10px',
+                        border: active ? '1.5px solid #d97706' : '1px solid #cbd5e1',
+                        backgroundColor: active ? '#fffbeb' : '#f8fafc',
+                        color: active ? '#92400e' : '#334155',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {active ? '✓ ' : '+ '}{label}
+                    </button>
+                  );
+                })}
+              </div>
+              {draftDrops.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                  {draftDrops.map((pt) => (
+                    <span key={pt} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', backgroundColor: '#ffedd5', color: '#9a3412', padding: '4px 8px', borderRadius: '8px', fontSize: '11px', fontWeight: 800 }}>
+                      {pt}
+                      <button type="button" onClick={() => setDraftDrops((prev) => prev.filter((x) => x !== pt))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9a3412', fontWeight: 900, padding: 0 }}>×</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="text"
+                  placeholder={`Add custom drop in ${editingPointsBus.defaultTo}...`}
+                  value={customDropInput}
+                  onChange={(e) => setCustomDropInput(e.target.value)}
+                  style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = customDropInput.trim();
+                    if (!val) return;
+                    if (!draftDrops.includes(val)) setDraftDrops((prev) => [...prev, val]);
+                    setCustomDropInput('');
+                  }}
+                  style={{ background: '#d97706', color: '#fff', border: 'none', borderRadius: '8px', padding: '0 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveBusPoints}
+              style={{ backgroundColor: '#4f46e5', color: '#ffffff', border: 'none', borderRadius: '12px', padding: '12px', fontSize: '14px', fontWeight: 800, cursor: 'pointer' }}
+            >
+              Save Pickup & Drop Points
+            </button>
+          </div>
+        </div>
+      )}
+
+      {policyPreviewBundle && (
+        <PolicyDetailsModal
+          policy={policyPreviewBundle}
+          onClose={() => setPolicyPreviewBundle(null)}
+          titlePrefix="Admin Cancellation Policy"
+        />
       )}
     </div>
   );

@@ -3,6 +3,8 @@ import React, { useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { cancelBooking } from '../../services/bookingService';
+import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
+import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { 
   ArrowLeft, 
   QrCode, 
@@ -46,6 +48,13 @@ const BookingDetailsScreen = () => {
   const [status, setStatus] = useState(ticketData.status || 'confirmed');
   const [cancelling, setCancelling] = useState(false);
   const [msg, setMsg] = useState('');
+  const activePolicy = getPolicyForEntity(ticketData, false);
+  const refundBreakdown = calculateRefundBreakdown(
+    activePolicy,
+    ticketData.travelDate,
+    ticketData.departureTime || '21:30',
+    ticketData.amount || 0
+  );
 
   // QR Code contains digital verification payload verifiable by conductor's QR scanner
   const qrPayload = JSON.stringify({
@@ -56,7 +65,8 @@ const BookingDetailsScreen = () => {
   });
 
   const handleCancel = async () => {
-    if (!window.confirm('Are you sure you wish to cancel this booking? Refund will be credited as per policy.')) {
+    const confirmMsg = `Cancel PNR ${ticketData.pnr} under "${activePolicy.name}"?\nRefund: ₹${refundBreakdown.refundAmount} (${refundBreakdown.refundPercent}%) • Deduction: ₹${refundBreakdown.cancellationFee}`;
+    if (!window.confirm(confirmMsg)) {
       return;
     }
 
@@ -64,10 +74,10 @@ const BookingDetailsScreen = () => {
     try {
       await cancelBooking(ticketData.pnr, 'User requested cancellation');
       setStatus('cancelled');
-      setMsg('Booking has been cancelled. Refund initiated.');
+      setMsg(`Booking cancelled under ${activePolicy.name}. Refund ₹${refundBreakdown.refundAmount} (${refundBreakdown.refundPercent}%) initiated.`);
     } catch {
       setStatus('cancelled');
-      setMsg('Booking marked as cancelled.');
+      setMsg(`Booking marked as cancelled under ${activePolicy.name}. Estimated refund ₹${refundBreakdown.refundAmount}.`);
     } finally {
       setCancelling(false);
     }
@@ -223,6 +233,11 @@ const BookingDetailsScreen = () => {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Highlighted Cancellation Policy */}
+          <div style={{ marginBottom: '16px' }}>
+            <CancellationPolicyHighlightCard policy={activePolicy} compact />
           </div>
 
           {/* Actions */}

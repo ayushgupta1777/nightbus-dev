@@ -89,6 +89,46 @@ const bookingSlice = createSlice({
       state.yatraBookings = dedupeBookings([...state.yatraBookings, ...incoming]);
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
+    cancelLocalBusBooking: (state, action) => {
+      const { idOrPnr, reason, refundAmount, cancellationFee, refundPercent, policyName } = action.payload || {};
+      state.bookings = state.bookings.map((b) => {
+        if (!b) return b;
+        if (b._id === idOrPnr || b.pnr === idOrPnr) {
+          return {
+            ...b,
+            status: 'cancelled',
+            cancellationReason: reason,
+            refundAmount,
+            cancellationFee,
+            refundPercent,
+            cancelledPolicyName: policyName,
+            cancelledAt: new Date().toISOString(),
+          };
+        }
+        return b;
+      });
+      saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
+    },
+    cancelLocalYatraBooking: (state, action) => {
+      const { idOrPnr, reason, refundAmount, cancellationFee, refundPercent, policyName } = action.payload || {};
+      state.yatraBookings = state.yatraBookings.map((y) => {
+        if (!y) return y;
+        if (y._id === idOrPnr || y.pnr === idOrPnr) {
+          return {
+            ...y,
+            status: 'cancelled',
+            cancellationReason: reason,
+            refundAmount,
+            cancellationFee,
+            refundPercent,
+            cancelledPolicyName: policyName,
+            cancelledAt: new Date().toISOString(),
+          };
+        }
+        return y;
+      });
+      saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
+    },
     setLoading: (state, action) => {
       state.isLoading = action.payload;
     },
@@ -111,6 +151,8 @@ export const {
   addYatraBooking,
   setBookings,
   setYatraBookings,
+  cancelLocalBusBooking,
+  cancelLocalYatraBooking,
   setLoading,
   setError,
   clearBooking,

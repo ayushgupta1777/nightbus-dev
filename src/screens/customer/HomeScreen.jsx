@@ -403,6 +403,7 @@ const HomeScreen = () => {
         departureTime: '21:30',
         pickupPoint: chosenPickup,
         dropPoint: chosenDrop,
+        cancellationPolicyId: 'pol_flex_standard',
       })
     );
 
@@ -1031,7 +1032,7 @@ const HomeScreen = () => {
       </div>
 
       {/* ─── Scrollable Body Content ──────────────────────────────────────── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 16px 80px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 16px 130px' }}>
 
         {/* Active Booking Banner */}
         {activeBookings.length > 0 && (

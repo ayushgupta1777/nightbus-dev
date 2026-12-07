@@ -870,7 +870,7 @@ const FoodHomeScreen = () => {
             borderTopRightRadius: '24px',
             maxWidth: '520px',
             width: '100%',
-            padding: '20px',
+            padding: '20px 20px 90px',
             maxHeight: '90vh',
             overflowY: 'auto',
           }}>
@@ -1024,6 +1024,9 @@ const FoodHomeScreen = () => {
           </div>
         </div>
       )}
+
+      {/* Explicit bottom flex/scroll clearance spacer above floating cart & BottomNav */}
+      <div style={{ height: cartItemsCount > 0 ? '140px' : '90px', flexShrink: 0 }} />
 
       {/* ── SWITCH TICKET / BERTH MODAL ──────────────────────────────────────── */}
       {showSwitchTicketModal && (

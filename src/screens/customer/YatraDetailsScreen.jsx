@@ -5,6 +5,8 @@ import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
 import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
+import { getPolicyForEntity } from '../../utils/cancellationPolicies';
+import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import confetti from 'canvas-confetti';
 import { 
   ArrowLeft, 
@@ -211,6 +213,7 @@ const YatraDetailsScreen = () => {
     const pnrNumber = 'YT' + Math.floor(10000000 + Math.random() * 90000000);
     const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
+    const activePolicy = getPolicyForEntity(pkg, true);
     const bookingPayload = {
       pnr: pnrNumber,
       boardingOtp,
@@ -229,6 +232,8 @@ const YatraDetailsScreen = () => {
       paymentMethod,
       paymentStatus: 'paid',
       paymentId: 'pay_yatra_' + Date.now(),
+      cancellationPolicyId: activePolicy.id,
+      cancellationPolicy: activePolicy,
       status: 'confirmed',
       createdAt: new Date().toISOString(),
     };
@@ -594,6 +599,9 @@ const YatraDetailsScreen = () => {
                 </div>
               </div>
             </div>
+
+            {/* Highlighted Cancellation Policy Before Booking */}
+            <CancellationPolicyHighlightCard policy={getPolicyForEntity(pkg, true)} />
 
             {/* Pickup & Drop Points Card */}
             <div style={{
@@ -1065,6 +1073,9 @@ const YatraDetailsScreen = () => {
                 </div>
               </div>
             </div>
+
+            {/* Cancellation Policy Reminder Before Payment */}
+            <CancellationPolicyHighlightCard policy={getPolicyForEntity(pkg, true)} compact />
 
             {/* Total Summary & Confirm Button */}
             <div style={{

@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { addBooking, clearBooking } from '../../store/slices/bookingSlice';
 import { createBooking, createRazorpayOrder, verifyRazorpayPayment } from '../../services/bookingService';
+import { getPolicyForEntity } from '../../utils/cancellationPolicies';
+import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { RAZORPAY_KEY_ID } from '../../config';
 import confetti from 'canvas-confetti';
 import { 
@@ -77,6 +79,7 @@ const BookingConfirmationScreen = () => {
   };
 
   const finalizeBooking = async (paymentRefId, method, razorpayResponse = null) => {
+    const activePolicy = getPolicyForEntity(bus, false);
     const pnrNumber = 'NB' + Math.floor(10000000 + Math.random() * 90000000);
     const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const bookingPayload = {
@@ -98,6 +101,8 @@ const BookingConfirmationScreen = () => {
       paymentStatus: 'paid',
       paymentMethod: method,
       paymentId: paymentRefId,
+      cancellationPolicyId: activePolicy.id,
+      cancellationPolicy: activePolicy,
       status: 'confirmed',
       createdAt: new Date().toISOString(),
     };
@@ -584,6 +589,9 @@ const BookingConfirmationScreen = () => {
             ))}
           </div>
         </div>
+
+        {/* Highlighted Cancellation Policy Before Payment */}
+        <CancellationPolicyHighlightCard policy={getPolicyForEntity(bus, false)} />
 
         {/* Payment Method Selector */}
         <div style={{

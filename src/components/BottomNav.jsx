@@ -2,16 +2,16 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { 
-  Home, 
-  Ticket, 
-  Briefcase, 
-  UtensilsCrossed, 
-  User, 
-  BarChart3, 
-  Bus, 
-  QrCode, 
-  Users, 
+import {
+  Home,
+  Ticket,
+  Briefcase,
+  UtensilsCrossed,
+  User,
+  BarChart3,
+  Bus,
+  QrCode,
+  Users,
   Settings,
   Wrench,
   ShieldCheck,
@@ -23,6 +23,9 @@ const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { activeRole } = useSelector((state) => state.auth);
+
+
+
 
   // Exact 5 Tabs from CustomerStack.js: HomeTab, BookingsTab, ServicesTab, FoodTab, ProfileTab
   const customerTabs = [
@@ -97,14 +100,14 @@ const BottomNav = () => {
     }}>
       {currentTabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive = location.pathname === tab.path || 
+        const isActive = location.pathname === tab.path ||
           (tab.path !== '/' && location.pathname.startsWith(tab.path));
 
-        const activeColor = activeRole === 'owner' ? '#eab308' 
+        const activeColor = activeRole === 'owner' ? '#eab308'
           : activeRole === 'staff' ? '#0ea5e9'
-          : activeRole === 'vendor' ? '#f97316'
-          : activeRole === 'provider' ? '#10b981'
-          : '#6366f1';
+            : activeRole === 'vendor' ? '#f97316'
+              : activeRole === 'provider' ? '#10b981'
+                : '#6366f1';
 
         return (
           <button

@@ -124,7 +124,7 @@ const SeatSelectionScreen = () => {
         <div style={{ width: '22px' }} />
       </div>
 
-      <div style={{ padding: '14px 16px 90px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div style={{ padding: '14px 16px 150px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {/* Bus & Operator Transparency Card */}
         <div style={{
           background: '#ffffff',
@@ -342,7 +342,7 @@ const SeatSelectionScreen = () => {
       {selectedSeatList.length > 0 && (
         <div style={{
           position: 'absolute',
-          bottom: 0,
+          bottom: '64px',
           left: 0,
           right: 0,
           background: '#ffffff',

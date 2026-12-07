@@ -2,6 +2,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import {
+  getAdminPolicyBundles,
+  getPolicyForEntity,
+  setOwnerEntityPolicyId,
+} from '../../utils/cancellationPolicies';
+import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import { 
   getOwnerYatraPackages, 
   createYatraPackage,
@@ -85,6 +91,8 @@ const OwnerYatraScreen = () => {
 
   // Tour Completion Celebration Modal
   const [payoutResult, setPayoutResult] = useState(null);
+  const [previewPolicy, setPreviewPolicy] = useState(null);
+  const adminPolicies = getAdminPolicyBundles().filter((p) => p.isActive !== false);
 
   // New Yatra Tour Form State
   const [newTour, setNewTour] = useState({
@@ -102,6 +110,7 @@ const OwnerYatraScreen = () => {
     description: '',
     pickupPointsText: '',
     dropPointsText: '',
+    cancellationPolicyId: 'pol_pilgrim_easy',
   });
 
   useEffect(() => {
@@ -322,6 +331,7 @@ const OwnerYatraScreen = () => {
         .map((s) => s.trim())
         .filter(Boolean);
 
+      const chosenPolicy = adminPolicies.find((p) => p.id === newTour.cancellationPolicyId) || adminPolicies[0];
       const created = {
         busId: newTour.busId || (buses[0]?._id) || '6a94801a81b7ce23c04f40a4',
         title: newTour.title.trim(),
@@ -336,6 +346,8 @@ const OwnerYatraScreen = () => {
         },
         pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${newTour.departureCity} Main Bus Stand`, `${newTour.departureCity} Railway Gate`],
         dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.destinationCity} Central Stand`],
+        cancellationPolicyId: chosenPolicy?.id || 'pol_pilgrim_easy',
+        cancellationPolicy: chosenPolicy,
         startDate: newTour.startDate,
         endDate: newTour.endDate,
         pricePerPerson: Number(newTour.pricePerPerson),
@@ -347,13 +359,14 @@ const OwnerYatraScreen = () => {
       const res = await createYatraPackage(created);
       const newPkg =
         res && res.success && res.data
-          ? res.data
+          ? { ...res.data, cancellationPolicyId: created.cancellationPolicyId, cancellationPolicy: created.cancellationPolicy }
           : {
               _id: 'pkg_' + Date.now(),
               ...created,
               bookedSeats: 0,
               images: ['https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=600&auto=format&fit=crop&q=80'],
             };
+      setOwnerEntityPolicyId(newPkg._id, created.cancellationPolicyId);
 
       const updatedList = [newPkg, ...packages];
       setPackages(updatedList);
@@ -373,8 +386,9 @@ const OwnerYatraScreen = () => {
         totalSeats: 30,
         contactPhone: '8765432109',
         description: '',
-        pickupPointsText: '',
+                pickupPointsText: '',
         dropPointsText: '',
+        cancellationPolicyId: 'pol_pilgrim_easy',
       });
       alert('Yatra spiritual tour package published successfully!');
     } catch (err) {
@@ -618,6 +632,72 @@ const OwnerYatraScreen = () => {
                   </button>
                 </div>
               )}
+
+              {/* Admin-Preset Cancellation Policy Selector on Yatra Card */}
+              {(() => {
+                const activePol = getPolicyForEntity(pkg, true);
+                return (
+                  <div style={{
+                    backgroundColor: '#eef2ff',
+                    border: '1px solid #c7d2fe',
+                    borderRadius: '10px',
+                    padding: '7px 10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                  }}>
+                    <ShieldCheck size={14} color="#4f46e5" />
+                    <select
+                      value={activePol?.id || ''}
+                      onChange={(e) => {
+                        const polId = e.target.value;
+                        const pol = adminPolicies.find((p) => p.id === polId) || adminPolicies[0];
+                        setOwnerEntityPolicyId(pkg._id, polId);
+                        const next = packages.map((item) =>
+                          item._id === pkg._id ? { ...item, cancellationPolicyId: polId, cancellationPolicy: pol } : item
+                        );
+                        setPackages(next);
+                        saveLocalYatras(next);
+                      }}
+                      style={{
+                        flex: 1,
+                        minWidth: '140px',
+                        padding: '4px 7px',
+                        borderRadius: '7px',
+                        border: '1px solid #c7d2fe',
+                        backgroundColor: '#ffffff',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {adminPolicies.map((pol) => (
+                        <option key={pol.id} value={pol.id}>{pol.name}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPolicy(activePol)}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        color: '#4338ca',
+                        border: '1px solid #c7d2fe',
+                        borderRadius: '7px',
+                        padding: '4px 8px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                      }}
+                    >
+                      <Eye size={12} />
+                      <span>View Policies</span>
+                    </button>
+                  </div>
+                );
+              })()}
 
               {/* Primary Action Buttons */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px', borderTop: '1px solid #f1f5f9' }}>
@@ -1058,6 +1138,51 @@ const OwnerYatraScreen = () => {
                     fontFamily: 'inherit',
                   }}
                 />
+              </div>
+
+              <div style={{
+                backgroundColor: '#eef2ff',
+                border: '1px solid #c7d2fe',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#3730a3', textTransform: 'uppercase' }}>
+                    Cancellation Policy (Admin Presets)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pol = adminPolicies.find((p) => p.id === newTour.cancellationPolicyId) || adminPolicies[0];
+                      setPreviewPolicy(pol);
+                    }}
+                    style={{ background: '#ffffff', border: '1px solid #c7d2fe', color: '#4338ca', borderRadius: '6px', padding: '2px 7px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    View Policies
+                  </button>
+                </div>
+                <select
+                  value={newTour.cancellationPolicyId}
+                  onChange={(e) => setNewTour({ ...newTour, cancellationPolicyId: e.target.value })}
+                  style={{
+                    width: '100%',
+                    padding: '9px 10px',
+                    borderRadius: '9px',
+                    border: '1.5px solid #c7d2fe',
+                    backgroundColor: '#ffffff',
+                    fontSize: '12.5px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {adminPolicies.map((pol) => (
+                    <option key={pol.id} value={pol.id}>
+                      {pol.name} ({pol.slabs?.length || 0} rules)
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <button
@@ -1543,6 +1668,9 @@ const OwnerYatraScreen = () => {
         </div>
       )}
 
+      {previewPolicy && (
+        <PolicyDetailsModal policy={previewPolicy} onClose={() => setPreviewPolicy(null)} titlePrefix="Admin Preset Policy" />
+      )}
     </div>
   );
 };

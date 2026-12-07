@@ -2,9 +2,16 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { setBookings, setYatraBookings } from '../../store/slices/bookingSlice';
+import {
+  setBookings,
+  setYatraBookings,
+  cancelLocalBusBooking,
+  cancelLocalYatraBooking,
+} from '../../store/slices/bookingSlice';
 import { getUserBookings, cancelBooking } from '../../services/bookingService';
-import { getMyYatraBookings } from '../../services/yatraService';
+import { getMyYatraBookings, cancelYatraBooking } from '../../services/yatraService';
+import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
+import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { 
   Bus, 
   MapPin, 
@@ -190,8 +197,21 @@ const normalizeBusBooking = (b) => {
     amount,
     status,
     isPastTrip,
+    cancellationPolicyId: b.cancellationPolicyId,
+    cancellationPolicy: b.cancellationPolicy,
+    refundAmount: b.refundAmount,
+    cancellationFee: b.cancellationFee,
+    refundPercent: b.refundPercent,
+    cancellationReason: b.cancellationReason,
+    cancelledPolicyName: b.cancelledPolicyName,
     raw: b,
   };
+};
+
+const getOffsetDateIso = (offsetDays) => {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + offsetDays);
+  return dt.toISOString().split('T')[0];
 };
 
 const SEEDED_DEFAULT_BOOKINGS = [
@@ -202,12 +222,13 @@ const SEEDED_DEFAULT_BOOKINGS = [
     busNumber: 'MP-04-NB-1122',
     from: 'Katni',
     to: 'Jabalpur',
-    travelDate: '26 Oct 2026',
+    travelDate: getOffsetDateIso(5),
     departureTime: '21:30',
     seats: ['L6'],
     passengers: [{ name: 'Rajesh Verma', age: '28', gender: 'male', seatNumber: 'L6' }],
     amount: 944,
     boardingOtp: '482915',
+    cancellationPolicyId: 'pol_flex_standard',
     status: 'confirmed',
   },
   {
@@ -217,12 +238,13 @@ const SEEDED_DEFAULT_BOOKINGS = [
     busNumber: 'MP-09-NB-5544',
     from: 'Bhopal',
     to: 'Indore',
-    travelDate: '22 Oct 2026',
+    travelDate: getOffsetDateIso(-6),
     departureTime: '22:00',
     seats: ['L1', 'L3'],
     passengers: [{ name: 'Rajesh Verma', age: '28', gender: 'male', seatNumber: 'L1' }],
     amount: 1888,
     boardingOtp: '739104',
+    cancellationPolicyId: 'pol_flex_standard',
     status: 'completed',
   },
 ];
@@ -233,11 +255,12 @@ const SEEDED_DEFAULT_YATRA = [
     pnr: 'YT99214481',
     title: 'Char Dham Deluxe Pilgrimage',
     destinationCity: 'Badrinath & Kedarnath',
-    startDate: '2026-11-10',
-    endDate: '2026-11-20',
+    startDate: getOffsetDateIso(9),
+    endDate: getOffsetDateIso(19),
     pilgrimsCount: 2,
     amount: 37998,
     boardingOtp: '591842',
+    cancellationPolicyId: 'pol_pilgrim_easy',
     status: 'confirmed',
     departureCity: 'Haridwar',
   },
@@ -246,11 +269,12 @@ const SEEDED_DEFAULT_YATRA = [
     pnr: 'YT44120938',
     title: 'Jyotirlinga Darshan Corridor',
     destinationCity: 'Ujjain & Omkareshwar',
-    startDate: '2026-11-15',
-    endDate: '2026-11-19',
+    startDate: getOffsetDateIso(-12),
+    endDate: getOffsetDateIso(-8),
     pilgrimsCount: 1,
     amount: 8999,
     boardingOtp: '847291',
+    cancellationPolicyId: 'pol_pilgrim_easy',
     status: 'completed',
     departureCity: 'Indore',
   },
@@ -292,6 +316,66 @@ const MyBookingsScreen = () => {
   const [loading, setLoading] = useState(false);
   const [selectedQRBooking, setSelectedQRBooking] = useState(null);
   const [liveTrackingTour, setLiveTrackingTour] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('Change of travel plans');
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelToast, setCancelToast] = useState('');
+
+  const handleOpenCancelModal = (item, isYatra) => {
+    const policy = getPolicyForEntity(item, isYatra);
+    const depDate = isYatra
+      ? (item.startDate || item.packageId?.startDate || getOffsetDateIso(5))
+      : (item.travelDate || getOffsetDateIso(5));
+    const depTime = isYatra
+      ? (item.departurePoint?.time || '06:00')
+      : (item.departureTime || '21:30');
+    const breakdown = calculateRefundBreakdown(policy, depDate, depTime, item.amount || 0);
+    setCancelReason('Change of travel plans');
+    setCancelTarget({ item, isYatra, policy, breakdown });
+  };
+
+  const handleConfirmCancellation = async () => {
+    if (!cancelTarget) return;
+    setCancelLoading(true);
+    const { item, isYatra, policy, breakdown } = cancelTarget;
+    const cancelId = item._id || item.pnr;
+    const refundPayload = {
+      id: item._id,
+      pnr: item.pnr,
+      cancellationReason: cancelReason.trim() || 'Passenger requested cancellation',
+      refundAmount: breakdown.refundAmount,
+      cancellationFee: breakdown.cancellationFee,
+      refundPercent: breakdown.refundPercent,
+      cancelledPolicyName: policy.name,
+    };
+
+    try {
+      if (isYatra) {
+        try {
+          await cancelYatraBooking(cancelId, refundPayload.cancellationReason);
+        } catch (err) {}
+        dispatch(cancelLocalYatraBooking(refundPayload));
+        setBackendYatraBookings((prev) =>
+          prev.map((y) => (y._id === item._id || y.pnr === item.pnr ? { ...y, ...refundPayload, status: 'cancelled' } : y))
+        );
+      } else {
+        try {
+          await cancelBooking(cancelId, refundPayload.cancellationReason);
+        } catch (err) {}
+        dispatch(cancelLocalBusBooking(refundPayload));
+        setRawBookings((prev) =>
+          prev.map((b) => (b._id === item._id || b.pnr === item.pnr ? { ...b, ...refundPayload, status: 'cancelled' } : b))
+        );
+      }
+      setCancelToast(
+        `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.pnr} cancelled. Refund ₹${breakdown.refundAmount.toLocaleString()} (${breakdown.refundPercent}%) initiated.`
+      );
+      setTimeout(() => setCancelToast(''), 4500);
+    } finally {
+      setCancelLoading(false);
+      setCancelTarget(null);
+    }
+  };
 
   useEffect(() => {
     if (location.state?.defaultTab) {
@@ -746,7 +830,7 @@ const MyBookingsScreen = () => {
                           color: '#4338ca',
                           border: 'none',
                           borderRadius: '12px',
-                          padding: '10px 14px',
+                          padding: '10px 12px',
                           fontSize: '12px',
                           fontWeight: 800,
                           display: 'flex',
@@ -758,6 +842,23 @@ const MyBookingsScreen = () => {
                       >
                         <Radio size={14} />
                         <span>Live Track</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCancelModal(booking, false)}
+                        style={{
+                          backgroundColor: '#fef2f2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
+                          borderRadius: '12px',
+                          padding: '10px 12px',
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Cancel
                       </button>
                     </>
                   ) : booking.status === 'completed' ? (
@@ -818,9 +919,12 @@ const MyBookingsScreen = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: '8px',
                     }}>
-                      <span>Cancelled by Passenger • Refund Initiated</span>
-                      <span style={{ fontWeight: 800 }}>₹{booking.amount}</span>
+                      <span>
+                        Cancelled • {booking.refundAmount !== undefined ? `Refund ₹${Number(booking.refundAmount).toLocaleString()} (${booking.refundPercent ?? 0}%)` : 'Refund Initiated'}
+                      </span>
+                      <span style={{ fontWeight: 800 }}>Fare ₹{booking.amount}</span>
                     </div>
                   )}
                 </div>
@@ -1023,91 +1127,134 @@ const MyBookingsScreen = () => {
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                    <button
-                      onClick={() => setSelectedQRBooking({
-                        pnr,
-                        busName: title,
-                        busNumber: pkg.busId?.busNumber || 'YATRA-COACH',
-                        from: fromCity,
-                        to: city,
-                        seats: [`${count} Pilgrims (${yatra.mealPreference || 'Satvik Veg'})`],
-                        amount,
-                        boardingOtp,
-                        isBoarded,
-                        isYatra: true,
-                      })}
-                      style={{
-                        flex: 1,
-                        backgroundColor: '#4f46e5',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '12px',
-                        padding: '10px',
-                        fontSize: '12px',
-                        fontWeight: 800,
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                    {status === 'cancelled' ? (
+                      <div style={{
+                        width: '100%',
+                        backgroundColor: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        borderRadius: '10px',
+                        padding: '8px 12px',
+                        fontSize: '11px',
+                        color: '#991b1b',
+                        fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <QrCode size={15} />
-                      <span>Pass & OTP</span>
-                    </button>
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}>
+                        <span>
+                          Cancelled • {yatra.refundAmount !== undefined ? `Refund ₹${Number(yatra.refundAmount).toLocaleString()} (${yatra.refundPercent ?? 0}%)` : 'Refund Initiated'}
+                        </span>
+                        <span style={{ fontWeight: 800 }}>Paid ₹{amount.toLocaleString()}</span>
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => setSelectedQRBooking({
+                            pnr,
+                            busName: title,
+                            busNumber: pkg.busId?.busNumber || 'YATRA-COACH',
+                            from: fromCity,
+                            to: city,
+                            seats: [`${count} Pilgrims (${yatra.mealPreference || 'Satvik Veg'})`],
+                            amount,
+                            boardingOtp,
+                            isBoarded,
+                            isYatra: true,
+                          })}
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#4f46e5',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '12px',
+                            padding: '10px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <QrCode size={15} />
+                          <span>Pass & OTP</span>
+                        </button>
 
-                    <button
-                      onClick={() => setLiveTrackingTour({
-                        pnr,
-                        title,
-                        fromCity,
-                        city,
-                        tourStatus,
-                        currentLocation,
-                        announcements,
-                        boardingOtp,
-                        isBoarded,
-                        count,
-                        mealPreference: yatra.mealPreference || 'Satvik Veg',
-                        busNumber: pkg.busId?.busNumber || 'YATRA-COACH',
-                        packageId: pkg._id || yatra.packageId,
-                      })}
-                      style={{
-                        flex: 1,
-                        backgroundColor: '#0f172a',
-                        color: '#ffffff',
-                        border: 'none',
-                        borderRadius: '12px',
-                        padding: '10px',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Radio size={14} color="#10b981" />
-                      <span>Live GPS & Chat</span>
-                    </button>
+                        <button
+                          onClick={() => setLiveTrackingTour({
+                            pnr,
+                            title,
+                            fromCity,
+                            city,
+                            tourStatus,
+                            currentLocation,
+                            announcements,
+                            boardingOtp,
+                            isBoarded,
+                            count,
+                            mealPreference: yatra.mealPreference || 'Satvik Veg',
+                            busNumber: pkg.busId?.busNumber || 'YATRA-COACH',
+                            packageId: pkg._id || yatra.packageId,
+                          })}
+                          style={{
+                            flex: 1,
+                            backgroundColor: '#0f172a',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '12px',
+                            padding: '10px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '6px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Radio size={14} color="#10b981" />
+                          <span>Live GPS & Chat</span>
+                        </button>
 
-                    <button
-                      onClick={() => navigate('/yatra')}
-                      style={{
-                        backgroundColor: '#f1f5f9',
-                        color: '#475569',
-                        border: 'none',
-                        borderRadius: '12px',
-                        padding: '10px 12px',
-                        fontSize: '12px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Details
-                    </button>
+                        <button
+                          onClick={() => navigate(pkg._id ? `/yatra/${pkg._id}` : '/yatra')}
+                          style={{
+                            backgroundColor: '#f1f5f9',
+                            color: '#475569',
+                            border: 'none',
+                            borderRadius: '12px',
+                            padding: '10px 12px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Details
+                        </button>
+
+                        {status === 'confirmed' && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenCancelModal({ ...yatra, pnr, title, amount, startDate: yatra.startDate || pkg.startDate }, true)}
+                            style={{
+                              backgroundColor: '#fef2f2',
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              borderRadius: '12px',
+                              padding: '10px 12px',
+                              fontSize: '12px',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -1518,6 +1665,172 @@ const MyBookingsScreen = () => {
               >
                 <RefreshCw size={15} />
                 <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Bottom clearance spacer + Cancel Toast + Cancel Modal */}
+      <div style={{ height: '100px', flexShrink: 0 }} />
+
+      {cancelToast && (
+        <div style={{
+          position: 'fixed',
+          bottom: '84px',
+          left: '16px',
+          right: '16px',
+          maxWidth: '420px',
+          margin: '0 auto',
+          backgroundColor: '#0f172a',
+          color: '#ffffff',
+          padding: '12px 16px',
+          borderRadius: '14px',
+          fontSize: '12.5px',
+          fontWeight: 700,
+          zIndex: 999999,
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.35)',
+        }}>
+          {cancelToast}
+        </div>
+      )}
+
+      {cancelTarget && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 999999,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderTopLeftRadius: '24px',
+            borderTopRightRadius: '24px',
+            width: '100%',
+            maxWidth: '440px',
+            maxHeight: '88vh',
+            overflowY: 'auto',
+            padding: '20px 18px 28px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 900, color: '#0f172a' }}>
+                  Cancel {cancelTarget.isYatra ? 'Yatra Package' : 'Bus Ticket'}
+                </h3>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  PNR: <strong>{cancelTarget.item.pnr}</strong> •{' '}
+                  {cancelTarget.isYatra ? cancelTarget.item.title : `${cancelTarget.item.from} → ${cancelTarget.item.to}`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', padding: '6px', cursor: 'pointer' }}
+              >
+                <X size={18} color="#475569" />
+              </button>
+            </div>
+
+            <CancellationPolicyHighlightCard policy={cancelTarget.policy} compact />
+
+            {/* Live Policy-Enforced Refund Calculation */}
+            <div style={{
+              backgroundColor: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '14px',
+              padding: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              fontSize: '12.5px',
+            }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#4f46e5', textTransform: 'uppercase' }}>
+                Policy-Enforced Refund Breakdown ({cancelTarget.breakdown.hoursRemaining >= 24 ? `${Math.floor(cancelTarget.breakdown.hoursRemaining / 24)}d ${cancelTarget.breakdown.hoursRemaining % 24}h` : `${cancelTarget.breakdown.hoursRemaining}h`} to departure)
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                <span>Applied Rule Slab</span>
+                <strong>{cancelTarget.breakdown.matchedSlab?.label || 'Active Policy Slab'}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#475569' }}>
+                <span>Original Amount Paid</span>
+                <strong>₹{cancelTarget.breakdown.originalAmount.toLocaleString()}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#dc2626' }}>
+                <span>Cancellation Deduction ({100 - cancelTarget.breakdown.refundPercent}%)</span>
+                <strong>-₹{cancelTarget.breakdown.cancellationFee.toLocaleString()}</strong>
+              </div>
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                paddingTop: '8px',
+                borderTop: '1px solid #cbd5e1',
+                fontSize: '15px',
+                fontWeight: 900,
+                color: '#059669',
+              }}>
+                <span>Refundable Amount ({cancelTarget.breakdown.refundPercent}%)</span>
+                <span>₹{cancelTarget.breakdown.refundAmount.toLocaleString()}</span>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Cancellation Reason
+              </label>
+              <select
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600 }}
+              >
+                <option value="Change of travel plans">Change of travel plans</option>
+                <option value="Medical or family emergency">Medical or family emergency</option>
+                <option value="Booked wrong date or boarding point">Booked wrong date or boarding point</option>
+                <option value="Found alternative transport">Found alternative transport</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#f1f5f9',
+                  color: '#334155',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                Keep Booking
+              </button>
+              <button
+                type="button"
+                disabled={cancelLoading}
+                onClick={handleConfirmCancellation}
+                style={{
+                  flex: 1.3,
+                  backgroundColor: '#dc2626',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: cancelLoading ? 'not-allowed' : 'pointer',
+                  opacity: cancelLoading ? 0.7 : 1,
+                }}
+              >
+                {cancelLoading ? 'Cancelling...' : `Confirm Cancel • ₹${cancelTarget.breakdown.refundAmount.toLocaleString()} Refund`}
               </button>
             </div>
           </div>

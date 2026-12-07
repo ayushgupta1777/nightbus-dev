@@ -4,6 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import api from '../../services/api';
 import { getOwnerDashboard } from '../../services/ownerService';
+import {
+  getAdminPolicyBundles,
+  saveAdminPolicyBundles,
+} from '../../utils/cancellationPolicies';
+import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import { 
   Bus, 
   Wallet, 
@@ -25,7 +30,9 @@ import {
   Bell,
   Building2,
   XCircle,
-  Search
+  Search,
+  Eye,
+  Trash2
 } from 'lucide-react';
 
 const SEEDED_COMPANIES_BUSES = [
@@ -48,11 +55,79 @@ const OwnerDashboardScreen = () => {
   const isAdmin = activeRole === 'admin' || user?.role === 'admin';
 
   // Admin Oversight State
-  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'payouts'
+  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'payouts' | 'policies'
   const [adminSearch, setAdminSearch] = useState('');
   const [adminToast, setAdminToast] = useState('');
   const [allCompanyBuses, setAllCompanyBuses] = useState(SEEDED_COMPANIES_BUSES);
   const [payoutRequests, setPayoutRequests] = useState(SEEDED_PAYOUT_REQUESTS);
+  const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles());
+  const [previewPolicy, setPreviewPolicy] = useState(null);
+  const [showCreatePolicy, setShowCreatePolicy] = useState(false);
+  const [newPolicyForm, setNewPolicyForm] = useState({
+    name: '',
+    badge: 'Admin Preset',
+    summary: '',
+    slabs: [
+      { minHours: 24, maxHours: '', label: 'More than 24 hrs before departure', refundPercent: 90, note: '10% nominal fee' },
+      { minHours: 6, maxHours: 24, label: '6 to 24 hrs before departure', refundPercent: 60, note: '40% cancellation fee' },
+      { minHours: 0, maxHours: 6, label: 'Under 6 hrs before departure', refundPercent: 0, note: 'Non-refundable' },
+    ],
+    termsText: 'Instant automated wallet refund within 2 hours.\nFree boarding point update up to 2 hours before departure.\n100% full refund if coach is cancelled by operator.',
+  });
+
+  const handleTogglePolicyActive = (policyId) => {
+    setAdminPolicies((prev) => {
+      const next = prev.map((p) => (p.id === policyId ? { ...p, isActive: p.isActive === false } : p));
+      saveAdminPolicyBundles(next);
+      return next;
+    });
+    setAdminToast('✅ Policy bundle status updated for Bus Owners!');
+    setTimeout(() => setAdminToast(''), 3000);
+  };
+
+  const handleCreateAdminPolicy = (e) => {
+    e.preventDefault();
+    if (!newPolicyForm.name.trim()) return;
+    const bundle = {
+      id: 'pol_' + Date.now(),
+      name: newPolicyForm.name.trim(),
+      badge: newPolicyForm.badge.trim() || 'Admin Preset',
+      accentColor: '#4f46e5',
+      summary: newPolicyForm.summary.trim() || 'Admin-verified multi-slab cancellation policy bundle.',
+      isActive: true,
+      createdBy: user?.name || 'Admin',
+      slabs: newPolicyForm.slabs
+        .filter((s) => s.label.trim())
+        .map((s) => ({
+          minHours: Number(s.minHours) || 0,
+          maxHours: s.maxHours === '' || s.maxHours === null ? null : Number(s.maxHours),
+          label: s.label.trim(),
+          refundPercent: Math.max(0, Math.min(100, Number(s.refundPercent) || 0)),
+          note: s.note.trim(),
+        })),
+      terms: newPolicyForm.termsText
+        .split('\n')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    };
+    const next = [bundle, ...adminPolicies];
+    setAdminPolicies(next);
+    saveAdminPolicyBundles(next);
+    setShowCreatePolicy(false);
+    setNewPolicyForm({
+      name: '',
+      badge: 'Admin Preset',
+      summary: '',
+      slabs: [
+        { minHours: 24, maxHours: '', label: 'More than 24 hrs before departure', refundPercent: 90, note: '10% nominal fee' },
+        { minHours: 6, maxHours: 24, label: '6 to 24 hrs before departure', refundPercent: 60, note: '40% cancellation fee' },
+        { minHours: 0, maxHours: 6, label: 'Under 6 hrs before departure', refundPercent: 0, note: 'Non-refundable' },
+      ],
+      termsText: 'Instant automated wallet refund within 2 hours.\nFree boarding point update up to 2 hours before departure.\n100% full refund if coach is cancelled by operator.',
+    });
+    setAdminToast(`🎉 Preset policy "${bundle.name}" published for Bus Owners!`);
+    setTimeout(() => setAdminToast(''), 3500);
+  };
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -295,7 +370,7 @@ const OwnerDashboardScreen = () => {
         <div style={{ padding: '14px 16px 6px' }}>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
+            gridTemplateColumns: '1fr 1fr 1fr',
             backgroundColor: '#e2e8f0',
             borderRadius: '14px',
             padding: '4px',
@@ -309,13 +384,13 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'companies' ? '#0f172a' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 10px',
-                fontSize: '12px',
+                padding: '9px 6px',
+                fontSize: '11.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
             >
-              All Companies & Buses ({allCompanyBuses.length})
+              Companies ({allCompanyBuses.length})
             </button>
             <button
               type="button"
@@ -325,13 +400,29 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'payouts' ? '#b91c1c' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 10px',
-                fontSize: '12px',
+                padding: '9px 6px',
+                fontSize: '11.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
             >
-              Payout Approvals ({pendingCount})
+              Payouts ({pendingCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('policies')}
+              style={{
+                backgroundColor: adminTab === 'policies' ? '#ffffff' : 'transparent',
+                color: adminTab === 'policies' ? '#4f46e5' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 6px',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Policies ({adminPolicies.length})
             </button>
           </div>
         </div>
@@ -547,6 +638,281 @@ const OwnerDashboardScreen = () => {
               );
             })}
           </div>
+        )}
+
+        {/* ── Tab 3: Admin Cancellation Policy Presets (Multi-Slab Bundles) ── */}
+        {adminTab === 'policies' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{
+              backgroundColor: '#eef2ff',
+              border: '1px solid #c7d2fe',
+              borderRadius: '14px',
+              padding: '12px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '10px',
+            }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#4338ca', textTransform: 'uppercase' }}>
+                  Admin Policy Governance
+                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                  Bus Owners can ONLY select from these Admin-preset bundles (no custom text).
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreatePolicy(!showCreatePolicy)}
+                style={{
+                  backgroundColor: '#4f46e5',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '8px 12px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                <Plus size={14} />
+                <span>{showCreatePolicy ? 'Close' : 'New Preset'}</span>
+              </button>
+            </div>
+
+            {showCreatePolicy && (
+              <form
+                onSubmit={handleCreateAdminPolicy}
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1.5px solid #c7d2fe',
+                  borderRadius: '16px',
+                  padding: '14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>
+                  Create Multi-Rule Cancellation Policy Bundle
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px', gap: '8px' }}>
+                  <input
+                    type="text"
+                    placeholder="Bundle Name (e.g. Super Saver 80%)"
+                    value={newPolicyForm.name}
+                    onChange={(e) => setNewPolicyForm({ ...newPolicyForm, name: e.target.value })}
+                    style={{ padding: '9px 10px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 700 }}
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Badge tag"
+                    value={newPolicyForm.badge}
+                    onChange={(e) => setNewPolicyForm({ ...newPolicyForm, badge: e.target.value })}
+                    style={{ padding: '9px 10px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: 700 }}
+                  />
+                </div>
+                <input
+                  type="text"
+                  placeholder="Short summary for Bus Owners & Customers"
+                  value={newPolicyForm.summary}
+                  onChange={(e) => setNewPolicyForm({ ...newPolicyForm, summary: e.target.value })}
+                  style={{ padding: '9px 10px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
+                    Refund Slabs ({newPolicyForm.slabs.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewPolicyForm({
+                        ...newPolicyForm,
+                        slabs: [
+                          ...newPolicyForm.slabs,
+                          { minHours: 0, maxHours: 4, label: 'Custom window', refundPercent: 50, note: '' },
+                        ],
+                      })
+                    }
+                    style={{ background: '#eef2ff', border: '1px solid #c7d2fe', color: '#4338ca', borderRadius: '7px', padding: '4px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    + Add Slab
+                  </button>
+                </div>
+
+                {newPolicyForm.slabs.map((slab, idx) => (
+                  <div key={idx} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 80px auto', gap: '6px', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        placeholder="Window label"
+                        value={slab.label}
+                        onChange={(e) => {
+                          const updated = [...newPolicyForm.slabs];
+                          updated[idx] = { ...updated[idx], label: e.target.value };
+                          setNewPolicyForm({ ...newPolicyForm, slabs: updated });
+                        }}
+                        style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        placeholder="Refund %"
+                        value={slab.refundPercent}
+                        onChange={(e) => {
+                          const updated = [...newPolicyForm.slabs];
+                          updated[idx] = { ...updated[idx], refundPercent: e.target.value };
+                          setNewPolicyForm({ ...newPolicyForm, slabs: updated });
+                        }}
+                        style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: 800 }}
+                      />
+                      {newPolicyForm.slabs.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewPolicyForm({
+                              ...newPolicyForm,
+                              slabs: newPolicyForm.slabs.filter((_, i) => i !== idx),
+                            })
+                          }
+                          style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.5fr', gap: '6px' }}>
+                      <input
+                        type="number"
+                        placeholder="Min hrs"
+                        value={slab.minHours}
+                        onChange={(e) => {
+                          const updated = [...newPolicyForm.slabs];
+                          updated[idx] = { ...updated[idx], minHours: e.target.value };
+                          setNewPolicyForm({ ...newPolicyForm, slabs: updated });
+                        }}
+                        style={{ padding: '5px 7px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '11px' }}
+                      />
+                      <input
+                        type="number"
+                        placeholder="Max hrs (blank=∞)"
+                        value={slab.maxHours ?? ''}
+                        onChange={(e) => {
+                          const updated = [...newPolicyForm.slabs];
+                          updated[idx] = { ...updated[idx], maxHours: e.target.value };
+                          setNewPolicyForm({ ...newPolicyForm, slabs: updated });
+                        }}
+                        style={{ padding: '5px 7px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '11px' }}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Rule note"
+                        value={slab.note}
+                        onChange={(e) => {
+                          const updated = [...newPolicyForm.slabs];
+                          updated[idx] = { ...updated[idx], note: e.target.value };
+                          setNewPolicyForm({ ...newPolicyForm, slabs: updated });
+                        }}
+                        style={{ padding: '5px 7px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '11px' }}
+                      />
+                    </div>
+                  </div>
+                ))}
+
+                <div>
+                  <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
+                    Included Rules & Terms (one per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newPolicyForm.termsText}
+                    onChange={(e) => setNewPolicyForm({ ...newPolicyForm, termsText: e.target.value })}
+                    style={{ width: '100%', padding: '8px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12px', boxSizing: 'border-box', fontFamily: 'inherit' }}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  style={{ backgroundColor: '#4f46e5', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '11px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Save & Publish Policy Bundle
+                </button>
+              </form>
+            )}
+
+            {adminPolicies.map((pol) => (
+              <div
+                key={pol.id}
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '16px',
+                  padding: '14px',
+                  border: pol.isActive !== false ? '1px solid #e2e8f0' : '1px dashed #cbd5e1',
+                  opacity: pol.isActive !== false ? 1 : 0.7,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <span style={{ fontSize: '10px', fontWeight: 800, color: '#4f46e5', background: '#eef2ff', padding: '2px 7px', borderRadius: '6px' }}>
+                      {pol.badge}
+                    </span>
+                    <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
+                      {pol.name}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                      {pol.summary}
+                    </div>
+                  </div>
+                  <span style={{
+                    fontSize: '10px',
+                    fontWeight: 800,
+                    padding: '2px 7px',
+                    borderRadius: '6px',
+                    backgroundColor: pol.isActive !== false ? '#ecfdf5' : '#f1f5f9',
+                    color: pol.isActive !== false ? '#059669' : '#64748b',
+                  }}>
+                    {pol.isActive !== false ? 'ACTIVE' : 'DISABLED'}
+                  </span>
+                </div>
+
+                <div style={{ fontSize: '11px', color: '#334155', fontWeight: 700 }}>
+                  {pol.slabs?.length || 0} Timed Slabs • {pol.terms?.length || 0} Policy Rules
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPolicy(pol)}
+                    style={{ flex: 1, backgroundColor: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe', borderRadius: '9px', padding: '7px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                  >
+                    <Eye size={13} />
+                    <span>View Policies</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePolicyActive(pol.id)}
+                    style={{ flex: 1, backgroundColor: pol.isActive !== false ? '#fffbeb' : '#ecfdf5', color: pol.isActive !== false ? '#b45309' : '#059669', border: '1px solid #e2e8f0', borderRadius: '9px', padding: '7px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    {pol.isActive !== false ? 'Disable Preset' : 'Enable Preset'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {previewPolicy && (
+          <PolicyDetailsModal policy={previewPolicy} onClose={() => setPreviewPolicy(null)} titlePrefix="Admin Preset" />
         )}
       </div>
     );
