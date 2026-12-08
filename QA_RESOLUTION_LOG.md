@@ -468,3 +468,14 @@ L1...
 - **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b17f386efb2d817df461b14` - इसमें पूरा पेज नहीं शो हो रहा है नीचे तक नहीं आ रहा मतलब नीच...
+- **Timestamp**: 2026-12-08 12:11:13 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `admin` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: इसमें पूरा पेज नहीं शो हो रहा है नीचे तक नहीं आ रहा मतलब नीचे नायक नाइट बस जो जो मैंने जोड़ा था वह लास्ट में वह शो ही नहीं कर रहा है आधा शो कर रहा है आदर्श वही नहीं कर रहा है मतलब पूरा शो करें ऊपर से नीचे तक रहे हैं तो पूरा शो होना चाहिए
+- **AI Resolution**: Fixed mobile vertical scroll clamping and bottom cutoff on Admin OwnerDashboardScreen by adding flex-shrink: 0 to .mobile-screen-scroll > *, increasing ::after spacer to 148px with -webkit-overflow-scrolling: touch in index.css, and adding flexShrink: 0 + 150px bottom clearance + explicit 120px bottom spacer so Nayak Night Bus and bottom cards scroll completely clear of BottomNav and floating pills.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

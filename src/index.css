@@ -133,6 +133,7 @@ body {
   min-height: 0; /* CRITICAL for flex children to enable internal overflow-y scroll */
   overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 24px;
   box-sizing: border-box;
   background-color: var(--bg-app);
@@ -142,12 +143,17 @@ body {
   -ms-overflow-style: none; /* IE/Edge */
 }
 
+/* Prevent flex-shrink clamping tall page roots on mobile Chrome/Android */
+.mobile-screen-scroll > * {
+  flex-shrink: 0;
+}
+
 /* Guaranteed flex-child spacer so the bottom of ANY screen clears BottomNav + FAB */
 .mobile-screen-scroll::after {
   content: '';
   display: block;
-  flex: 0 0 116px;
-  min-height: 116px;
+  flex: 0 0 148px;
+  min-height: 148px;
   width: 100%;
 }
 

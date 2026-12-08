@@ -352,7 +352,7 @@ const OwnerDashboardScreen = () => {
       .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: '100px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: '150px' }}>
         {/* ── Admin Control Header ── */}
         <div style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #7f1d1d 55%, #b91c1c 100%)',
@@ -1116,6 +1116,7 @@ const OwnerDashboardScreen = () => {
             </div>
           </div>
         )}
+        <div style={{ height: '120px', flexShrink: 0 }} />
       </div>
     );
   }
@@ -1128,7 +1129,7 @@ const OwnerDashboardScreen = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', minHeight: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, backgroundColor: '#f9fafb', minHeight: '100%', paddingBottom: '120px' }}>
       {/* ── Native Purple Header ────────────────────────────────────────── */}
       <div style={{
         backgroundColor: '#4f46e5',
