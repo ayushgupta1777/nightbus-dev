@@ -371,47 +371,6 @@ const HomeScreen = () => {
     );
   };
 
-  const handleInstantBook = () => {
-    if (!fromCity.trim() || !toCity.trim()) {
-      showToast('Please enter both origin and destination cities');
-      return;
-    }
-
-    const from = fromCity.trim();
-    const to = toCity.trim();
-    const chosenPickup = pickupPoint || `${from} Main Bus Stand`;
-    const chosenDrop = dropPoint || `${to} Central Stand`;
-
-    dispatch(
-      setSearchCriteria({
-        from,
-        to,
-        date: travelDate,
-        pickupPoint: chosenPickup,
-        dropPoint: chosenDrop,
-        passengers: 1,
-      })
-    );
-
-    dispatch(
-      setSelectedBus({
-        _id: 'bus_instant_101',
-        operatorName: 'Night Bus Royal Star',
-        busNumber: 'MP-04-NB-1122',
-        busType: 'AC Sleeper 2+1',
-        fare: 899,
-        departureTime: '21:30',
-        pickupPoint: chosenPickup,
-        dropPoint: chosenDrop,
-        cancellationPolicyId: 'pol_flex_standard',
-      })
-    );
-
-    navigate(
-      `/seat-selection/bus_instant_101?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${travelDate}&pickup=${encodeURIComponent(chosenPickup)}&drop=${encodeURIComponent(chosenDrop)}`
-    );
-  };
-
   const firstName = user?.name ? user.name.split(' ')[0] : 'Traveler';
 
   const quickServices = [
@@ -946,54 +905,30 @@ const HomeScreen = () => {
             </div>
           </div>
 
-          {/* SEARCH BUSES & INSTANT BOOK CTA BUTTONS */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={handleSearchBuses}
-              style={{
-                background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '13px 12px',
-                fontSize: '13.5px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                boxShadow: '0 4px 14px rgba(30, 27, 75, 0.35)',
-              }}
-            >
-              <span>SEARCH BUSES</span>
-              <ArrowRight size={16} />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleInstantBook}
-              style={{
-                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '12px',
-                padding: '13px 10px',
-                fontSize: '13px',
-                fontWeight: 800,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '5px',
-                boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)',
-              }}
-            >
-              <Zap size={15} />
-              <span>Instant Book</span>
-            </button>
-          </div>
+          {/* SEARCH BUSES CTA BUTTON */}
+          <button
+            type="button"
+            onClick={handleSearchBuses}
+            style={{
+              width: '100%',
+              background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '13px 16px',
+              fontSize: '14px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: '0 4px 14px rgba(30, 27, 75, 0.35)',
+            }}
+          >
+            <span>SEARCH BUSES</span>
+            <ArrowRight size={17} />
+          </button>
 
           {/* Popular Fast Corridors */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingTop: '2px' }}>

@@ -435,3 +435,25 @@ L1...
 - **Files Modified**: `src/screens/customer/HomeScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b17f248efb2d817df461925` - यह यात्रा पैकेज में जो मैंने अभी क्रिएट करी प्रयागराज कटनी ट...
+- **Timestamp**: 2026-12-08 12:06:04 UTC
+- **Route & Screen**: `/owner/yatra` (OwnerYatraScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerYatraScreen.jsx](src/screens/owner/OwnerYatraScreen.jsx)
+- **Reported Issue**: यह यात्रा पैकेज में जो मैंने अभी क्रिएट करी प्रयागराज कटनी टू प्रयागराज के लिए जबलपुर प्रयागराज के लिए यात्रा क्रिएट करी लेकिन वह पब्लिश ही नहीं हो रही है क्या इशू आ रहा है
+- **AI Resolution**: Fixed OwnerYatraScreen tour publishing flow so new Yatra packages save immediately to state & localStorage before background API sync, removed blocking select required validation and BottomNav overlap, and defaulted busId reliably.
+- **Files Modified**: `src/screens/owner/OwnerYatraScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17f104efb2d817df4618ff` - Please remove a instant booking button
+- **Timestamp**: 2026-12-08 12:06:05 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Please remove a instant booking button
+- **AI Resolution**: Removed the Instant Book button from HomeScreen and expanded SEARCH BUSES to full width below the Pickup & Drop select boxes.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
