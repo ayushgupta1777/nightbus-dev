@@ -39,3 +39,22 @@ When the user enters short instructions like "start fix that issue", "fix next i
    ```
 7. **Confirm** completion and provide the updated staging link:
    `https://ayushgupta1777.github.io/nightbus-dev/`
+
+---
+
+## Scheduled QA Auto-Watcher Mode (5-Minute Poll, 3-Hour Limit)
+
+Whenever the user asks to start a QA watcher with phrases like:
+- `start watcher`
+- `start watcher for 3 hours`
+- `start qa watcher`
+- `auto watch qa`
+- `check qa every 5 minutes`
+
+1. **Immediately call the `schedule` tool** (do not ask follow-up questions) with:
+   - `CronExpression`: `"*/5 * * * *"` (every 5 minutes)
+   - `MaxIterations`: `36` (3 hours limit = 36 runs × 5 min; auto-stops after 3 hours, or use the requested hour count × 12 if user specifies another duration)
+   - `IsDaemon`: `true`
+   - `ExactTiming`: `false`
+   - `Prompt`: Run `node scripts/qaResolver.cjs --list` inside `e:\warrol\bus\web`. If 0 pending issues exist, skip edits/deploy and wait for the next check. If 1 or more pending issues exist, execute steps 1–7 above (fix, `npm.cmd run build`, `node scripts/qaResolver.cjs --resolve-and-erase`, commit, `git push origin main`, and `npm.cmd run deploy`).
+2. **To stop early anytime**: When the user says `stop watcher`, `stop checking`, `stop qa watcher`, or `stop`, immediately call `manage_task` (`Action: "list"`) and kill the running schedule task (`Action: "kill"`).
