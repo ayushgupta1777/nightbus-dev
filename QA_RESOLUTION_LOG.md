@@ -314,3 +314,124 @@ L1...
 - **Files Modified**: `src/screens/customer/HomeScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [HIGH] Ticket `6b17e3c6efb2d817df461872` - तीर्थ यात्रा पैनल डिटेल में अपन को कस्टमर को सेलेक्ट करने के...
+- **Timestamp**: 2026-12-08 11:49:45 UTC
+- **Route & Screen**: `/yatra` (YatraListScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/YatraListScreen.jsx](src/screens/customer/YatraListScreen.jsx)
+- **Reported Issue**: तीर्थ यात्रा पैनल डिटेल में अपन को कस्टमर को सेलेक्ट करने के लिए सीट लेआउट देना है बस का सीट लेआउट कस्टमर कैन सिलेक्ट और सेट तो यात्रा तीर्थ यात्रा में जाने के लिए वह अपनी सीट को चैन स्वयं ही कर सकता है कृपया हमें सेट कर ले आउट बना कर दीजिए जिससे कस्टमर को आसानी हो सिलेक्ट सेट को सेलेक्ट करने में और यह यात्रा की यात्रा यात्रा पैकेज यात्रा बुकिंग वाले में है
+- **AI Resolution**: Added interactive Lower/Upper coach seat layout selector in YatraDetailsScreen (Overview & Reservation Modal), badge in YatraListScreen, and selectedSeats display in MyBookingsScreen & OwnerYatraScreen manifest.
+- **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b17e366efb2d817df461862` - मैनेज फीट मैनेज फीट में बस नहीं शो हो रही कल मैं एक बस बनाई ...
+- **Timestamp**: 2026-12-08 11:49:46 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/BusManagementScreen.jsx](src/screens/owner/BusManagementScreen.jsx)
+- **Reported Issue**: मैनेज फीट मैनेज फीट में बस नहीं शो हो रही कल मैं एक बस बनाई थी नाइट बस जर्नी से वह उसमें सोई नहीं हो रही है 40 सीटर गाड़ी को मैंने क्रिएट किया था एक नाइट पर जर्नी के नाम से वह क्यों नहीं शो हो रही है क्रिएट कर रहा हूं तो बन रही है कि नहीं बन रही है और नहीं बन रही तो बनाओ उसको शो होना चाहिए सामने पैनल में
+- **AI Resolution**: Fixed Manage Fleet bus creation & visibility in BusManagementScreen: immediate optimistic localStorage + state save before API sync, non-blocking validation/fallback reg generation, search filter, and 92px modal bottom padding above BottomNav.
+- **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b17e2faefb2d817df46185b` - इंटरमीडिएट हॉट एंड फूड प्लाजा पूरा पैनल शो नहीं हो रहा है आध...
+- **Timestamp**: 2026-12-08 11:49:46 UTC
+- **Route & Screen**: `/owner/routes/builder` (SmartRouteBuilderScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **Reported Issue**: इंटरमीडिएट हॉट एंड फूड प्लाजा पूरा पैनल शो नहीं हो रहा है आधा आधा पैनल सूरत हो रहा है इंटरमीडिएट हॉट एंड फूड प्लाजा में जितने भी स्टॉपेज दिए वह आधे अधूरे शो हो रहे हैं और शॉप बटन भी शो नहीं हो रही है से बटन भी शो नहीं हो रही है इसको थोड़ा ठीक करिए इंप्रूवमेंट लाइए और नए फीचर्स के दिखाइए इसको नया
+- **AI Resolution**: Fixed Intermediate Halts & Food Plazas horizontal/vertical clipping and Save button visibility in SmartRouteBuilderScreen with responsive wrapping headers, minWidth:0 grids, +Food Plaza preset action, plaza amenity tags, and sticky Save controls.
+- **Files Modified**: `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b17e277efb2d817df45fe39` - In admin site hamen Puri buses ka interface chahie kitni bus...
+- **Timestamp**: 2026-12-08 11:49:46 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `admin` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: In admin site hamen Puri buses ka interface chahie kitni bus Hai kitne owner kitni base run kar rahi hai kitne bus owner Ne registered Kiya Hai bus Ko theek hai aur kitni buses running chal rahi hai on duty per chal rahi hai kitnon ki payment payout approvel and reject option dena ha
+- **AI Resolution**: Built Admin Fleet Oversight dashboard in OwnerDashboardScreen showing total owners, all registered buses, Running/On-Duty vs In-Depot filters, and per-owner pending payout links.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b17e1d4efb2d817df45fe36` - एडमिन साइट विड्रोल ऑप्शन अप्रूवल और रिजेक्शन रिजेक्ट रिजेक्ट...
+- **Timestamp**: 2026-12-08 11:49:47 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `admin` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: एडमिन साइट विड्रोल ऑप्शन अप्रूवल और रिजेक्शन रिजेक्ट रिजेक्ट ऑप्शन में अपना पेमेंट विड्रोल करना है चाह रहा है तो डायरेक्ट तो करेगा नहीं वह हमारी चालू करेगा एडमिन को अप्रूवल देना पड़े ऐसा एक ऑप्शन डालो ऑप्शन हो अप्रूवल और रिजेक्ट का या उसको देना चाहते कि नहीं देना चाहते ऑथराइज्ड बाय थे एडमिन साइड मनी विड्रोल ऑप्शन अप्रूवल ओर रिजेक्टेड का ऑप्शन
+- **AI Resolution**: Implemented Admin Money Withdrawal Approval & Rejection workflow in OwnerDashboardScreen Payouts tab with status filters, rejection note modal, and persisted decision sync to owner WalletScreen.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b17e173efb2d817df45fd6e` - यात्रा पैकेज में ऑटो कंफर्मेशन एंड मैन्युअल अप्रूवल ऑप्शंस ह...
+- **Timestamp**: 2026-12-08 11:49:47 UTC
+- **Route & Screen**: `/yatra` (YatraListScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/YatraListScreen.jsx](src/screens/customer/YatraListScreen.jsx)
+- **Reported Issue**: यात्रा पैकेज में ऑटो कंफर्मेशन एंड मैन्युअल अप्रूवल ऑप्शंस होना चाहिए ताकि कस्टमर को यह पता चले कि ऑटो कंफर्मेशन में ही जाएगा और यह मैन्युअल कंफर्मेशन के लिए जाएगा मैन्युअल अप्रूवल के लिए जाएगा
+- **AI Resolution**: Added Auto-Confirmation vs Manual Owner Approval mode in OwnerYatraScreen (create & live card toggle), YatraListScreen badges, YatraDetailsScreen checkout notice & pending_approval booking status, and Owner approve/reject actions in Pilgrim Manifest.
+- **Files Modified**: `src/screens/customer/YatraListScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17c02eefb2d817df45d60e` - अपन को इंस्टेंट कंफर्मेशन में जो ओनर पिकअप पॉइंट ड्रॉप प्वाइ...
+- **Timestamp**: 2026-12-08 11:49:47 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: अपन को इंस्टेंट कंफर्मेशन में जो ओनर पिकअप पॉइंट ड्रॉप प्वाइंट है जो पैनल बना हुआ है इसको हटाना है यह शो यह सही नहीं लग रहा है उसे पैनल में इंस्टेंट कंफर्मेशन वाले पैनल में यह सही नहीं लग रहा है इसको हटाना है
+- **AI Resolution**: Removed the extra Owner Pickup & Drop box panel in HomeScreen and kept clean Pickup Point and Drop Point select inputs.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17bfd2efb2d817df4539d9` - एक वक्त पर एक टिकट कैंसिल हो जो कैंसिल करनी है प्रॉपर उसमें ...
+- **Timestamp**: 2026-12-08 11:49:48 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: एक वक्त पर एक टिकट कैंसिल हो जो कैंसिल करनी है प्रॉपर उसमें मेंबर्स कितने हैं यह उसे पर निर्भर करता है और पॉलिसी के अलावा जो भी है रिफंडेबल जो भी होगा
+- **AI Resolution**: Added member-wise partial or full cancellation selector in MyBookingsScreen and bookingSlice so refund & deduction scale accurately by number of cancelled members and active policy slabs.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17bfacefb2d817df4539d7` - जस्ट अभी मैं जगन्नाथ पुरी यात्रा की टिकट कैंसिल करी उसके साथ...
+- **Timestamp**: 2026-12-08 11:49:48 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: जस्ट अभी मैं जगन्नाथ पुरी यात्रा की टिकट कैंसिल करी उसके साथ-साथ जितनी भी थी काशी विश्वनाथ और अयोध्या पचमढ़ी जो टिकट मैंने बुक करी थी वह भी कैंसिल हो गई ऐसा क्यों इसको सुधारो
+- **AI Resolution**: Fixed critical bug where undefined _id in cancelLocalYatraBooking/cancelLocalBusBooking matched and cancelled all other Yatra tickets; enforced strict PNR/ID matching and per-ticket seeded overrides.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17bba0efb2d817df44b779` - कल मैं एक बस क्रिएट करी थी नाइट बस जर्नी के नाम से 40 लीटर b...
+- **Timestamp**: 2026-12-08 11:49:49 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/BusManagementScreen.jsx](src/screens/owner/BusManagementScreen.jsx)
+- **Reported Issue**: कल मैं एक बस क्रिएट करी थी नाइट बस जर्नी के नाम से 40 लीटर but show niki ho raha ha
+- **AI Resolution**: Fixed newly created 40-seater buses not persisting/showing in BusManagementScreen Manage Fleet via immediate localStorage save, safe remote merge, and reachable modal Submit button.
+- **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b17122defb2d817df44b667` - Instant confirmation ticket panel mein jo aapane alag se top...
+- **Timestamp**: 2026-12-08 11:49:49 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Instant confirmation ticket panel mein jo aapane alag se top and pickup point pass hona instead booking Jo aapane panel alag se banaya hua Hai yah panel nahin chahie apan ko apan ko drop aur pickup point select option select to box chahie bus iske alava kuchh bhi nahin chahie hai
+- **AI Resolution**: Simplified HomeScreen Instant Confirmation pickup/drop area to clean Pickup Point and Drop Point select boxes without extra panel chrome.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

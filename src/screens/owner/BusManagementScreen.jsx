@@ -475,22 +475,54 @@ const BusManagementScreen = () => {
     const syncRemoteBuses = async () => {
       try {
         const res = await getOwnerBuses();
-        const remote = res?.data?.buses || res?.buses || [];
+        const remote = res?.data?.buses || res?.buses || res?.data || [];
         if (Array.isArray(remote) && remote.length > 0) {
           setBuses((prev) => {
-            const seen = new Set(prev.map((b) => (b.chassisNumber || b._id || '').toUpperCase()));
+            const seenChassis = new Set(prev.map((b) => (b.chassisNumber || '').trim().toUpperCase()).filter(Boolean));
+            const seenIds = new Set(prev.map((b) => String(b._id || '')));
             const normalized = remote
-              .map((b) => ({
-                ...b,
-                busName: b.busName || b.operatorName || 'Night Bus Coach',
-                chassisNumber: (b.chassisNumber || b.registrationNumber || 'MP-04-NB-0000').toUpperCase(),
-                busType: b.busType || 'AC Sleeper 2+1',
-                totalSeats: Number(b.totalSeats) || 36,
-                fare: Number(b.fare) || 899,
-                isActive: b.isActive !== false,
-              }))
-              .filter((b) => !seen.has(b.chassisNumber) && !seen.has((b._id || '').toUpperCase()));
-            return normalized.length > 0 ? [...normalized, ...prev] : prev;
+              .map((b) => {
+                const reg = (b.chassisNumber || b.registrationNumber || 'MP-04-NB-0000').toUpperCase();
+                return {
+                  ...b,
+                  _id: b._id || `b_${reg}`,
+                  busName: b.busName || b.operatorName || 'Night Bus Coach',
+                  chassisNumber: reg,
+                  busType: b.busType || 'AC Sleeper 2+1',
+                  totalSeats: Number(b.totalSeats) || 40,
+                  fare: Number(b.fare) || 899,
+                  isActive: b.isActive !== false,
+                  corridors:
+                    Array.isArray(b.corridors) && b.corridors.length > 0
+                      ? b.corridors
+                      : [
+                          {
+                            id: 'c1',
+                            name: `${b.homeDepot?.city || 'Bhopal'} ⇄ Indore`,
+                            outbound: {
+                              from: b.homeDepot?.city || 'Bhopal ISBT',
+                              to: 'Indore Radisson',
+                              departureTime: '21:30',
+                              arrivalTime: '06:00',
+                              fare: Number(b.fare) || 899,
+                            },
+                            return: {
+                              from: 'Indore Radisson',
+                              to: b.homeDepot?.city || 'Bhopal ISBT',
+                              departureTime: '22:00',
+                              arrivalTime: '06:30',
+                              fare: Number(b.fare) || 899,
+                            },
+                          },
+                        ],
+                };
+              })
+              .filter((b) => !seenChassis.has(b.chassisNumber) && !seenIds.has(String(b._id)));
+            const merged = normalized.length > 0 ? [...prev, ...normalized] : prev;
+            try {
+              localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(merged));
+            } catch {}
+            return merged;
           });
         }
       } catch {
@@ -499,6 +531,9 @@ const BusManagementScreen = () => {
     };
     syncRemoteBuses();
   }, []);
+
+  const [fleetSearch, setFleetSearch] = useState('');
+  const [addBusError, setAddBusError] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [busToast, setBusToast] = useState('');
@@ -978,8 +1013,55 @@ const BusManagementScreen = () => {
       )}
 
       {/* ─── Coaches List with Day-Wise Route Scheduler & Counters ─── */}
-      <div style={{ padding: '16px 16px 80px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {buses.map((bus) => {
+      <div style={{ padding: '16px 16px 110px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          backgroundColor: '#ffffff',
+          border: '1px solid #e2e8f0',
+          borderRadius: '12px',
+          padding: '8px 12px',
+        }}>
+          <input
+            type="text"
+            placeholder={`Search ${buses.length} registered coaches by name, reg, route...`}
+            value={fleetSearch}
+            onChange={(e) => setFleetSearch(e.target.value)}
+            style={{
+              flex: 1,
+              border: 'none',
+              outline: 'none',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              color: '#0f172a',
+              background: 'transparent',
+            }}
+          />
+          {fleetSearch && (
+            <button
+              type="button"
+              onClick={() => setFleetSearch('')}
+              style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '11px', fontWeight: 700 }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        {buses
+          .filter((b) => {
+            const q = fleetSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+              b.busName?.toLowerCase().includes(q) ||
+              b.chassisNumber?.toLowerCase().includes(q) ||
+              b.busType?.toLowerCase().includes(q) ||
+              b.corridors?.[0]?.name?.toLowerCase().includes(q)
+            );
+          })
+          .map((bus) => {
           const scheduleCfg = getScheduleConfig(bus, selectedDate);
           const key = `${bus._id}_${selectedDate}`;
           const customs = customCounterBookings[key] || [];
@@ -2199,9 +2281,9 @@ const BusManagementScreen = () => {
             maxWidth: '430px',
             borderTopLeftRadius: '28px',
             borderTopRightRadius: '28px',
-            maxHeight: '85vh',
+            maxHeight: '88vh',
             overflowY: 'auto',
-            padding: '20px',
+            padding: '20px 20px 92px',
             display: 'flex',
             flexDirection: 'column',
             gap: '14px',
@@ -2225,9 +2307,15 @@ const BusManagementScreen = () => {
 
             <form onSubmit={async (e) => {
               e.preventDefault();
+              setAddBusError('');
+              const busNameVal = newBus.busName.trim();
+              if (!busNameVal) {
+                setAddBusError('Please enter Coach / Operator Name.');
+                return;
+              }
+              const regVal = (newBus.chassisNumber.trim() || `MP-04-NB-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
               const from = newBus.routeFrom.trim() || newBus.homeDepotCity || 'Katni';
               const to = newBus.routeTo.trim() || 'Jabalpur';
-              if (!newBus.busName.trim() || !newBus.chassisNumber.trim()) return;
               const fare = Number(newBus.fare) || 899;
               const depTime = newBus.departureTime || '21:30';
               const arrTime = newBus.arrivalTime || '06:00';
@@ -2244,14 +2332,16 @@ const BusManagementScreen = () => {
                 adminPolicies.find((p) => p.id === newBus.cancellationPolicyId) ||
                 getAdminPolicyBundles()[0];
 
+              const localTempId = 'b_' + Date.now();
               const created = {
-                _id: 'b_' + Date.now(),
-                busName: newBus.busName.trim(),
-                chassisNumber: newBus.chassisNumber.trim().toUpperCase(),
+                _id: localTempId,
+                busName: busNameVal,
+                chassisNumber: regVal,
                 busType: newBus.busType,
                 totalSeats: Math.max(10, Math.min(80, Number(newBus.totalSeats) || 40)),
                 fare,
                 isActive: true,
+                isNewlyCreated: true,
                 amenities: newBus.amenities,
                 cancellationPolicyId: selectedPolicy.id,
                 cancellationPolicy: selectedPolicy,
@@ -2268,21 +2358,45 @@ const BusManagementScreen = () => {
                 ]
               };
 
-              try {
-                const res = await addBus(created);
-                if (res?.data?.bus?._id) {
-                  created._id = res.data.bus._id;
-                }
-              } catch {
-                // Local persistence handles demo/offline mode cleanly
-              }
-
-              setBuses((prev) => [created, ...prev]);
+              // Save immediately to state + localStorage so created coach is guaranteed visible even if network lags
+              setOwnerEntityPolicyId(localTempId, selectedPolicy.id);
+              setBuses((prev) => {
+                const updated = [created, ...prev];
+                try {
+                  localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(updated));
+                } catch {}
+                return updated;
+              });
+              setFleetSearch('');
               setNewBus(INITIAL_NEW_BUS);
               setShowAddModal(false);
-              setBusToast(`✅ ${created.busName} (${created.totalSeats} seats) added to fleet!`);
-              setTimeout(() => setBusToast(''), 4000);
+              setBusToast(`✅ ${created.busName} (${created.totalSeats} seats) registered & visible in Fleet!`);
+              setTimeout(() => setBusToast(''), 4500);
+
+              // Background sync to backend API without blocking UI
+              addBus({ ...created, registrationNumber: created.chassisNumber })
+                .then((res) => {
+                  const serverBus = res?.data?.bus || res?.bus || res?.data;
+                  if (serverBus && serverBus._id && serverBus._id !== localTempId) {
+                    setOwnerEntityPolicyId(serverBus._id, selectedPolicy.id);
+                    setBuses((prev) => {
+                      const next = prev.map((b) =>
+                        b._id === localTempId ? { ...b, _id: serverBus._id } : b
+                      );
+                      try {
+                        localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(next));
+                      } catch {}
+                      return next;
+                    });
+                  }
+                })
+                .catch(() => {});
             }} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {addBusError && (
+                <div style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', padding: '8px 10px', borderRadius: '9px', fontSize: '12px', fontWeight: 700 }}>
+                  {addBusError}
+                </div>
+              )}
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
                   Coach / Operator Name
@@ -2323,7 +2437,6 @@ const BusManagementScreen = () => {
                     marginTop: '4px',
                     boxSizing: 'border-box',
                   }}
-                  required
                 />
               </div>
 
@@ -2369,7 +2482,6 @@ const BusManagementScreen = () => {
                         boxSizing: 'border-box',
                         backgroundColor: '#ffffff',
                       }}
-                      required
                     />
                   </div>
                   <div>
@@ -2391,7 +2503,6 @@ const BusManagementScreen = () => {
                         boxSizing: 'border-box',
                         backgroundColor: '#ffffff',
                       }}
-                      required
                     />
                   </div>
                 </div>

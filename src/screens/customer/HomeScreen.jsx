@@ -885,66 +885,64 @@ const HomeScreen = () => {
             </button>
           </div>
 
-          {/* Owner-Set Pickup & Drop Points (For Instant Booking) */}
-          <div style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '12px',
-            padding: '10px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-          }}>
-            <span style={{ fontSize: '10px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-              Owner Pickup & Drop Points (Instant Booking)
-            </span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <div>
-                <label style={{ fontSize: '10px', fontWeight: 700, color: '#059669', display: 'block', marginBottom: '2px' }}>
-                  PICKUP POINT
-                </label>
-                <select
-                  value={pickupPoint}
-                  onChange={(e) => setPickupPoint(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '7px 8px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    color: '#0f172a',
-                  }}
-                >
-                  {pickupOptions.map((pt) => (
-                    <option key={pt} value={pt}>{pt}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label style={{ fontSize: '10px', fontWeight: 700, color: '#dc2626', display: 'block', marginBottom: '2px' }}>
-                  DROP POINT
-                </label>
-                <select
-                  value={dropPoint}
-                  onChange={(e) => setDropPoint(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '7px 8px',
-                    borderRadius: '8px',
-                    border: '1px solid #cbd5e1',
-                    backgroundColor: '#ffffff',
-                    fontSize: '11.5px',
-                    fontWeight: 700,
-                    color: '#0f172a',
-                  }}
-                >
-                  {dropOptions.map((pt) => (
-                    <option key={pt} value={pt}>{pt}</option>
-                  ))}
-                </select>
-              </div>
+          {/* Clean Pickup & Drop Select Boxes */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              padding: '6px 10px',
+            }}>
+              <label style={{ fontSize: '9.5px', fontWeight: 800, color: '#059669', display: 'block', marginBottom: '2px', textTransform: 'uppercase' }}>
+                Pickup Point
+              </label>
+              <select
+                value={pickupPoint}
+                onChange={(e) => setPickupPoint(e.target.value)}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                }}
+              >
+                {pickupOptions.map((pt) => (
+                  <option key={pt} value={pt}>{pt}</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{
+              background: '#f8fafc',
+              border: '1px solid #e2e8f0',
+              borderRadius: '12px',
+              padding: '6px 10px',
+            }}>
+              <label style={{ fontSize: '9.5px', fontWeight: 800, color: '#dc2626', display: 'block', marginBottom: '2px', textTransform: 'uppercase' }}>
+                Drop Point
+              </label>
+              <select
+                value={dropPoint}
+                onChange={(e) => setDropPoint(e.target.value)}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  cursor: 'pointer',
+                }}
+              >
+                {dropOptions.map((pt) => (
+                  <option key={pt} value={pt}>{pt}</option>
+                ))}
+              </select>
             </div>
           </div>
 

@@ -186,7 +186,9 @@ const WalletScreen = () => {
         isFrozen: false,
       };
       if (isOwner && localBookingCredits > 0) {
-        const localPayoutTotal = loadLocalPayouts().reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        const localPayoutTotal = loadLocalPayouts()
+          .filter((p) => p.status !== 'cancelled' && p.status !== 'rejected')
+          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
         const adjustedBalance = Math.max(
           Number(baseWallet.balance || 0),
           Math.max(0, localBookingCredits - localPayoutTotal)
@@ -308,16 +310,19 @@ const WalletScreen = () => {
       if (response?.success || response?.data?.success || response?.data?._id) {
         const newPayout = {
           _id: response?.data?.settlement?._id || response?.data?._id || 'payout_' + Date.now(),
+          ownerName: user?.name || 'Registered Bus Owner',
+          companyName: user?.companyName || 'Owner Fleet Logistics',
           amount: amt,
           bankDetails: bankDetails.trim() || 'UPI Transfer',
           status: 'pending',
+          adminApprovalRequired: true,
           createdAt: new Date().toISOString(),
         };
         const updatedPayouts = [newPayout, ...payoutRequests];
         setPayoutRequests(updatedPayouts);
         if (isOwner) saveLocalPayouts(updatedPayouts);
 
-        showToast('success', 'Your payout request has been submitted!');
+        showToast('success', 'Withdrawal submitted! Pending Admin Approval before release.');
         setShowPayoutModal(false);
         setPayoutAmount('');
         setBankDetails('');
@@ -751,27 +756,39 @@ const WalletScreen = () => {
                 >
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                     <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
-                      Payout Withdrawal • {payout.bankDetails || 'Bank / UPI'}
+                      Withdrawal • {payout.bankDetails || 'Bank / UPI'}
                     </span>
                     <span style={{ fontSize: '11px', color: '#64748b' }}>
                       {formatDate(payout.createdAt || payout.requestedAt)}
                     </span>
+                    {payout.rejectionReason && (payout.status === 'cancelled' || payout.status === 'rejected') && (
+                      <span style={{ fontSize: '11px', color: '#dc2626', fontWeight: 700 }}>
+                        Admin Note: {payout.rejectionReason}
+                      </span>
+                    )}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
                     <span style={{ fontSize: '15px', fontWeight: 800, color: '#4f46e5' }}>
                       ₹{Number(payout.amount || 0).toLocaleString()}
                     </span>
-                    <span style={{
-                      fontSize: '10px',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      padding: '2px 8px',
-                      borderRadius: '10px',
-                      background: payout.status === 'completed' || payout.status === 'settled' ? '#ecfdf5' : '#fef3c7',
-                      color: payout.status === 'completed' || payout.status === 'settled' ? '#047857' : '#b45309',
-                    }}>
-                      {payout.status || 'pending'}
-                    </span>
+                    {(() => {
+                      const st = (payout.status || 'pending').toLowerCase();
+                      const isApproved = st === 'completed' || st === 'settled' || st === 'paid' || st === 'approved';
+                      const isRejected = st === 'cancelled' || st === 'rejected';
+                      return (
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                          padding: '2px 8px',
+                          borderRadius: '10px',
+                          background: isApproved ? '#ecfdf5' : isRejected ? '#fef2f2' : '#fef3c7',
+                          color: isApproved ? '#047857' : isRejected ? '#dc2626' : '#b45309',
+                        }}>
+                          {isApproved ? 'Admin Approved' : isRejected ? 'Admin Rejected' : 'Pending Admin Approval'}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               ))

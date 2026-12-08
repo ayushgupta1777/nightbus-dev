@@ -64,6 +64,7 @@ const DEFAULT_YATRAS = [
     images: ['https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=600&auto=format&fit=crop&q=80'],
     highlights: ['VIP Darshan Assist', 'AC Sleeper Coach', 'Helicopter Option', 'Pure Veg Meals'],
     rating: 4.9,
+    confirmationMode: 'auto',
     status: 'active',
   },
   {
@@ -84,6 +85,7 @@ const DEFAULT_YATRAS = [
     images: ['https://images.unsplash.com/photo-1609766857041-ed402ea8069a?w=600&auto=format&fit=crop&q=80'],
     highlights: ['Bhasma Aarti Access', 'Night Sleeper Berths', 'Temple Transfers', 'Jain Food Available'],
     rating: 4.8,
+    confirmationMode: 'auto',
     status: 'active',
   },
   {
@@ -104,6 +106,7 @@ const DEFAULT_YATRAS = [
     images: ['https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&auto=format&fit=crop&q=80'],
     highlights: ['Waterfall Trekking', 'Luxury Tent Stay', 'Bonfire & Stargazing', 'All Meals Included'],
     rating: 4.7,
+    confirmationMode: 'manual',
     status: 'active',
   },
   {
@@ -124,6 +127,7 @@ const DEFAULT_YATRAS = [
     images: ['https://images.unsplash.com/photo-1561361513-2d000a50f0dc?w=600&auto=format&fit=crop&q=80'],
     highlights: ['Ganga Aarti Boat Cruise', 'Ram Mandir VIP Pass', 'AC Volvo Sleeper', 'Guide Assist'],
     rating: 4.9,
+    confirmationMode: 'manual',
     status: 'active',
   },
 ];
@@ -456,6 +460,33 @@ const YatraListScreen = () => {
                         {item.departurePoint?.time || '06:00 AM'} • From {item.departurePoint?.city}
                       </span>
                     </div>
+                  </div>
+
+                  {/* Confirmation Mode & Coach Seat Layout Indicator */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                    <span style={{
+                      backgroundColor: item.confirmationMode === 'manual' ? '#fffbeb' : '#ecfdf5',
+                      color: item.confirmationMode === 'manual' ? '#b45309' : '#059669',
+                      border: item.confirmationMode === 'manual' ? '1px solid #fde68a' : '1px solid #a7f3d0',
+                      padding: '3px 8px',
+                      borderRadius: '8px',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                    }}>
+                      {item.confirmationMode === 'manual' ? '⏳ Manual Owner Approval' : '⚡ Auto-Confirmation'}
+                    </span>
+
+                    <span style={{
+                      backgroundColor: '#eef2ff',
+                      color: '#4338ca',
+                      border: '1px solid #c7d2fe',
+                      padding: '3px 8px',
+                      borderRadius: '8px',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                    }}>
+                      🪑 Seat Layout Available
+                    </span>
                   </div>
 
                   {/* Full Tour Details + Pickup & Drop Points */}

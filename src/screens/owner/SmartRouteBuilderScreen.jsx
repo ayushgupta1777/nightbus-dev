@@ -377,6 +377,21 @@ const SmartRouteBuilderScreen = () => {
     setRounds(prev => prev.filter((_, i) => i !== idx));
   };
 
+  const handleAddFoodPlazaStop = () => {
+    const lastKm = intermediateStops.reduce((max, s) => Math.max(max, Number(s.km) || 0), 0);
+    setIntermediateStops((prev) => [
+      ...prev,
+      {
+        stopName: `${destinationCity || 'Highway'} Grand Food Plaza & Dhaba`,
+        km: lastKm > 0 ? lastKm + 35 : Math.round((Number(distanceKm) || 194) / 2),
+        haltMins: 30,
+        fare: Math.round((Number(baseFare) || 899) * 0.55),
+        type: 'food',
+        foodFacility: 'Pure Veg & Restrooms',
+      },
+    ]);
+  };
+
   const handleAddStop = () => {
     setIntermediateStops(prev => [
       ...prev,
@@ -592,8 +607,10 @@ const SmartRouteBuilderScreen = () => {
   return (
     <div style={{
       width: '100%',
+      maxWidth: '100%',
+      overflowX: 'hidden',
       boxSizing: 'border-box',
-      padding: '14px 14px 140px',
+      padding: '12px 12px 150px',
       background: '#f8fafc',
       minHeight: '100%',
     }}>
@@ -603,11 +620,13 @@ const SmartRouteBuilderScreen = () => {
         top: 0,
         zIndex: 40,
         display: 'flex',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: '12px',
-        marginBottom: '16px',
+        justifyContent: 'space-between',
+        gap: '10px',
+        marginBottom: '14px',
         background: '#ffffff',
-        padding: '14px 16px',
+        padding: '12px 14px',
         borderRadius: '16px',
         boxShadow: '0 4px 14px rgba(15, 23, 42, 0.08)',
         border: '1px solid #e2e8f0',
@@ -633,9 +652,9 @@ const SmartRouteBuilderScreen = () => {
           <ArrowLeft size={18} />
         </button>
 
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: '170px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+            <h1 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
               Route & Corridor Engine
             </h1>
             <span style={{
@@ -1160,7 +1179,7 @@ const SmartRouteBuilderScreen = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {intermediateStops.length > 1 && (
                   <button
                     type="button"
@@ -1170,15 +1189,35 @@ const SmartRouteBuilderScreen = () => {
                       border: '1px solid rgba(255,255,255,0.25)',
                       color: '#ffffff',
                       borderRadius: '10px',
-                      padding: '8px 12px',
-                      fontSize: '12px',
+                      padding: '8px 10px',
+                      fontSize: '11.5px',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
-                    Sort by KM
+                    Sort KM
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={handleAddFoodPlazaStop}
+                  style={{
+                    background: '#ea580c',
+                    border: 'none',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '8px 11px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <Coffee size={13} />
+                  <span>+ Food Plaza</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleAddStop}
@@ -1187,8 +1226,8 @@ const SmartRouteBuilderScreen = () => {
                     border: 'none',
                     color: '#ffffff',
                     borderRadius: '10px',
-                    padding: '8px 14px',
-                    fontSize: '12px',
+                    padding: '8px 12px',
+                    fontSize: '11.5px',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'flex',
@@ -2180,46 +2219,50 @@ const SmartRouteBuilderScreen = () => {
               </div>
             </div>
 
-            {/* Card 3: Intermediate Waypoints */}
+            {/* Card 3: Intermediate Waypoints & Food Plazas */}
             <div style={{
               background: '#ffffff',
               borderRadius: '18px',
-              padding: '18px',
+              padding: '14px',
               marginBottom: '20px',
               border: '1px solid #e2e8f0',
               boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
+              boxSizing: 'border-box',
+              width: '100%',
+              overflow: 'hidden',
             }}>
               <div style={{
                 display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
+                flexDirection: 'column',
+                gap: '10px',
                 marginBottom: '14px',
                 borderBottom: '1px solid #f1f5f9',
-                paddingBottom: '10px',
+                paddingBottom: '12px',
               }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <Coffee size={18} color="#ea580c" />
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
+                    <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
                       Intermediate Halts & Food Plazas
                     </h3>
                     <span style={{
-                      background: '#f1f5f9',
-                      color: '#475569',
+                      background: '#fff7ed',
+                      color: '#c2410c',
+                      border: '1px solid #fed7aa',
                       fontSize: '11px',
-                      fontWeight: 700,
-                      padding: '1px 7px',
+                      fontWeight: 800,
+                      padding: '1px 8px',
                       borderRadius: '10px',
                     }}>
-                      {intermediateStops.length}
+                      {intermediateStops.length} Stops
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px', marginBottom: 0 }}>
-                    Highway rest dhabas, passenger pick-up stages, and sub-segment pricing.
+                  <p style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '3px', marginBottom: 0 }}>
+                    Configure highway food plazas, pickup points, and halt timings — zero horizontal cut-off.
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => setActiveTab('halts')}
@@ -2228,13 +2271,13 @@ const SmartRouteBuilderScreen = () => {
                       border: '1px solid #c7d2fe',
                       color: '#4338ca',
                       borderRadius: '10px',
-                      padding: '6px 10px',
+                      padding: '7px 10px',
                       fontSize: '11px',
-                      fontWeight: 700,
+                      fontWeight: 800,
                       cursor: 'pointer',
                     }}
                   >
-                    Full Page
+                    Expand Halts View
                   </button>
                   {intermediateStops.length > 1 && (
                     <button
@@ -2245,7 +2288,7 @@ const SmartRouteBuilderScreen = () => {
                         border: '1px solid #cbd5e1',
                         color: '#334155',
                         borderRadius: '10px',
-                        padding: '6px 10px',
+                        padding: '7px 10px',
                         fontSize: '11px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -2256,19 +2299,39 @@ const SmartRouteBuilderScreen = () => {
                   )}
                   <button
                     type="button"
-                    onClick={handleAddStop}
+                    onClick={handleAddFoodPlazaStop}
                     style={{
-                      background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.18) 100%)',
-                      border: '1px solid rgba(245, 158, 11, 0.4)',
-                      color: '#b45309',
+                      background: '#ffedd5',
+                      border: '1px solid #fdba74',
+                      color: '#c2410c',
                       borderRadius: '10px',
-                      padding: '6px 12px',
-                      fontSize: '12px',
-                      fontWeight: 700,
+                      padding: '7px 10px',
+                      fontSize: '11px',
+                      fontWeight: 800,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '5px',
+                      gap: '4px',
+                    }}
+                  >
+                    <Coffee size={13} />
+                    <span>+ Food Plaza</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddStop}
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(217, 119, 6, 0.22) 100%)',
+                      border: '1px solid rgba(245, 158, 11, 0.5)',
+                      color: '#92400e',
+                      borderRadius: '10px',
+                      padding: '7px 11px',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
                     }}
                   >
                     <Plus size={14} />
@@ -2293,9 +2356,11 @@ const SmartRouteBuilderScreen = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '6px',
                       marginBottom: '8px',
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0, flex: 1 }}>
                         <span style={{
                           background: '#e0e7ff',
                           color: '#4338ca',
@@ -2368,7 +2433,7 @@ const SmartRouteBuilderScreen = () => {
 
                     <div style={{
                       display: 'grid',
-                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                       gap: '8px',
                     }}>
                       <div>
@@ -2440,6 +2505,33 @@ const SmartRouteBuilderScreen = () => {
                         />
                       </div>
                     </div>
+                    {stop.type === 'food' && (
+                      <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #fed7aa', display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
+                        <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#c2410c' }}>Plaza Tag:</span>
+                        {['Pure Veg & Restrooms', 'Jain Food & Tea', '24x7 Highway Dhaba'].map((tag) => {
+                          const active = (stop.foodFacility || 'Pure Veg & Restrooms') === tag;
+                          return (
+                            <button
+                              key={tag}
+                              type="button"
+                              onClick={() => handleStopChange(idx, 'foodFacility', tag)}
+                              style={{
+                                borderRadius: '6px',
+                                padding: '3px 7px',
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                border: active ? '1px solid #ea580c' : '1px solid #cbd5e1',
+                                backgroundColor: active ? '#ffedd5' : '#ffffff',
+                                color: active ? '#9a3412' : '#475569',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {tag}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

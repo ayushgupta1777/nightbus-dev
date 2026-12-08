@@ -48,6 +48,7 @@ const SEEDED_PACKAGES = {
       'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&auto=format&fit=crop&q=80'
     ],
     highlights: ['VIP Darshan Assist', 'AC Sleeper Coach', 'Helicopter Option', 'Pure Veg Meals', 'Tour Doctor on Board'],
+    confirmationMode: 'auto',
     inclusions: [
       'Dedicated AC Sleeper Berths for entire trip',
       'Clean hotel & deluxe camp stays on twin/triple sharing',
@@ -92,6 +93,7 @@ const SEEDED_PACKAGES = {
       'https://images.unsplash.com/photo-1609766857041-ed402ea8069a?w=800&auto=format&fit=crop&q=80',
     ],
     highlights: ['Bhasma Aarti Access', 'Night Sleeper Berths', 'Temple Transfers', 'Jain Food Available'],
+    confirmationMode: 'auto',
     inclusions: [
       'Overnight AC sleeper coach transport',
       'Assisted Bhasma Aarti queue entry pass',
@@ -114,6 +116,30 @@ const SEEDED_PACKAGES = {
   },
 };
 
+const buildYatraSeatMap = (pkg) => {
+  const total = Math.max(12, Math.min(40, Number(pkg?.totalSeats) || 30));
+  const bookedTarget = Math.min(total - 2, Number(pkg?.bookedSeats) || 8);
+  const half = Math.ceil(total / 2);
+  const bookedSet = new Set();
+  for (let i = 0; i < bookedTarget; i++) {
+    const idx = (i * 3 + 1) % total;
+    const isUpper = idx >= half;
+    const code = isUpper ? `U${idx - half + 1}` : `L${idx + 1}`;
+    bookedSet.add(code);
+  }
+  const lower = [];
+  const upper = [];
+  for (let i = 1; i <= half; i++) {
+    const code = `L${i}`;
+    lower.push({ code, booked: bookedSet.has(code), side: i % 3 === 1 ? 'single' : 'double' });
+  }
+  for (let i = 1; i <= total - half; i++) {
+    const code = `U${i}`;
+    upper.push({ code, booked: bookedSet.has(code), side: i % 3 === 1 ? 'single' : 'double' });
+  }
+  return { lower, upper };
+};
+
 const YatraDetailsScreen = () => {
   const { packageId } = useParams();
   const navigate = useNavigate();
@@ -128,6 +154,8 @@ const YatraDetailsScreen = () => {
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(null);
+  const [selectedDeck, setSelectedDeck] = useState('lower');
+  const [selectedSeats, setSelectedSeats] = useState([]);
 
   // Booking Form State
   const [passengers, setPassengers] = useState([
@@ -153,18 +181,67 @@ const YatraDetailsScreen = () => {
       }
     } catch {}
 
+    const seededFallback =
+      packageId === 'yatra_03'
+        ? {
+            ...SEEDED_PACKAGES['yatra_01'],
+            _id: 'yatra_03',
+            title: 'Pachmari Highland Nature Retreat',
+            category: 'adventure',
+            destinationCity: 'Pachmari Hill Station',
+            pricePerPerson: 6499,
+            totalSeats: 24,
+            bookedSeats: 16,
+            confirmationMode: 'manual',
+          }
+        : packageId === 'yatra_04'
+          ? {
+              ...SEEDED_PACKAGES['yatra_02'],
+              _id: 'yatra_04',
+              title: 'Kashi Vishwanath & Ayodhya Ram Mandir Darshan',
+              category: 'heritage',
+              destinationCity: 'Varanasi & Ayodhya',
+              pricePerPerson: 11499,
+              totalSeats: 40,
+              bookedSeats: 24,
+              confirmationMode: 'manual',
+            }
+          : null;
+
     try {
       const res = await getYatraPackageDetails(packageId);
       if (res && res.success && res.data) {
-        setPkg(res.data);
+        setPkg(localMatch ? { ...res.data, ...localMatch } : res.data);
       } else {
-        setPkg(localMatch || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
+        setPkg(localMatch || seededFallback || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
       }
     } catch {
-      setPkg(localMatch || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
+      setPkg(localMatch || seededFallback || SEEDED_PACKAGES[packageId] || SEEDED_PACKAGES['yatra_01']);
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleYatraSeat = (seatObj) => {
+    if (seatObj.booked) return;
+    setSelectedSeats((prev) => {
+      const exists = prev.includes(seatObj.code);
+      if (exists) {
+        return prev.filter((c) => c !== seatObj.code);
+      }
+      if (prev.length >= 6) {
+        alert('Maximum 6 berths per Yatra booking');
+        return prev;
+      }
+      const next = [...prev, seatObj.code];
+      if (next.length > passengers.length) {
+        setPassengers((curr) => [
+          ...curr,
+          { name: '', age: '', gender: 'male', idProofType: 'Aadhaar', idNumber: '' },
+        ]);
+      }
+      return next;
+    });
   };
 
   const addPassenger = () => {
@@ -214,7 +291,20 @@ const YatraDetailsScreen = () => {
     const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
     const activePolicy = getPolicyForEntity(pkg, true);
+    const confirmationMode = pkg.confirmationMode === 'manual' ? 'manual' : 'auto';
+    const initialStatus = confirmationMode === 'manual' ? 'pending_approval' : 'confirmed';
+    const seatMap = buildYatraSeatMap(pkg);
+    const availablePool = [...seatMap.lower, ...seatMap.upper].filter((s) => !s.booked).map((s) => s.code);
+    const finalSeats =
+      selectedSeats.length >= passengers.length
+        ? selectedSeats.slice(0, passengers.length)
+        : [
+            ...selectedSeats,
+            ...availablePool.filter((c) => !selectedSeats.includes(c)),
+          ].slice(0, passengers.length);
+
     const bookingPayload = {
+      _id: 'yt_' + Date.now(),
       pnr: pnrNumber,
       boardingOtp,
       isYatra: true,
@@ -225,6 +315,9 @@ const YatraDetailsScreen = () => {
       startDate: pkg.startDate,
       endDate: pkg.endDate,
       passengers,
+      selectedSeats: finalSeats,
+      seatsBooked: passengers.length,
+      pilgrimsCount: passengers.length,
       contact: { phone: contactPhone },
       mealPreference,
       needAssistance,
@@ -234,7 +327,8 @@ const YatraDetailsScreen = () => {
       paymentId: 'pay_yatra_' + Date.now(),
       cancellationPolicyId: activePolicy.id,
       cancellationPolicy: activePolicy,
-      status: 'confirmed',
+      confirmationMode,
+      status: initialStatus,
       createdAt: new Date().toISOString(),
     };
 
@@ -343,10 +437,14 @@ const YatraDetailsScreen = () => {
           </div>
 
           <h1 style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', margin: '0 0 6px' }}>
-            Yatra Tour Booked! 🛕
+            {bookingSuccess.status === 'pending_approval'
+              ? 'Yatra Request Submitted! ⏳'
+              : 'Yatra Tour Confirmed! 🛕'}
           </h1>
           <p style={{ fontSize: '13px', color: '#64748b', margin: '0 0 20px' }}>
-            Your divine pilgrimage tour has been reserved.
+            {bookingSuccess.status === 'pending_approval'
+              ? 'This package uses Manual Approval. The Bus Owner will review and confirm your booking shortly.'
+              : 'Auto-confirmation complete! Your Yatra ticket and berths are confirmed immediately.'}
           </p>
 
           <div style={{
@@ -361,6 +459,18 @@ const YatraDetailsScreen = () => {
               <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>YATRA PNR</span>
               <span style={{ fontSize: '15px', fontWeight: 900, color: '#4f46e5' }}>{bookingSuccess.pnr}</span>
             </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>STATUS</span>
+              <span style={{ fontSize: '12px', fontWeight: 800, color: bookingSuccess.status === 'pending_approval' ? '#b45309' : '#059669' }}>
+                {bookingSuccess.status === 'pending_approval' ? 'Pending Owner Approval' : 'Auto-Confirmed'}
+              </span>
+            </div>
+            {Array.isArray(bookingSuccess.selectedSeats) && bookingSuccess.selectedSeats.length > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>SELECTED BERTHS</span>
+                <span style={{ fontSize: '13px', fontWeight: 900, color: '#4338ca' }}>{bookingSuccess.selectedSeats.join(', ')}</span>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
               <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>TOUR</span>
               <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{bookingSuccess.title}</span>
@@ -599,6 +709,128 @@ const YatraDetailsScreen = () => {
                 </div>
               </div>
             </div>
+
+            {/* Confirmation Mode Indicator Card (Auto-Confirm vs Manual Approval) */}
+            <div style={{
+              backgroundColor: pkg.confirmationMode === 'manual' ? '#fffbeb' : '#ecfdf5',
+              border: pkg.confirmationMode === 'manual' ? '1.5px solid #fde68a' : '1.5px solid #a7f3d0',
+              borderRadius: '14px',
+              padding: '12px 14px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px',
+            }}>
+              <div>
+                <div style={{
+                  fontSize: '12px',
+                  fontWeight: 900,
+                  color: pkg.confirmationMode === 'manual' ? '#92400e' : '#065f46',
+                }}>
+                  {pkg.confirmationMode === 'manual'
+                    ? '⏳ Manual Owner Approval Mode'
+                    : '⚡ Instant Auto-Confirmation Mode'}
+                </div>
+                <div style={{
+                  fontSize: '11px',
+                  color: pkg.confirmationMode === 'manual' ? '#b45309' : '#047857',
+                  marginTop: '2px',
+                }}>
+                  {pkg.confirmationMode === 'manual'
+                    ? 'After reservation, your request goes to the Tour Owner for manual seat approval.'
+                    : 'Your seats and Yatra PNR confirm immediately upon completing reservation.'}
+                </div>
+              </div>
+            </div>
+
+            {/* Interactive Coach Seat / Berth Layout Card (Customer Can Select Berths Here) */}
+            {(() => {
+              const seatMap = buildYatraSeatMap(pkg);
+              const deckSeats = selectedDeck === 'upper' ? seatMap.upper : seatMap.lower;
+              return (
+                <div style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '16px',
+                  padding: '14px',
+                  border: '1.5px solid #c7d2fe',
+                  boxShadow: '0 2px 8px rgba(79,70,229,0.06)',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>
+                        🪑 Select Coach Berths / Seats
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>
+                        {selectedSeats.length > 0
+                          ? `Selected: ${selectedSeats.join(', ')}`
+                          : 'Tap any green vacant berth below to reserve'}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '4px', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '9px' }}>
+                      {['lower', 'upper'].map((dk) => (
+                        <button
+                          key={dk}
+                          type="button"
+                          onClick={() => setSelectedDeck(dk)}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            textTransform: 'uppercase',
+                            backgroundColor: selectedDeck === dk ? '#4f46e5' : 'transparent',
+                            color: selectedDeck === dk ? '#ffffff' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {dk}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '7px' }}>
+                    {deckSeats.map((s) => {
+                      const isSel = selectedSeats.includes(s.code);
+                      return (
+                        <button
+                          key={s.code}
+                          type="button"
+                          disabled={s.booked}
+                          onClick={() => toggleYatraSeat(s)}
+                          style={{
+                            padding: '8px 6px',
+                            borderRadius: '9px',
+                            border: s.booked
+                              ? '1px solid #e2e8f0'
+                              : isSel
+                                ? '2px solid #4f46e5'
+                                : '1.5px solid #86efac',
+                            backgroundColor: s.booked
+                              ? '#f1f5f9'
+                              : isSel
+                                ? '#4f46e5'
+                                : '#ecfdf5',
+                            color: s.booked
+                              ? '#94a3b8'
+                              : isSel
+                                ? '#ffffff'
+                                : '#065f46',
+                            fontSize: '11.5px',
+                            fontWeight: 800,
+                            cursor: s.booked ? 'not-allowed' : 'pointer',
+                            textAlign: 'center',
+                          }}
+                        >
+                          {s.code} {s.booked ? '• Full' : isSel ? '✓' : '• Free'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Highlighted Cancellation Policy Before Booking */}
             <CancellationPolicyHighlightCard policy={getPolicyForEntity(pkg, true)} />
@@ -847,7 +1079,7 @@ const YatraDetailsScreen = () => {
             borderTopRightRadius: '28px',
             maxHeight: '85vh',
             overflowY: 'auto',
-            padding: '20px',
+            padding: '20px 20px 92px',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
@@ -1019,6 +1251,78 @@ const YatraDetailsScreen = () => {
                 </button>
               </div>
             </div>
+
+            {/* Seat Selection & Confirmation Mode Summary inside Modal */}
+            {(() => {
+              const seatMap = buildYatraSeatMap(pkg);
+              const deckSeats = selectedDeck === 'upper' ? seatMap.upper : seatMap.lower;
+              return (
+                <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '10px 12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>
+                      🪑 Berths Selected: {selectedSeats.length > 0 ? selectedSeats.join(', ') : `Auto-assign (${passengers.length})`}
+                    </span>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      {['lower', 'upper'].map((dk) => (
+                        <button
+                          key={dk}
+                          type="button"
+                          onClick={() => setSelectedDeck(dk)}
+                          style={{
+                            padding: '3px 7px',
+                            borderRadius: '6px',
+                            border: 'none',
+                            fontSize: '10px',
+                            fontWeight: 800,
+                            textTransform: 'uppercase',
+                            backgroundColor: selectedDeck === dk ? '#4f46e5' : '#e2e8f0',
+                            color: selectedDeck === dk ? '#ffffff' : '#475569',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {dk}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '5px' }}>
+                    {deckSeats.map((s) => {
+                      const isSel = selectedSeats.includes(s.code);
+                      return (
+                        <button
+                          key={s.code}
+                          type="button"
+                          disabled={s.booked}
+                          onClick={() => toggleYatraSeat(s)}
+                          style={{
+                            padding: '6px 4px',
+                            borderRadius: '7px',
+                            border: s.booked ? '1px solid #e2e8f0' : isSel ? '1.5px solid #4f46e5' : '1px solid #86efac',
+                            backgroundColor: s.booked ? '#e2e8f0' : isSel ? '#4f46e5' : '#ecfdf5',
+                            color: s.booked ? '#94a3b8' : isSel ? '#ffffff' : '#065f46',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            cursor: s.booked ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          {s.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{
+                    marginTop: '8px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    color: pkg.confirmationMode === 'manual' ? '#b45309' : '#059669',
+                  }}>
+                    {pkg.confirmationMode === 'manual'
+                      ? '⏳ Note: This tour goes for Manual Owner Approval after submit.'
+                      : '⚡ Instant Auto-Confirmation: Confirmed right after booking.'}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Payment Method Selector */}
             <div>

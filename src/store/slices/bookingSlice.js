@@ -36,6 +36,104 @@ const dedupeBookings = (list) => {
   });
 };
 
+const matchesBookingTarget = (item, payload = {}) => {
+  if (!item || !payload) return false;
+  const targetId = payload.id || payload._id || payload.idOrPnr;
+  const targetPnr = payload.pnr || payload.idOrPnr;
+  if (targetPnr && item.pnr && String(item.pnr) === String(targetPnr)) return true;
+  if (targetId && item._id && String(item._id) === String(targetId)) return true;
+  if (targetId && item.id && String(item.id) === String(targetId)) return true;
+  return false;
+};
+
+const applyCancellationUpdate = (item, payload = {}, isYatra = false) => {
+  const {
+    cancellationReason,
+    reason,
+    refundAmount = 0,
+    cancellationFee = 0,
+    refundPercent = 0,
+    cancelledPolicyName,
+    policyName,
+    cancelledMemberIndices,
+  } = payload;
+
+  const finalReason = cancellationReason || reason || 'Passenger requested cancellation';
+  const finalPolicyName = cancelledPolicyName || policyName;
+  const existingPassengers = Array.isArray(item.passengers) ? item.passengers : [];
+  const totalMembers = Math.max(
+    1,
+    existingPassengers.length || Number(item.seatsBooked || item.pilgrimsCount || item.seats?.length || 1)
+  );
+  const hasPartialIndices =
+    Array.isArray(cancelledMemberIndices) &&
+    cancelledMemberIndices.length > 0 &&
+    cancelledMemberIndices.length < totalMembers;
+
+  if (!hasPartialIndices) {
+    return {
+      ...item,
+      status: 'cancelled',
+      cancellationReason: finalReason,
+      refundAmount: Number(refundAmount || 0) + Number(item.partialRefundAmount || 0),
+      cancellationFee,
+      refundPercent,
+      cancelledPolicyName: finalPolicyName,
+      cancelledAt: new Date().toISOString(),
+    };
+  }
+
+  const cancelSet = new Set(cancelledMemberIndices.map(Number));
+  const cancelCount = cancelSet.size;
+  const remainingCount = Math.max(1, totalMembers - cancelCount);
+  const currentAmt = Number(item.totalAmount || item.amount || 0);
+  const perMemberAmt = totalMembers > 0 ? currentAmt / totalMembers : currentAmt;
+  const cancelledAmt = Math.round(perMemberAmt * cancelCount);
+  const remainingAmt = Math.max(0, Math.round(currentAmt - cancelledAmt));
+
+  const nextPassengers = existingPassengers.filter((_, idx) => !cancelSet.has(idx));
+  const nextSeats = Array.isArray(item.seats)
+    ? item.seats.filter((_, idx) => !cancelSet.has(idx))
+    : item.seats;
+  const nextSelectedSeats = Array.isArray(item.selectedSeats)
+    ? item.selectedSeats.filter((_, idx) => !cancelSet.has(idx))
+    : item.selectedSeats;
+
+  const cancelledNames = existingPassengers
+    .filter((_, idx) => cancelSet.has(idx))
+    .map((p) => p.name || 'Member')
+    .join(', ');
+
+  return {
+    ...item,
+    ...(isYatra
+      ? {
+          pilgrimsCount: remainingCount,
+          seatsBooked: remainingCount,
+          amount: remainingAmt,
+          totalAmount: remainingAmt,
+          selectedSeats: nextSelectedSeats,
+        }
+      : {
+          seats: Array.isArray(nextSeats) && nextSeats.length > 0 ? nextSeats : item.seats,
+          amount: remainingAmt,
+          totalAmount: remainingAmt,
+        }),
+    passengers: nextPassengers.length > 0 ? nextPassengers : item.passengers,
+    partialRefundAmount: Number(item.partialRefundAmount || 0) + Number(refundAmount || 0),
+    lastPartialCancellation: {
+      count: cancelCount,
+      members: cancelledNames || `${cancelCount} Member(s)`,
+      refundAmount: Number(refundAmount || 0),
+      cancellationFee: Number(cancellationFee || 0),
+      refundPercent,
+      policyName: finalPolicyName,
+      reason: finalReason,
+      cancelledAt: new Date().toISOString(),
+    },
+  };
+};
+
 const bookingSlice = createSlice({
   name: 'booking',
   initialState: {
@@ -65,18 +163,26 @@ const bookingSlice = createSlice({
     addBooking: (state, action) => {
       const payload = action.payload;
       if (!payload) return;
-      if (payload.isYatra) {
-        state.yatraBookings = dedupeBookings([payload, ...state.yatraBookings]);
+      const safePayload = {
+        ...payload,
+        _id: payload._id || `${payload.isYatra ? 'yt' : 'bk'}_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      };
+      if (safePayload.isYatra) {
+        state.yatraBookings = dedupeBookings([safePayload, ...state.yatraBookings]);
         saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
       } else {
-        state.bookings = dedupeBookings([payload, ...state.bookings]);
+        state.bookings = dedupeBookings([safePayload, ...state.bookings]);
         saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
       }
     },
     addYatraBooking: (state, action) => {
       const payload = action.payload;
       if (!payload) return;
-      state.yatraBookings = dedupeBookings([payload, ...state.yatraBookings]);
+      const safePayload = {
+        ...payload,
+        _id: payload._id || `yt_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      };
+      state.yatraBookings = dedupeBookings([safePayload, ...state.yatraBookings]);
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     setBookings: (state, action) => {
@@ -90,42 +196,18 @@ const bookingSlice = createSlice({
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     cancelLocalBusBooking: (state, action) => {
-      const { idOrPnr, reason, refundAmount, cancellationFee, refundPercent, policyName } = action.payload || {};
+      const payload = action.payload || {};
       state.bookings = state.bookings.map((b) => {
-        if (!b) return b;
-        if (b._id === idOrPnr || b.pnr === idOrPnr) {
-          return {
-            ...b,
-            status: 'cancelled',
-            cancellationReason: reason,
-            refundAmount,
-            cancellationFee,
-            refundPercent,
-            cancelledPolicyName: policyName,
-            cancelledAt: new Date().toISOString(),
-          };
-        }
-        return b;
+        if (!b || !matchesBookingTarget(b, payload)) return b;
+        return applyCancellationUpdate(b, payload, false);
       });
       saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
     },
     cancelLocalYatraBooking: (state, action) => {
-      const { idOrPnr, reason, refundAmount, cancellationFee, refundPercent, policyName } = action.payload || {};
+      const payload = action.payload || {};
       state.yatraBookings = state.yatraBookings.map((y) => {
-        if (!y) return y;
-        if (y._id === idOrPnr || y.pnr === idOrPnr) {
-          return {
-            ...y,
-            status: 'cancelled',
-            cancellationReason: reason,
-            refundAmount,
-            cancellationFee,
-            refundPercent,
-            cancelledPolicyName: policyName,
-            cancelledAt: new Date().toISOString(),
-          };
-        }
-        return y;
+        if (!y || !matchesBookingTarget(y, payload)) return y;
+        return applyCancellationUpdate(y, payload, true);
       });
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },

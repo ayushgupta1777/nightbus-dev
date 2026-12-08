@@ -56,10 +56,21 @@ const OwnerDashboardScreen = () => {
 
   // Admin Oversight State
   const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'payouts' | 'policies'
+  const [fleetFilter, setFleetFilter] = useState('all'); // 'all' | 'on_duty' | 'depot'
+  const [payoutFilter, setPayoutFilter] = useState('all'); // 'all' | 'pending' | 'paid' | 'cancelled'
+  const [rejectingPayout, setRejectingPayout] = useState(null);
+  const [rejectReason, setRejectReason] = useState('Settlement verification / audit hold');
   const [adminSearch, setAdminSearch] = useState('');
   const [adminToast, setAdminToast] = useState('');
   const [allCompanyBuses, setAllCompanyBuses] = useState(SEEDED_COMPANIES_BUSES);
-  const [payoutRequests, setPayoutRequests] = useState(SEEDED_PAYOUT_REQUESTS);
+  const [payoutRequests, setPayoutRequests] = useState(() => {
+    try {
+      const savedDecisions = JSON.parse(localStorage.getItem('nightbus_admin_payout_decisions') || '{}');
+      return SEEDED_PAYOUT_REQUESTS.map((p) => (savedDecisions[p._id] ? { ...p, ...savedDecisions[p._id] } : p));
+    } catch {
+      return SEEDED_PAYOUT_REQUESTS;
+    }
+  });
   const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles());
   const [previewPolicy, setPreviewPolicy] = useState(null);
   const [showCreatePolicy, setShowCreatePolicy] = useState(false);
@@ -212,32 +223,59 @@ const OwnerDashboardScreen = () => {
         }
       } catch {}
 
+      let savedDecisions = {};
+      try {
+        savedDecisions = JSON.parse(localStorage.getItem('nightbus_admin_payout_decisions') || '{}') || {};
+      } catch {}
+
       const seenP = new Set();
-      const mergedPayouts = [...localPayouts, ...remotePayouts, ...SEEDED_PAYOUT_REQUESTS].filter((p) => {
-        const k = p._id || p.id;
-        if (!k || seenP.has(k)) return false;
-        seenP.add(k);
-        return true;
-      });
+      const mergedPayouts = [...localPayouts, ...remotePayouts, ...SEEDED_PAYOUT_REQUESTS]
+        .filter((p) => {
+          const k = p._id || p.id;
+          if (!k || seenP.has(k)) return false;
+          seenP.add(k);
+          return true;
+        })
+        .map((p) => (savedDecisions[p._id] ? { ...p, ...savedDecisions[p._id] } : p));
       setPayoutRequests(mergedPayouts);
     };
 
     loadAdminData();
   }, [isAdmin]);
 
-  const handleAdminPayoutDecision = async (payoutId, decision) => {
+  const handleAdminPayoutDecision = async (payoutId, decision, note = '') => {
     const targetStatus = decision === 'approve' ? 'paid' : 'cancelled';
+    const finalNote =
+      note.trim() ||
+      (decision === 'approve' ? 'Approved & Authorized by Admin' : 'Rejected by Admin Oversight');
     try {
       await api.patch(`/admin/settlements/${payoutId}/status`, {
         status: targetStatus,
         transactionId: decision === 'approve' ? `TXN_${Date.now()}` : undefined,
-        notes: decision === 'approve' ? 'Approved by Admin Oversight' : 'Rejected by Admin',
+        notes: finalNote,
       });
+    } catch {}
+
+    try {
+      const prevDec = JSON.parse(localStorage.getItem('nightbus_admin_payout_decisions') || '{}') || {};
+      prevDec[payoutId] = {
+        status: targetStatus,
+        rejectionReason: decision === 'reject' ? finalNote : undefined,
+        paidAt: new Date().toISOString(),
+      };
+      localStorage.setItem('nightbus_admin_payout_decisions', JSON.stringify(prevDec));
     } catch {}
 
     setPayoutRequests((prev) => {
       const next = prev.map((p) =>
-        p._id === payoutId ? { ...p, status: targetStatus, paidAt: new Date().toISOString() } : p
+        p._id === payoutId
+          ? {
+              ...p,
+              status: targetStatus,
+              rejectionReason: decision === 'reject' ? finalNote : undefined,
+              paidAt: new Date().toISOString(),
+            }
+          : p
       );
       try {
         const raw = localStorage.getItem('nightbus_local_payouts');
@@ -245,30 +283,43 @@ const OwnerDashboardScreen = () => {
         if (Array.isArray(local)) {
           localStorage.setItem(
             'nightbus_local_payouts',
-            JSON.stringify(local.map((p) => (p._id === payoutId ? { ...p, status: targetStatus } : p)))
+            JSON.stringify(
+              local.map((p) =>
+                p._id === payoutId
+                  ? { ...p, status: targetStatus, rejectionReason: decision === 'reject' ? finalNote : undefined }
+                  : p
+              )
+            )
           );
         }
       } catch {}
       return next;
     });
 
+    setRejectingPayout(null);
     setAdminToast(
       decision === 'approve'
         ? '✅ Withdrawal payout approved & released to bus owner!'
-        : '❌ Withdrawal payout request rejected.'
+        : `❌ Withdrawal rejected: ${finalNote}`
     );
     setTimeout(() => setAdminToast(''), 3500);
   };
 
   const companiesGrouped = useMemo(() => {
     const q = adminSearch.trim().toLowerCase();
-    const filtered = allCompanyBuses.filter(
-      (b) =>
+    const filtered = allCompanyBuses.filter((b) => {
+      const matchesQ =
         !q ||
         b.companyName?.toLowerCase().includes(q) ||
+        b.ownerName?.toLowerCase().includes(q) ||
         b.busName?.toLowerCase().includes(q) ||
-        b.chassisNumber?.toLowerCase().includes(q)
-    );
+        b.chassisNumber?.toLowerCase().includes(q);
+      if (!matchesQ) return false;
+      const isDepot = b.status === 'In Depot';
+      if (fleetFilter === 'on_duty') return !isDepot;
+      if (fleetFilter === 'depot') return isDepot;
+      return true;
+    });
     const map = {};
     filtered.forEach((b) => {
       const comp = b.companyName || 'Independent Operator';
@@ -277,7 +328,7 @@ const OwnerDashboardScreen = () => {
       map[comp].totalSeats += Number(b.totalSeats) || 36;
     });
     return Object.values(map);
-  }, [allCompanyBuses, adminSearch]);
+  }, [allCompanyBuses, adminSearch, fleetFilter]);
 
   const localTripRevenue = reduxBookings
     .filter((b) => b && !b.isYatra && b.status !== 'cancelled')
@@ -335,18 +386,26 @@ const OwnerDashboardScreen = () => {
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: '10px', color: '#fecaca', fontWeight: 700 }}>COMPANIES</div>
-              <div style={{ fontSize: '18px', fontWeight: 900 }}>{companiesGrouped.length}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '8px 6px', textAlign: 'center' }}>
+              <div style={{ fontSize: '9.5px', color: '#fecaca', fontWeight: 700 }}>OWNERS</div>
+              <div style={{ fontSize: '17px', fontWeight: 900 }}>
+                {new Set(allCompanyBuses.map((b) => b.companyName || b.ownerName)).size}
+              </div>
             </div>
-            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: '10px', color: '#fecaca', fontWeight: 700 }}>TOTAL BUSES</div>
-              <div style={{ fontSize: '18px', fontWeight: 900 }}>{allCompanyBuses.length}</div>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '8px 6px', textAlign: 'center' }}>
+              <div style={{ fontSize: '9.5px', color: '#fecaca', fontWeight: 700 }}>ALL BUSES</div>
+              <div style={{ fontSize: '17px', fontWeight: 900 }}>{allCompanyBuses.length}</div>
             </div>
-            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '10px', textAlign: 'center' }}>
-              <div style={{ fontSize: '10px', color: '#fef08a', fontWeight: 700 }}>PENDING PAYOUTS</div>
-              <div style={{ fontSize: '18px', fontWeight: 900 }}>{pendingCount}</div>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '8px 6px', textAlign: 'center' }}>
+              <div style={{ fontSize: '9.5px', color: '#bbf7d0', fontWeight: 700 }}>ON DUTY</div>
+              <div style={{ fontSize: '17px', fontWeight: 900 }}>
+                {allCompanyBuses.filter((b) => b.status !== 'In Depot').length}
+              </div>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.14)', borderRadius: '12px', padding: '8px 6px', textAlign: 'center' }}>
+              <div style={{ fontSize: '9.5px', color: '#fef08a', fontWeight: 700 }}>PAYOUTS</div>
+              <div style={{ fontSize: '17px', fontWeight: 900 }}>{pendingCount}</div>
             </div>
           </div>
         </div>
@@ -442,14 +501,48 @@ const OwnerDashboardScreen = () => {
               <Search size={15} color="#64748b" />
               <input
                 type="text"
-                placeholder="Search company, bus name, or reg number..."
+                placeholder="Search company, owner, bus name, or reg number..."
                 value={adminSearch}
                 onChange={(e) => setAdminSearch(e.target.value)}
                 style={{ width: '100%', border: 'none', outline: 'none', fontSize: '12.5px', color: '#0f172a', background: 'transparent' }}
               />
             </div>
 
-            {companiesGrouped.map((comp) => (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: `All Fleet (${allCompanyBuses.length})` },
+                { id: 'on_duty', label: `🟢 Running / On Duty (${allCompanyBuses.filter((b) => b.status !== 'In Depot').length})` },
+                { id: 'depot', label: `🛑 In Depot (${allCompanyBuses.filter((b) => b.status === 'In Depot').length})` },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setFleetFilter(pill.id)}
+                  style={{
+                    borderRadius: '20px',
+                    padding: '6px 11px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    border: fleetFilter === pill.id ? '1.5px solid #0f172a' : '1px solid #cbd5e1',
+                    backgroundColor: fleetFilter === pill.id ? '#0f172a' : '#ffffff',
+                    color: fleetFilter === pill.id ? '#ffffff' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {companiesGrouped.map((comp) => {
+              const compPendingPayouts = payoutRequests.filter(
+                (p) =>
+                  p.status === 'pending' &&
+                  (p.companyName?.toLowerCase() === comp.companyName?.toLowerCase() ||
+                    p.ownerName?.toLowerCase() === comp.ownerName?.toLowerCase())
+              );
+              const compPendingSum = compPendingPayouts.reduce((s, p) => s + Number(p.amount || 0), 0);
+              return (
               <div
                 key={comp.companyName}
                 style={{
@@ -463,7 +556,7 @@ const OwnerDashboardScreen = () => {
                   gap: '10px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{ width: '36px', height: '36px', borderRadius: '10px', backgroundColor: '#eef2ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#4f46e5' }}>
                       <Building2 size={18} />
@@ -473,9 +566,20 @@ const OwnerDashboardScreen = () => {
                       <div style={{ fontSize: '11px', color: '#64748b' }}>Owner: {comp.ownerName}</div>
                     </div>
                   </div>
-                  <span style={{ backgroundColor: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '8px' }}>
-                    {comp.buses.length} Bus{comp.buses.length > 1 ? 'es' : ''} • {comp.totalSeats} Seats
-                  </span>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ backgroundColor: '#ecfdf5', color: '#059669', fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '8px' }}>
+                      {comp.buses.length} Bus{comp.buses.length > 1 ? 'es' : ''} • {comp.totalSeats} Seats
+                    </span>
+                    {compPendingSum > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAdminTab('payouts')}
+                        style={{ backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '10.5px', fontWeight: 800, padding: '3px 8px', borderRadius: '8px', cursor: 'pointer' }}
+                      >
+                        ₹{compPendingSum.toLocaleString()} Payout Pending →
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -515,7 +619,8 @@ const OwnerDashboardScreen = () => {
                   ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -533,7 +638,7 @@ const OwnerDashboardScreen = () => {
             }}>
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
-                  Pending Withdrawal Queue
+                  Admin Authorized Withdrawal Queue
                 </div>
                 <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
                   ₹{totalPendingAmt.toLocaleString()} awaiting approval
@@ -542,7 +647,41 @@ const OwnerDashboardScreen = () => {
               <Wallet size={22} color="#d97706" />
             </div>
 
-            {payoutRequests.map((req) => {
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'all', label: `All (${payoutRequests.length})` },
+                { id: 'pending', label: `Pending (${payoutRequests.filter((p) => p.status === 'pending').length})` },
+                { id: 'paid', label: `Approved (${payoutRequests.filter((p) => p.status === 'paid' || p.status === 'approved' || p.status === 'completed').length})` },
+                { id: 'cancelled', label: `Rejected (${payoutRequests.filter((p) => p.status === 'cancelled' || p.status === 'rejected').length})` },
+              ].map((pf) => (
+                <button
+                  key={pf.id}
+                  type="button"
+                  onClick={() => setPayoutFilter(pf.id)}
+                  style={{
+                    borderRadius: '20px',
+                    padding: '6px 11px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    border: payoutFilter === pf.id ? '1.5px solid #b91c1c' : '1px solid #cbd5e1',
+                    backgroundColor: payoutFilter === pf.id ? '#b91c1c' : '#ffffff',
+                    color: payoutFilter === pf.id ? '#ffffff' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pf.label}
+                </button>
+              ))}
+            </div>
+
+            {payoutRequests
+              .filter((req) => {
+                if (payoutFilter === 'all') return true;
+                if (payoutFilter === 'pending') return req.status === 'pending';
+                if (payoutFilter === 'paid') return req.status === 'paid' || req.status === 'approved' || req.status === 'completed';
+                return req.status === 'cancelled' || req.status === 'rejected';
+              })
+              .map((req) => {
               const isPending = req.status === 'pending';
               const isPaid = req.status === 'paid' || req.status === 'approved' || req.status === 'completed';
 
@@ -587,6 +726,12 @@ const OwnerDashboardScreen = () => {
                     </div>
                   </div>
 
+                  {!isPending && req.rejectionReason && (
+                    <div style={{ fontSize: '11.5px', color: '#dc2626', backgroundColor: '#fef2f2', padding: '7px 10px', borderRadius: '8px', fontWeight: 700 }}>
+                      Rejection Note: {req.rejectionReason}
+                    </div>
+                  )}
+
                   {isPending && (
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
                       <button
@@ -613,7 +758,10 @@ const OwnerDashboardScreen = () => {
 
                       <button
                         type="button"
-                        onClick={() => handleAdminPayoutDecision(req._id, 'reject')}
+                        onClick={() => {
+                          setRejectReason('Account verification / settlement hold');
+                          setRejectingPayout(req);
+                        }}
                         style={{
                           backgroundColor: '#fef2f2',
                           color: '#dc2626',
@@ -913,6 +1061,60 @@ const OwnerDashboardScreen = () => {
 
         {previewPolicy && (
           <PolicyDetailsModal policy={previewPolicy} onClose={() => setPreviewPolicy(null)} titlePrefix="Admin Preset" />
+        )}
+
+        {rejectingPayout && (
+          <div style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            zIndex: 100000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}>
+            <div style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              padding: '18px',
+              width: '100%',
+              maxWidth: '380px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}>
+              <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                Reject Withdrawal Request?
+              </div>
+              <div style={{ fontSize: '12px', color: '#475569' }}>
+                {rejectingPayout.companyName} ({rejectingPayout.ownerName}) • ₹{Number(rejectingPayout.amount || 0).toLocaleString()}
+              </div>
+              <textarea
+                rows={2}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Reason for rejecting withdrawal..."
+                style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setRejectingPayout(null)}
+                  style={{ flex: 1, backgroundColor: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAdminPayoutDecision(rejectingPayout._id, 'reject', rejectReason)}
+                  style={{ flex: 1, backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     );

@@ -111,7 +111,42 @@ const OwnerYatraScreen = () => {
     pickupPointsText: '',
     dropPointsText: '',
     cancellationPolicyId: 'pol_pilgrim_easy',
+    confirmationMode: 'auto', // 'auto' | 'manual'
   });
+
+  const handleToggleConfirmationMode = (pkg) => {
+    const nextMode = pkg.confirmationMode === 'manual' ? 'auto' : 'manual';
+    const next = packages.map((item) =>
+      item._id === pkg._id ? { ...item, confirmationMode: nextMode } : item
+    );
+    setPackages(next);
+    saveLocalYatras(next);
+  };
+
+  const handleOwnerBookingDecision = (booking, decision) => {
+    const targetStatus = decision === 'approve' ? 'confirmed' : 'rejected';
+    setManifestBookings((prev) =>
+      prev.map((b) =>
+        b._id === booking._id || b.pnr === booking.pnr ? { ...b, status: targetStatus } : b
+      )
+    );
+    try {
+      const raw = localStorage.getItem('nightbus_local_yatra_bookings');
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        localStorage.setItem(
+          'nightbus_local_yatra_bookings',
+          JSON.stringify(
+            list.map((b) =>
+              (b.pnr && b.pnr === booking.pnr) || (b._id && b._id === booking._id)
+                ? { ...b, status: targetStatus }
+                : b
+            )
+          )
+        );
+      }
+    } catch {}
+  };
 
   useEffect(() => {
     loadPackages();
@@ -179,16 +214,33 @@ const OwnerYatraScreen = () => {
     setSelectedManifestPkg(pkg);
     setManifestLoading(true);
     setManifestFeedback({});
+    let serverList = [];
     try {
       const res = await getYatraPackageBookings(pkg._id);
       if (res && res.success && Array.isArray(res.data)) {
-        setManifestBookings(res.data);
-      } else {
-        setManifestBookings([]);
+        serverList = res.data;
       }
     } catch {
-      setManifestBookings([]);
+      serverList = [];
     } finally {
+      let localList = [];
+      try {
+        const raw = localStorage.getItem('nightbus_local_yatra_bookings');
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          localList = parsed.filter(
+            (b) => b.packageId === pkg._id || b.title === pkg.title
+          );
+        }
+      } catch {}
+      const seen = new Set();
+      const merged = [...localList, ...serverList].filter((b) => {
+        const k = b.pnr || b._id;
+        if (k && seen.has(k)) return false;
+        if (k) seen.add(k);
+        return true;
+      });
+      setManifestBookings(merged);
       setManifestLoading(false);
     }
   };
@@ -348,6 +400,7 @@ const OwnerYatraScreen = () => {
         dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.destinationCity} Central Stand`],
         cancellationPolicyId: chosenPolicy?.id || 'pol_pilgrim_easy',
         cancellationPolicy: chosenPolicy,
+        confirmationMode: newTour.confirmationMode || 'auto',
         startDate: newTour.startDate,
         endDate: newTour.endDate,
         pricePerPerson: Number(newTour.pricePerPerson),
@@ -386,9 +439,10 @@ const OwnerYatraScreen = () => {
         totalSeats: 30,
         contactPhone: '8765432109',
         description: '',
-                pickupPointsText: '',
+        pickupPointsText: '',
         dropPointsText: '',
         cancellationPolicyId: 'pol_pilgrim_easy',
+        confirmationMode: 'auto',
       });
       alert('Yatra spiritual tour package published successfully!');
     } catch (err) {
@@ -590,12 +644,32 @@ const OwnerYatraScreen = () => {
                 </div>
               </div>
 
-              {/* Schedule Info */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#475569' }}>
-                <Calendar size={14} color="#6366f1" />
-                <span style={{ fontWeight: 700 }}>
-                  {typeof pkg.startDate === 'string' ? pkg.startDate.split('T')[0] : 'Upcoming'} → {typeof pkg.endDate === 'string' ? pkg.endDate.split('T')[0] : 'Upcoming'}
-                </span>
+              {/* Schedule Info & Booking Confirmation Mode Toggle */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', fontSize: '12px', color: '#475569' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Calendar size={14} color="#6366f1" />
+                  <span style={{ fontWeight: 700 }}>
+                    {typeof pkg.startDate === 'string' ? pkg.startDate.split('T')[0] : 'Upcoming'} → {typeof pkg.endDate === 'string' ? pkg.endDate.split('T')[0] : 'Upcoming'}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleConfirmationMode(pkg)}
+                  style={{
+                    backgroundColor: pkg.confirmationMode === 'manual' ? '#fffbeb' : '#ecfdf5',
+                    color: pkg.confirmationMode === 'manual' ? '#b45309' : '#059669',
+                    border: pkg.confirmationMode === 'manual' ? '1px solid #fde68a' : '1px solid #a7f3d0',
+                    borderRadius: '8px',
+                    padding: '4px 9px',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                  title="Tap to switch between Auto-Confirm and Manual Approval"
+                >
+                  {pkg.confirmationMode === 'manual' ? '⏳ Manual Approval' : '⚡ Auto-Confirm'}
+                </button>
               </div>
 
               {/* Status Banner when completed */}
@@ -1141,6 +1215,51 @@ const OwnerYatraScreen = () => {
               </div>
 
               <div style={{
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '12px',
+                padding: '10px 12px',
+              }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#334155', textTransform: 'uppercase', marginBottom: '6px' }}>
+                  Customer Booking Confirmation Mode
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setNewTour({ ...newTour, confirmationMode: 'auto' })}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      border: newTour.confirmationMode !== 'manual' ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                      backgroundColor: newTour.confirmationMode !== 'manual' ? '#ecfdf5' : '#ffffff',
+                      color: newTour.confirmationMode !== 'manual' ? '#065f46' : '#475569',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⚡ Auto-Confirmation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewTour({ ...newTour, confirmationMode: 'manual' })}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '9px',
+                      border: newTour.confirmationMode === 'manual' ? '1.5px solid #d97706' : '1px solid #cbd5e1',
+                      backgroundColor: newTour.confirmationMode === 'manual' ? '#fffbeb' : '#ffffff',
+                      color: newTour.confirmationMode === 'manual' ? '#92400e' : '#475569',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⏳ Manual Approval
+                  </button>
+                </div>
+              </div>
+
+              <div style={{
                 backgroundColor: '#eef2ff',
                 border: '1px solid #c7d2fe',
                 borderRadius: '12px',
@@ -1305,6 +1424,11 @@ const OwnerYatraScreen = () => {
 
                       {/* Passengers details */}
                       <div style={{ backgroundColor: '#ffffff', borderRadius: '8px', padding: '8px', fontSize: '11px', color: '#475569' }}>
+                        {Array.isArray(b.selectedSeats) && b.selectedSeats.length > 0 && (
+                          <div style={{ color: '#4338ca', fontWeight: 800, marginBottom: '4px' }}>
+                            🪑 Berths: {b.selectedSeats.join(', ')}
+                          </div>
+                        )}
                         {b.passengers?.map((p, idx) => (
                           <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
                             <span style={{ fontWeight: 700 }}>{p.name} ({p.gender}, {p.age}y)</span>
@@ -1312,6 +1436,25 @@ const OwnerYatraScreen = () => {
                           </div>
                         ))}
                       </div>
+
+                      {b.status === 'pending_approval' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '4px' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleOwnerBookingDecision(b, 'approve')}
+                            style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '7px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                          >
+                            ✓ Approve Pilgrim
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOwnerBookingDecision(b, 'reject')}
+                            style={{ backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '8px', padding: '7px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                          >
+                            ✕ Reject Request
+                          </button>
+                        </div>
+                      )}
 
                       {/* OTP Verification Row */}
                       {!isBoarded ? (
