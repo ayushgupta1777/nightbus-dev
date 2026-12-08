@@ -373,8 +373,10 @@ const MyBookingsScreen = () => {
   const handleOpenCancelModal = (item, isYatra) => {
     const members = buildMemberList(item, isYatra);
     const allIndices = members.map((m) => m.index);
-    const computed = computeBreakdownForTarget(item, isYatra, allIndices);
-    setCancelMemberIndices(allIndices);
+    // Default to single-member cancellation when multiple members exist so customer doesn't accidentally cancel everyone at once
+    const initialSelection = allIndices.length > 1 ? [allIndices[0]] : allIndices;
+    const computed = computeBreakdownForTarget(item, isYatra, initialSelection);
+    setCancelMemberIndices(initialSelection);
     setCancelReason('Change of travel plans');
     setCancelTarget({
       item,
@@ -409,7 +411,8 @@ const MyBookingsScreen = () => {
     const { item, isYatra } = cancelTarget;
     const { policy, totalMembers, cancelCount, breakdown } = activeCancelBreakdown;
     const isFullCancel = cancelCount >= totalMembers;
-    const targetPnr = item.pnr || (item._id ? `YTR${String(item._id).slice(-6).toUpperCase()}` : undefined);
+    const targetPnr = item.pnr || item.bookingRef || undefined;
+    const targetOverrideKey = item._id || targetPnr;
     const cancelId = item._id || targetPnr;
     const refundPayload = {
       id: item._id,
@@ -480,12 +483,12 @@ const MyBookingsScreen = () => {
         );
       }
 
-      if (targetPnr) {
+      if (targetOverrideKey) {
         const nextOverrides = {
           ...seededOverrides,
-          [targetPnr]: isFullCancel
+          [targetOverrideKey]: isFullCancel
             ? {
-                ...(seededOverrides[targetPnr] || {}),
+                ...(seededOverrides[targetOverrideKey] || {}),
                 status: 'cancelled',
                 refundAmount:
                   Number(breakdown.refundAmount || 0) + Number(item.partialRefundAmount || 0),
@@ -493,7 +496,7 @@ const MyBookingsScreen = () => {
                 cancellationReason: refundPayload.cancellationReason,
               }
             : {
-                ...(seededOverrides[targetPnr] || {}),
+                ...(seededOverrides[targetOverrideKey] || {}),
                 pilgrimsCount: Math.max(1, totalMembers - cancelCount),
                 seatsBooked: Math.max(1, totalMembers - cancelCount),
                 amount: Math.max(0, Number(item.totalAmount || item.amount || 0) - Math.round((Number(item.totalAmount || item.amount || 0) / totalMembers) * cancelCount)),
@@ -510,8 +513,8 @@ const MyBookingsScreen = () => {
 
       setCancelToast(
         isFullCancel
-          ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${targetPnr || ''} cancelled. Refund ₹${breakdown.refundAmount.toLocaleString()} (${breakdown.refundPercent}%) initiated.`
-          : `Cancelled ${cancelCount} of ${totalMembers} member(s) on ${targetPnr || ''}. Refund ₹${breakdown.refundAmount.toLocaleString()} initiated.`
+          ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.displayPnr || targetPnr || ''} cancelled. Refund ₹${breakdown.refundAmount.toLocaleString()} (${breakdown.refundPercent}%) initiated.`
+          : `Cancelled ${cancelCount} of ${totalMembers} member(s) on ${item.displayPnr || targetPnr || ''}. Refund ₹${breakdown.refundAmount.toLocaleString()} initiated.`
       );
       setTimeout(() => setCancelToast(''), 4500);
     } finally {
@@ -566,7 +569,8 @@ const MyBookingsScreen = () => {
   const localYatraFromBusSlice = reduxBookings.filter((b) => b?.isYatra);
   const mergedBusBookings = mergeUniqueBookings(localBusOnly, rawBookings);
   const combinedList = (mergedBusBookings.length > 0 ? mergedBusBookings : SEEDED_DEFAULT_BOOKINGS).map((b) => {
-    const ov = b?.pnr ? seededOverrides[b.pnr] : null;
+    const key = b?._id || b?.pnr;
+    const ov = (b?.pnr && seededOverrides[b.pnr]) || (key && seededOverrides[key]) || null;
     return ov && !b._isLocalEdited ? { ...b, ...ov } : b;
   });
 
@@ -581,7 +585,8 @@ const MyBookingsScreen = () => {
 
   const mergedYatraList = mergeUniqueBookings(reduxYatraBookings, localYatraFromBusSlice, backendYatraBookings);
   const effectiveYatraList = (mergedYatraList.length > 0 ? mergedYatraList : SEEDED_DEFAULT_YATRA).map((y) => {
-    const ov = y?.pnr ? seededOverrides[y.pnr] : null;
+    const key = y?._id || y?.pnr || y?.bookingRef;
+    const ov = (key && seededOverrides[key]) || (y?.pnr && seededOverrides[y.pnr]) || null;
     return ov ? { ...y, ...ov } : y;
   });
 
@@ -1425,14 +1430,25 @@ const MyBookingsScreen = () => {
                           Details
                         </button>
 
-                        {status === 'confirmed' && (
+                        {status !== 'cancelled' && status !== 'rejected' && status !== 'completed' && (
                           <button
                             type="button"
-                            onClick={() => handleOpenCancelModal({ ...yatra, pnr, title, amount, startDate: yatra.startDate || pkg.startDate }, true)}
+                            onClick={() =>
+                              handleOpenCancelModal(
+                                {
+                                  ...yatra,
+                                  displayPnr: pnr,
+                                  title,
+                                  amount,
+                                  startDate: yatra.startDate || pkg.startDate,
+                                },
+                                true
+                              )
+                            }
                             style={{
                               backgroundColor: '#fef2f2',
                               color: '#dc2626',
-                              border: '1px solid #fecaca',
+                              border: '1px solid #fca5a5',
                               borderRadius: '12px',
                               padding: '10px 12px',
                               fontSize: '12px',
@@ -1914,8 +1930,11 @@ const MyBookingsScreen = () => {
                   Cancel {cancelTarget.isYatra ? 'Yatra Package' : 'Bus Ticket'}
                 </h3>
                 <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                  PNR: <strong>{cancelTarget.item.pnr}</strong> •{' '}
+                  PNR: <strong>{cancelTarget.item.displayPnr || cancelTarget.item.pnr || cancelTarget.item._id}</strong> •{' '}
                   {cancelTarget.isYatra ? cancelTarget.item.title : `${cancelTarget.item.from} → ${cancelTarget.item.to}`}
+                </div>
+                <div style={{ fontSize: '10.5px', color: '#059669', fontWeight: 700, marginTop: '2px' }}>
+                  ✓ Only this single ticket will be cancelled — other bookings remain unchanged.
                 </div>
               </div>
               <button
@@ -1938,17 +1957,44 @@ const MyBookingsScreen = () => {
                 flexDirection: 'column',
                 gap: '8px',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                   <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#3730a3', textTransform: 'uppercase' }}>
-                    Select Members to Cancel ({activeCancelBreakdown.cancelCount}/{activeCancelBreakdown.totalMembers})
+                    Cancel Single Member or Full Ticket ({activeCancelBreakdown.cancelCount}/{activeCancelBreakdown.totalMembers})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setCancelMemberIndices(activeCancelBreakdown.members.map((m) => m.index))}
-                    style={{ background: '#4f46e5', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '3px 8px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
-                  >
-                    Select All
-                  </button>
+                  <div style={{ display: 'flex', gap: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setCancelMemberIndices([activeCancelBreakdown.members[0].index])}
+                      style={{
+                        background: activeCancelBreakdown.cancelCount === 1 ? '#4f46e5' : '#ffffff',
+                        color: activeCancelBreakdown.cancelCount === 1 ? '#ffffff' : '#4338ca',
+                        border: '1px solid #c7d2fe',
+                        borderRadius: '6px',
+                        padding: '3px 8px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Single Member
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCancelMemberIndices(activeCancelBreakdown.members.map((m) => m.index))}
+                      style={{
+                        background: activeCancelBreakdown.cancelCount === activeCancelBreakdown.totalMembers ? '#4f46e5' : '#ffffff',
+                        color: activeCancelBreakdown.cancelCount === activeCancelBreakdown.totalMembers ? '#ffffff' : '#4338ca',
+                        border: '1px solid #c7d2fe',
+                        borderRadius: '6px',
+                        padding: '3px 8px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Full Ticket ({activeCancelBreakdown.totalMembers})
+                    </button>
+                  </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {activeCancelBreakdown.members.map((m) => {

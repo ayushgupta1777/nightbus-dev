@@ -457,3 +457,14 @@ L1...
 - **Files Modified**: `src/screens/customer/HomeScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b17f2b6efb2d817df461965` - यात्रा यात्रा बुकिंग पैनल में मुझे यह क्या बोलते हैं कैंसिले...
+- **Timestamp**: 2026-12-08 12:08:17 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: यात्रा यात्रा बुकिंग पैनल में मुझे यह क्या बोलते हैं कैंसिलेशन बटन नहीं शो हो रही है ठीक है और इसके अलावा यह मैन्युअल मैन्युअल कह रहा हूं सिर्फ सिंगल बटन सिंगल सिंगल टिकट कैंसिलेशन ऑप्शन चाहिए मेरे को पूरी टिकट कैंसिल नहीं होना चाहिए जो बटन जी टिकट में कैंसिल बटन दी हुई है वही टिकट कैंसिल हो बस उसके अलावा और दूसरी कैंसिल ना हो
+- **AI Resolution**: Fixed Yatra Cancel button visibility for all active and pending_approval bookings, defaulted multi-member modal to single-member cancellation with Single Member vs Full Ticket toggle, and removed shared YT-PASS fallback key collision so cancelling one Yatra ticket only cancels that specific ticket.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
