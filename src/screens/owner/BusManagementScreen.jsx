@@ -8,6 +8,7 @@ import {
   setOwnerEntityPolicyId,
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
+import LuxuryCoachSeatMap from '../../components/LuxuryCoachSeatMap';
 import { 
   Bus, 
   Plus, 
@@ -1645,155 +1646,29 @@ const BusManagementScreen = () => {
               </button>
             </div>
 
-            {/* ─── TAB 1: 2D SEAT & BERTH DECK ─── */}
+            {/* ─── TAB 1: TOP-CLASS 2+1 SEAT & BERTH DECK ─── */}
             {activeTab === 'deck' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {/* Deck Selector */}
-                {(inspectingBus.busType || '').includes('Sleeper') && (
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveDeck('lower')}
-                      style={{
-                        flex: 1,
-                        background: activeDeck === 'lower' ? '#4f46e5' : '#ffffff',
-                        color: activeDeck === 'lower' ? '#ffffff' : '#475569',
-                        border: '1.5px solid #4f46e5',
-                        borderRadius: '10px',
-                        padding: '6px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Lower Deck (L1 - L18)
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveDeck('upper')}
-                      style={{
-                        flex: 1,
-                        background: activeDeck === 'upper' ? '#4f46e5' : '#ffffff',
-                        color: activeDeck === 'upper' ? '#ffffff' : '#475569',
-                        border: '1.5px solid #4f46e5',
-                        borderRadius: '10px',
-                        padding: '6px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Upper Deck (U1 - U18)
-                    </button>
-                  </div>
-                )}
-
-                {/* Color Legend */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '6px 10px',
-                  background: '#f8fafc',
-                  borderRadius: '8px',
-                  fontSize: '10px',
-                  fontWeight: 700,
-                }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#ffffff', border: '1px solid #94a3b8' }} />
-                    <span>Vacant (Tap to Book)</span>
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#38bdf8' }} />
-                    <span>Male</span>
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#f472b6' }} />
-                    <span>Female</span>
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <div style={{ width: '8px', height: '8px', borderRadius: '2px', background: '#10b981' }} />
-                    <span>Boarded ✓</span>
-                  </span>
-                </div>
-
-                {/* 2D Grid */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(6, 1fr)',
-                  gap: '8px',
-                  backgroundColor: '#f8fafc',
-                  padding: '12px',
-                  borderRadius: '16px',
-                  border: '1px solid #e2e8f0',
-                }}>
-                  {modalBookingData.seats
-                    .filter(s => s.deck === activeDeck)
-                    .map((seat) => {
-                      const isSelected = selectedPassenger?.number === seat.number;
-                      let bgColor = '#ffffff';
-                      let textColor = '#334155';
-                      let borderColor = '#cbd5e1';
-
-                      if (seat.isBooked) {
-                        if (seat.passenger?.status === 'boarded') {
-                          bgColor = '#ecfdf5';
-                          textColor = '#065f46';
-                          borderColor = '#10b981';
-                        } else if (seat.isLadies) {
-                          bgColor = '#fdf2f8';
-                          textColor = '#9d174d';
-                          borderColor = '#f472b6';
-                        } else {
-                          bgColor = '#f0f9ff';
-                          textColor = '#0369a1';
-                          borderColor = '#38bdf8';
-                        }
-                      }
-
-                      return (
-                        <div
-                          key={seat.number}
-                          onClick={() => {
-                            setSelectedPassenger(seat);
-                            if (!seat.isBooked) {
-                              setCounterBookingSeat(seat);
-                              setCounterFare(String(seat.price || 899));
-                            } else {
-                              setCounterBookingSeat(null);
-                            }
-                          }}
-                          style={{
-                            backgroundColor: bgColor,
-                            border: `2px solid ${isSelected ? '#4f46e5' : borderColor}`,
-                            borderRadius: '8px',
-                            padding: '8px 2px',
-                            textAlign: 'center',
-                            cursor: 'pointer',
-                            boxShadow: isSelected ? '0 0 0 2px #4f46e5' : 'none',
-                            transition: 'all 0.15s ease',
-                          }}
-                        >
-                          <div style={{ fontSize: '11px', fontWeight: 900, color: textColor }}>
-                            {seat.number}
-                          </div>
-                          <div style={{
-                            fontSize: '9px',
-                            color: textColor,
-                            fontWeight: 700,
-                            marginTop: '2px',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            padding: '0 2px',
-                          }}>
-                            {seat.isBooked ? seat.passenger?.name.split(' ')[0] : 'Vacant'}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
+                <LuxuryCoachSeatMap
+                  lowerSeats={modalBookingData.seats.filter((s) => s.deck === 'lower')}
+                  upperSeats={modalBookingData.seats.filter((s) => s.deck === 'upper')}
+                  activeDeck={activeDeck}
+                  onDeckChange={setActiveDeck}
+                  selectedNumbers={selectedPassenger ? [selectedPassenger.number] : []}
+                  onSeatTap={(seat) => {
+                    setSelectedPassenger(seat);
+                    if (!seat.isBooked) {
+                      setCounterBookingSeat(seat);
+                      setCounterFare(String(seat.price || 899));
+                    } else {
+                      setCounterBookingSeat(null);
+                    }
+                  }}
+                  isSeaterOnly={!((inspectingBus.busType || '').includes('Sleeper'))}
+                  mode="owner"
+                  compact
+                  coachTitle={`${inspectingBus.busName} • ${modalBookingData.totalSeats} ${((inspectingBus.busType || '').includes('Sleeper')) ? 'Berths' : 'Seats'}`}
+                />
 
                 {/* ─── Selected Booked Seat Passenger Details ─── */}
                 {selectedPassenger && selectedPassenger.isBooked && (

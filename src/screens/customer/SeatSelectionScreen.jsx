@@ -4,6 +4,7 @@ import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectSeats } from '../../store/slices/bookingSlice';
 import { getBusDetails } from '../../services/journeyService';
+import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import { 
   ArrowLeft, 
   Compass, 
@@ -32,39 +33,19 @@ const SeatSelectionScreen = () => {
 
   const [activeDeck, setActiveDeck] = useState('lower');
   const [selectedSeatList, setSelectedSeatList] = useState([]);
-  const [bookedSeatNumbers, setBookedSeatNumbers] = useState(['L2', 'L5', 'U1', 'U7']);
+  const [bookedSeatNumbers] = useState([
+    'L2', 'L5', 'L8', 'L11', 'L14', 'L17',
+    'U1', 'U4', 'U7', 'U10', 'U15', 'U19',
+  ]);
 
-  const lowerDeckSeats = [
-    { number: 'L1', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L2', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L3', price: selectedBus.fare || 899, isLadies: true },
-    { number: 'L4', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L5', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L6', price: selectedBus.fare || 899, isLadies: true },
-    { number: 'L7', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L8', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L9', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L10', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L11', price: selectedBus.fare || 899, isLadies: false },
-    { number: 'L12', price: selectedBus.fare || 899, isLadies: false },
-  ];
-
-  const upperDeckSeats = [
-    { number: 'U1', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U2', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U3', price: (selectedBus.fare || 899) + 50, isLadies: true },
-    { number: 'U4', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U5', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U6', price: (selectedBus.fare || 899) + 50, isLadies: true },
-    { number: 'U7', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U8', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U9', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U10', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U11', price: (selectedBus.fare || 899) + 50, isLadies: false },
-    { number: 'U12', price: (selectedBus.fare || 899) + 50, isLadies: false },
-  ];
-
-  const currentDeckSeats = activeDeck === 'lower' ? lowerDeckSeats : upperDeckSeats;
+  const builtCoach = buildCoachSeats({
+    totalSeats: Number(selectedBus.totalSeats) || 40,
+    baseFare: Number(selectedBus.fare) || 899,
+    busType: selectedBus.busType || 'Multi-Axle Volvo Sleeper 2+1',
+    bookedSet: new Set(bookedSeatNumbers),
+  });
+  const lowerDeckSeats = builtCoach.lower;
+  const upperDeckSeats = builtCoach.upper;
 
   const handleSeatClick = (seat) => {
     if (bookedSeatNumbers.includes(seat.number)) return;
@@ -153,189 +134,17 @@ const SeatSelectionScreen = () => {
           </div>
         </div>
 
-        {/* Deck Switcher Pills */}
-        <div style={{
-          display: 'flex',
-          background: '#e2e8f0',
-          borderRadius: '12px',
-          padding: '3px',
-        }}>
-          <button
-            onClick={() => setActiveDeck('lower')}
-            style={{
-              flex: 1,
-              background: activeDeck === 'lower' ? '#6366f1' : 'transparent',
-              color: activeDeck === 'lower' ? '#ffffff' : '#475569',
-              border: 'none',
-              borderRadius: '9px',
-              padding: '8px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            Lower Deck
-          </button>
-          <button
-            onClick={() => setActiveDeck('upper')}
-            style={{
-              flex: 1,
-              background: activeDeck === 'upper' ? '#6366f1' : 'transparent',
-              color: activeDeck === 'upper' ? '#ffffff' : '#475569',
-              border: 'none',
-              borderRadius: '9px',
-              padding: '8px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            Upper Deck
-          </button>
-        </div>
-
-        {/* Legend */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-around',
-          background: '#ffffff',
-          borderRadius: '12px',
-          padding: '10px 12px',
-          border: '1px solid #f1f5f9',
-          fontSize: '11px',
-          fontWeight: 600,
-          color: '#475569',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '16px', height: '22px', borderRadius: '4px', background: '#ffffff', border: '1.5px solid #cbd5e1' }} />
-            <span>Available</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '16px', height: '22px', borderRadius: '4px', background: '#6366f1' }} />
-            <span>Selected</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '16px', height: '22px', borderRadius: '4px', background: '#e2e8f0' }} />
-            <span>Booked</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <div style={{ width: '16px', height: '22px', borderRadius: '4px', background: '#fdf2f8', border: '1.5px solid #f472b6' }} />
-            <span>Ladies</span>
-          </div>
-        </div>
-
-        {/* Bus Layout Cabin */}
-        <div style={{
-          background: '#ffffff',
-          borderRadius: '24px',
-          padding: '20px 16px',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 4px 15px rgba(0, 0, 0, 0.04)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}>
-          {/* Driver Steering Row */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingBottom: '12px',
-            borderBottom: '2px dashed #e2e8f0',
-          }}>
-            <span style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Front Cabin
-            </span>
-            <div style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              background: '#f1f5f9',
-              border: '2px solid #cbd5e1',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '9px',
-              fontWeight: 800,
-              color: '#475569',
-            }}>
-              STEER
-            </div>
-          </div>
-
-          {/* Sleeper Layout Grid (2+1 format: Col 1, Col 2, Aisle, Col 3) */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr 20px 1fr',
-            gap: '10px',
-            alignItems: 'center',
-          }}>
-            {currentDeckSeats.map((seat, idx) => {
-              const isBooked = bookedSeatNumbers.includes(seat.number);
-              const isSelected = selectedSeatList.some((s) => s.number === seat.number);
-
-              let bg = '#ffffff';
-              let borderColor = '#cbd5e1';
-              let color = '#0f172a';
-
-              if (seat.isLadies) {
-                bg = '#fdf2f8';
-                borderColor = '#f472b6';
-              }
-              if (isBooked) {
-                bg = '#f1f5f9';
-                borderColor = '#e2e8f0';
-                color = '#94a3b8';
-              }
-              if (isSelected) {
-                bg = '#6366f1';
-                borderColor = '#6366f1';
-                color = '#ffffff';
-              }
-
-              return (
-                <React.Fragment key={seat.number}>
-                  {/* Insert empty aisle space before 3rd column */}
-                  {idx % 3 === 2 && <div style={{ width: '20px' }} />}
-
-                  <button
-                    onClick={() => handleSeatClick(seat)}
-                    disabled={isBooked}
-                    style={{
-                      height: '62px',
-                      borderRadius: '8px',
-                      background: bg,
-                      border: `1.5px solid ${borderColor}`,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: isBooked ? 'not-allowed' : 'pointer',
-                      boxShadow: isSelected ? '0 4px 10px rgba(99, 102, 241, 0.35)' : 'none',
-                      transition: 'all 0.15s ease',
-                      position: 'relative',
-                    }}
-                  >
-                    {/* Pillow indicator */}
-                    <div style={{
-                      width: '60%',
-                      height: '5px',
-                      borderRadius: '3px',
-                      background: isSelected ? 'rgba(255,255,255,0.4)' : '#e2e8f0',
-                      marginBottom: '4px',
-                    }} />
-                    <span style={{ fontSize: '13px', fontWeight: 800, color }}>{seat.number}</span>
-                    <span style={{ fontSize: '9px', fontWeight: 600, color: isSelected ? 'rgba(255,255,255,0.85)' : '#64748b' }}>
-                      ₹{seat.price}
-                    </span>
-                  </button>
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </div>
+        {/* Top-Class 40-Berth Coach Layout */}
+        <LuxuryCoachSeatMap
+          lowerSeats={lowerDeckSeats}
+          upperSeats={upperDeckSeats}
+          activeDeck={activeDeck}
+          onDeckChange={setActiveDeck}
+          selectedNumbers={selectedSeatList.map((s) => s.number)}
+          onSeatTap={handleSeatClick}
+          isSeaterOnly={builtCoach.isSeaterOnly}
+          coachTitle={`${selectedBus.operatorName || 'Night Bus Royal Star'} • ${lowerDeckSeats.length + upperDeckSeats.length} ${builtCoach.isSeaterOnly ? 'Seats' : 'Berths'}`}
+        />
       </div>
 
       {/* ─── Sticky Bottom Checkout Bar ──────────────────────────────────── */}

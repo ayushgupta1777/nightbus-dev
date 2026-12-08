@@ -7,6 +7,7 @@ import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import confetti from 'canvas-confetti';
 import { 
   ArrowLeft, 
@@ -41,8 +42,9 @@ const SEEDED_PACKAGES = {
     startDate: '2026-11-10',
     endDate: '2026-11-20',
     pricePerPerson: 18999,
-    totalSeats: 30,
-    bookedSeats: 22,
+    totalSeats: 40,
+    bookedSeats: 16,
+    coachType: 'Multi-Axle Volvo Sleeper 2+1',
     images: [
       'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=800&auto=format&fit=crop&q=80',
       'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800&auto=format&fit=crop&q=80'
@@ -87,8 +89,9 @@ const SEEDED_PACKAGES = {
     startDate: '2026-11-15',
     endDate: '2026-11-19',
     pricePerPerson: 8999,
-    totalSeats: 36,
-    bookedSeats: 28,
+    totalSeats: 40,
+    bookedSeats: 18,
+    coachType: 'Multi-Axle Volvo Sleeper 2+1',
     images: [
       'https://images.unsplash.com/photo-1609766857041-ed402ea8069a?w=800&auto=format&fit=crop&q=80',
     ],
@@ -117,8 +120,8 @@ const SEEDED_PACKAGES = {
 };
 
 const buildYatraSeatMap = (pkg) => {
-  const total = Math.max(12, Math.min(40, Number(pkg?.totalSeats) || 30));
-  const bookedTarget = Math.min(total - 2, Number(pkg?.bookedSeats) || 8);
+  const total = Math.max(24, Math.min(48, Number(pkg?.totalSeats) || 40));
+  const bookedTarget = Math.min(total - 4, Number(pkg?.bookedSeats) || 14);
   const half = Math.ceil(total / 2);
   const bookedSet = new Set();
   for (let i = 0; i < bookedTarget; i++) {
@@ -127,17 +130,18 @@ const buildYatraSeatMap = (pkg) => {
     const code = isUpper ? `U${idx - half + 1}` : `L${idx + 1}`;
     bookedSet.add(code);
   }
-  const lower = [];
-  const upper = [];
-  for (let i = 1; i <= half; i++) {
-    const code = `L${i}`;
-    lower.push({ code, booked: bookedSet.has(code), side: i % 3 === 1 ? 'single' : 'double' });
-  }
-  for (let i = 1; i <= total - half; i++) {
-    const code = `U${i}`;
-    upper.push({ code, booked: bookedSet.has(code), side: i % 3 === 1 ? 'single' : 'double' });
-  }
-  return { lower, upper };
+  const built = buildCoachSeats({
+    totalSeats: total,
+    baseFare: Number(pkg?.pricePerPerson) || 9500,
+    busType: pkg?.coachType || 'Multi-Axle Volvo Sleeper 2+1',
+    bookedSet,
+  });
+  return {
+    ...built,
+    bookedSet,
+    lower: built.lower.map((s) => ({ ...s, booked: s.isBooked })),
+    upper: built.upper.map((s) => ({ ...s, booked: s.isBooked })),
+  };
 };
 
 const YatraDetailsScreen = () => {
@@ -190,8 +194,9 @@ const YatraDetailsScreen = () => {
             category: 'adventure',
             destinationCity: 'Pachmari Hill Station',
             pricePerPerson: 6499,
-            totalSeats: 24,
+            totalSeats: 40,
             bookedSeats: 16,
+            coachType: 'Multi-Axle Volvo Sleeper 2+1',
             confirmationMode: 'manual',
           }
         : packageId === 'yatra_04'
@@ -743,91 +748,41 @@ const YatraDetailsScreen = () => {
               </div>
             </div>
 
-            {/* Interactive Coach Seat / Berth Layout Card (Customer Can Select Berths Here) */}
+            {/* Interactive 40-Berth Top-Class Coach Seat Layout (Customer Can Select Berths Here) */}
             {(() => {
               const seatMap = buildYatraSeatMap(pkg);
-              const deckSeats = selectedDeck === 'upper' ? seatMap.upper : seatMap.lower;
               return (
                 <div style={{
                   backgroundColor: '#ffffff',
-                  borderRadius: '16px',
-                  padding: '14px',
+                  borderRadius: '18px',
+                  padding: '12px',
                   border: '1.5px solid #c7d2fe',
-                  boxShadow: '0 2px 8px rgba(79,70,229,0.06)',
+                  boxShadow: '0 2px 10px rgba(79,70,229,0.06)',
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>
-                        🪑 Select Coach Berths / Seats
+                      <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
+                        🪑 Select Your Yatra Coach Berths
                       </div>
-                      <div style={{ fontSize: '11px', color: '#64748b' }}>
+                      <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 700 }}>
                         {selectedSeats.length > 0
-                          ? `Selected: ${selectedSeats.join(', ')}`
-                          : 'Tap any green vacant berth below to reserve'}
+                          ? `Selected (${selectedSeats.length}): ${selectedSeats.join(', ')}`
+                          : 'Tap any available berth across Lower or Upper Deck'}
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '4px', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '9px' }}>
-                      {['lower', 'upper'].map((dk) => (
-                        <button
-                          key={dk}
-                          type="button"
-                          onClick={() => setSelectedDeck(dk)}
-                          style={{
-                            padding: '5px 10px',
-                            borderRadius: '7px',
-                            border: 'none',
-                            fontSize: '11px',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            backgroundColor: selectedDeck === dk ? '#4f46e5' : 'transparent',
-                            color: selectedDeck === dk ? '#ffffff' : '#475569',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {dk}
-                        </button>
-                      ))}
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '7px' }}>
-                    {deckSeats.map((s) => {
-                      const isSel = selectedSeats.includes(s.code);
-                      return (
-                        <button
-                          key={s.code}
-                          type="button"
-                          disabled={s.booked}
-                          onClick={() => toggleYatraSeat(s)}
-                          style={{
-                            padding: '8px 6px',
-                            borderRadius: '9px',
-                            border: s.booked
-                              ? '1px solid #e2e8f0'
-                              : isSel
-                                ? '2px solid #4f46e5'
-                                : '1.5px solid #86efac',
-                            backgroundColor: s.booked
-                              ? '#f1f5f9'
-                              : isSel
-                                ? '#4f46e5'
-                                : '#ecfdf5',
-                            color: s.booked
-                              ? '#94a3b8'
-                              : isSel
-                                ? '#ffffff'
-                                : '#065f46',
-                            fontSize: '11.5px',
-                            fontWeight: 800,
-                            cursor: s.booked ? 'not-allowed' : 'pointer',
-                            textAlign: 'center',
-                          }}
-                        >
-                          {s.code} {s.booked ? '• Full' : isSel ? '✓' : '• Free'}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <LuxuryCoachSeatMap
+                    lowerSeats={seatMap.lower}
+                    upperSeats={seatMap.upper}
+                    activeDeck={selectedDeck}
+                    onDeckChange={setSelectedDeck}
+                    selectedNumbers={selectedSeats}
+                    onSeatTap={toggleYatraSeat}
+                    isSeaterOnly={seatMap.isSeaterOnly}
+                    showPrices={false}
+                    coachTitle={`${pkg.coachType || 'Volvo 9600 Multi-Axle'} • ${seatMap.lower.length + seatMap.upper.length} Berths`}
+                  />
                 </div>
               );
             })()}
@@ -1252,64 +1207,26 @@ const YatraDetailsScreen = () => {
               </div>
             </div>
 
-            {/* Seat Selection & Confirmation Mode Summary inside Modal */}
+            {/* Top-Class 40-Berth Seat Layout & Confirmation Mode inside Modal */}
             {(() => {
               const seatMap = buildYatraSeatMap(pkg);
-              const deckSeats = selectedDeck === 'upper' ? seatMap.upper : seatMap.lower;
               return (
-                <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '10px 12px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                    <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>
-                      🪑 Berths Selected: {selectedSeats.length > 0 ? selectedSeats.join(', ') : `Auto-assign (${passengers.length})`}
-                    </span>
-                    <div style={{ display: 'flex', gap: '4px' }}>
-                      {['lower', 'upper'].map((dk) => (
-                        <button
-                          key={dk}
-                          type="button"
-                          onClick={() => setSelectedDeck(dk)}
-                          style={{
-                            padding: '3px 7px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            fontSize: '10px',
-                            fontWeight: 800,
-                            textTransform: 'uppercase',
-                            backgroundColor: selectedDeck === dk ? '#4f46e5' : '#e2e8f0',
-                            color: selectedDeck === dk ? '#ffffff' : '#475569',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {dk}
-                        </button>
-                      ))}
-                    </div>
+                <div style={{ backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '10px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 900, color: '#0f172a', marginBottom: '8px' }}>
+                    🪑 Berths Selected: {selectedSeats.length > 0 ? selectedSeats.join(', ') : `Auto-assign (${passengers.length})`}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '5px' }}>
-                    {deckSeats.map((s) => {
-                      const isSel = selectedSeats.includes(s.code);
-                      return (
-                        <button
-                          key={s.code}
-                          type="button"
-                          disabled={s.booked}
-                          onClick={() => toggleYatraSeat(s)}
-                          style={{
-                            padding: '6px 4px',
-                            borderRadius: '7px',
-                            border: s.booked ? '1px solid #e2e8f0' : isSel ? '1.5px solid #4f46e5' : '1px solid #86efac',
-                            backgroundColor: s.booked ? '#e2e8f0' : isSel ? '#4f46e5' : '#ecfdf5',
-                            color: s.booked ? '#94a3b8' : isSel ? '#ffffff' : '#065f46',
-                            fontSize: '11px',
-                            fontWeight: 800,
-                            cursor: s.booked ? 'not-allowed' : 'pointer',
-                          }}
-                        >
-                          {s.code}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <LuxuryCoachSeatMap
+                    lowerSeats={seatMap.lower}
+                    upperSeats={seatMap.upper}
+                    activeDeck={selectedDeck}
+                    onDeckChange={setSelectedDeck}
+                    selectedNumbers={selectedSeats}
+                    onSeatTap={toggleYatraSeat}
+                    isSeaterOnly={seatMap.isSeaterOnly}
+                    showPrices={false}
+                    compact
+                    coachTitle={`${pkg.coachType || 'Volvo Multi-Axle 2+1'} • ${seatMap.lower.length + seatMap.upper.length} Berths`}
+                  />
                   <div style={{
                     marginTop: '8px',
                     fontSize: '11px',
