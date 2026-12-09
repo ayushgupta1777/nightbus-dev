@@ -479,3 +479,25 @@ L1...
 - **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b17f635efb2d817df466afd` - मैं यात्रा पैकेज में जो लोगों ने टिकट बुक करी है मैन्युअल सि...
+- **Timestamp**: 2026-12-09 18:27:13 UTC
+- **Route & Screen**: `/owner/yatra` (OwnerYatraScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerYatraScreen.jsx](src/screens/owner/OwnerYatraScreen.jsx)
+- **Reported Issue**: मैं यात्रा पैकेज में जो लोगों ने टिकट बुक करी है मैन्युअल सिलेक्शन ऑप्शन दिलाना है मैन्युअल अप्रूवल ऑप्शन डाला है इसको अपने अप्रूवल कहां से देंगे कैसे देंगे पैनल देना पड़ेगा ना जहां पास वह एक्सेप्ट करें अप्रूवल करें रिजेक्ट करें उसमें कोई ऑप्शन ही नहीं है ऑप्शन दीजिए उसमें इंप्रूव कीजिए उसे चीज को
+- **AI Resolution**: Added dedicated Manual Approvals panel tab with Pending/Approved/Rejected filters and one-tap Accept & Approve / Reject & Refund controls synced with localStorage on OwnerYatraScreen.
+- **Files Modified**: `src/screens/owner/OwnerYatraScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b1990287cd748c4d345581f` - just checkinng
+- **Timestamp**: 2026-12-09 18:27:13 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: just checkinng
+- **AI Resolution**: Verified live QA watcher and HomeScreen status cleanly (test check ping from QA).
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

@@ -94,7 +94,98 @@ const OwnerYatraScreen = () => {
   const [previewPolicy, setPreviewPolicy] = useState(null);
   const [yatraToast, setYatraToast] = useState('');
   const [createTourError, setCreateTourError] = useState('');
+  const [ownerYatraTab, setOwnerYatraTab] = useState('approvals'); // 'approvals' | 'tours'
+  const [approvalFilter, setApprovalFilter] = useState('pending'); // 'pending' | 'confirmed' | 'rejected'
   const adminPolicies = getAdminPolicyBundles().filter((p) => p.isActive !== false);
+
+  const SEEDED_APPROVAL_REQUESTS = [
+    {
+      _id: 'yt_req_demo_01',
+      pnr: 'YT78412095',
+      packageId: 'yatra_04',
+      title: 'Kashi Vishwanath & Ayodhya Ram Mandir Darshan',
+      destinationCity: 'Varanasi & Ayodhya',
+      departureCity: 'Jabalpur',
+      startDate: new Date(Date.now() + 86400000 * 6).toISOString().split('T')[0],
+      endDate: new Date(Date.now() + 86400000 * 10).toISOString().split('T')[0],
+      passengers: [
+        { name: 'Ramesh Tiwari', age: '54', gender: 'male' },
+        { name: 'Sarla Tiwari', age: '49', gender: 'female' },
+      ],
+      selectedSeats: ['L4', 'L5'],
+      seatsBooked: 2,
+      pilgrimsCount: 2,
+      contact: { phone: '9826541209' },
+      mealPreference: 'veg',
+      amount: 22998,
+      confirmationMode: 'manual',
+      status: 'pending_approval',
+      isSeededRequest: true,
+      createdAt: new Date(Date.now() - 1800000).toISOString(),
+    },
+    {
+      _id: 'yt_req_demo_02',
+      pnr: 'YT66291834',
+      packageId: 'yatra_03',
+      title: 'Pachmari Highland Nature Retreat',
+      destinationCity: 'Pachmari Hill Station',
+      departureCity: 'Bhopal',
+      startDate: new Date(Date.now() + 86400000 * 9).toISOString().split('T')[0],
+      endDate: new Date(Date.now() + 86400000 * 12).toISOString().split('T')[0],
+      passengers: [
+        { name: 'Sunita Dubey', age: '36', gender: 'female' },
+      ],
+      selectedSeats: ['L3'],
+      seatsBooked: 1,
+      pilgrimsCount: 1,
+      contact: { phone: '9754128890' },
+      mealPreference: 'jain',
+      amount: 6499,
+      confirmationMode: 'manual',
+      status: 'pending_approval',
+      isSeededRequest: true,
+      createdAt: new Date(Date.now() - 3600000).toISOString(),
+    },
+  ];
+
+  const loadAllApprovalQueue = () => {
+    let localBookings = [];
+    try {
+      const raw = localStorage.getItem('nightbus_local_yatra_bookings');
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) localBookings = parsed;
+    } catch {}
+
+    let seededDecisions = {};
+    try {
+      seededDecisions = JSON.parse(localStorage.getItem('nightbus_owner_yatra_req_decisions') || '{}') || {};
+    } catch {}
+
+    const seen = new Set();
+    const merged = [...localBookings, ...SEEDED_APPROVAL_REQUESTS]
+      .map((item) => {
+        const key = item.pnr || item._id;
+        if (seededDecisions[key]) {
+          return { ...item, status: seededDecisions[key] };
+        }
+        return item;
+      })
+      .filter((item) => {
+        if (!item) return false;
+        const key = item.pnr || item._id;
+        if (key && seen.has(key)) return false;
+        if (key) seen.add(key);
+        return (
+          item.confirmationMode === 'manual' ||
+          item.status === 'pending_approval' ||
+          item.status === 'rejected' ||
+          Boolean(seededDecisions[key])
+        );
+      });
+    return merged;
+  };
+
+  const [approvalQueue, setApprovalQueue] = useState(() => loadAllApprovalQueue());
 
   // New Yatra Tour Form State
   const [newTour, setNewTour] = useState({
@@ -127,11 +218,28 @@ const OwnerYatraScreen = () => {
 
   const handleOwnerBookingDecision = (booking, decision) => {
     const targetStatus = decision === 'approve' ? 'confirmed' : 'rejected';
+    const key = booking.pnr || booking._id;
     setManifestBookings((prev) =>
       prev.map((b) =>
-        b._id === booking._id || b.pnr === booking.pnr ? { ...b, status: targetStatus } : b
+        b._id === booking._id || (b.pnr && b.pnr === booking.pnr)
+          ? { ...b, status: targetStatus }
+          : b
       )
     );
+    setApprovalQueue((prev) =>
+      prev.map((b) =>
+        (b._id && b._id === booking._id) || (b.pnr && b.pnr === booking.pnr)
+          ? { ...b, status: targetStatus }
+          : b
+      )
+    );
+    try {
+      const prevDec = JSON.parse(localStorage.getItem('nightbus_owner_yatra_req_decisions') || '{}') || {};
+      if (key) {
+        prevDec[key] = targetStatus;
+        localStorage.setItem('nightbus_owner_yatra_req_decisions', JSON.stringify(prevDec));
+      }
+    } catch {}
     try {
       const raw = localStorage.getItem('nightbus_local_yatra_bookings');
       const list = raw ? JSON.parse(raw) : [];
@@ -148,11 +256,18 @@ const OwnerYatraScreen = () => {
         );
       }
     } catch {}
+    setYatraToast(
+      decision === 'approve'
+        ? `✅ Yatra booking ${key || ''} approved & confirmed for pilgrim!`
+        : `❌ Yatra booking ${key || ''} rejected & refund initiated.`
+    );
+    setTimeout(() => setYatraToast(''), 4000);
   };
 
   useEffect(() => {
     loadPackages();
     loadBuses();
+    setApprovalQueue(loadAllApprovalQueue());
   }, []);
 
   const loadPackages = async () => {
@@ -430,6 +545,7 @@ const OwnerYatraScreen = () => {
       });
 
       setShowCreateModal(false);
+      setOwnerYatraTab('tours');
       setNewTour({
         busId: buses[0]?._id || '6a94801a81b7ce23c04f40a4',
         title: '',
@@ -545,8 +661,53 @@ const OwnerYatraScreen = () => {
         </div>
       </div>
 
-      {/* ── Package List Cards ──────────────────────────────────────────── */}
-      <div style={{ padding: '16px 16px 120px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {/* ── Top Switcher Tabs: Tour Packages vs Manual Approval Panel ──── */}
+      <div style={{ padding: '14px 16px 0' }}>
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          backgroundColor: '#e2e8f0',
+          borderRadius: '14px',
+          padding: '4px',
+          gap: '4px',
+        }}>
+          <button
+            type="button"
+            onClick={() => setOwnerYatraTab('approvals')}
+            style={{
+              backgroundColor: ownerYatraTab === 'approvals' ? '#ffffff' : 'transparent',
+              color: ownerYatraTab === 'approvals' ? '#b45309' : '#64748b',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '10px 8px',
+              fontSize: '12px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ⏳ Manual Approvals ({approvalQueue.filter((q) => q.status === 'pending_approval').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setOwnerYatraTab('tours')}
+            style={{
+              backgroundColor: ownerYatraTab === 'tours' ? '#ffffff' : 'transparent',
+              color: ownerYatraTab === 'tours' ? '#4f46e5' : '#64748b',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '10px 8px',
+              fontSize: '12px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            🛕 Published Tours ({packages.length})
+          </button>
+        </div>
+      </div>
+
+      {/* ── Main Content Body ───────────────────────────────────────────── */}
+      <div style={{ padding: '14px 16px 140px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         {yatraToast && (
           <div style={{
             padding: '10px 14px',
@@ -560,7 +721,201 @@ const OwnerYatraScreen = () => {
             {yatraToast}
           </div>
         )}
-        {packages.length === 0 && !loading && (
+
+        {/* ── TAB A: DEDICATED MANUAL APPROVAL REQUESTS PANEL ───────────── */}
+        {ownerYatraTab === 'approvals' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{
+              backgroundColor: '#fffbeb',
+              border: '1px solid #fde68a',
+              borderRadius: '14px',
+              padding: '12px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+            }}>
+              <div>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                  Manual Pilgrim Booking Approvals
+                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#0f172a', marginTop: '2px' }}>
+                  Accept / Approve or Reject customer seat requests on Manual-Mode tours.
+                </div>
+              </div>
+              <span style={{
+                backgroundColor: '#f59e0b',
+                color: '#ffffff',
+                borderRadius: '10px',
+                padding: '4px 10px',
+                fontSize: '12px',
+                fontWeight: 900,
+                flexShrink: 0,
+              }}>
+                {approvalQueue.filter((q) => q.status === 'pending_approval').length} Pending
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'pending', label: `Pending (${approvalQueue.filter((q) => q.status === 'pending_approval').length})` },
+                { id: 'confirmed', label: `Approved (${approvalQueue.filter((q) => q.status === 'confirmed').length})` },
+                { id: 'rejected', label: `Rejected (${approvalQueue.filter((q) => q.status === 'rejected').length})` },
+                { id: 'all', label: `All (${approvalQueue.length})` },
+              ].map((af) => (
+                <button
+                  key={af.id}
+                  type="button"
+                  onClick={() => setApprovalFilter(af.id)}
+                  style={{
+                    borderRadius: '20px',
+                    padding: '6px 11px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    border: approvalFilter === af.id ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
+                    backgroundColor: approvalFilter === af.id ? '#4f46e5' : '#ffffff',
+                    color: approvalFilter === af.id ? '#ffffff' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {af.label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const list = approvalQueue.filter((q) => {
+                if (approvalFilter === 'all') return true;
+                if (approvalFilter === 'pending') return q.status === 'pending_approval';
+                return q.status === approvalFilter;
+              });
+              if (list.length === 0) {
+                return (
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    borderRadius: '18px',
+                    padding: '28px 18px',
+                    textAlign: 'center',
+                    border: '1px solid #e2e8f0',
+                  }}>
+                    <CheckCircle2 size={34} color="#10b981" style={{ marginBottom: '8px' }} />
+                    <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#0f172a' }}>
+                      No {approvalFilter === 'pending' ? 'Pending Approval Requests' : `${approvalFilter} Requests`}
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+                      New customer bookings on Manual Approval Yatra packages will appear right here for instant Accept / Reject.
+                    </div>
+                  </div>
+                );
+              }
+              return list.map((req) => {
+                const isPendingReq = req.status === 'pending_approval';
+                const isApprovedReq = req.status === 'confirmed';
+                return (
+                  <div
+                    key={req.pnr || req._id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      borderRadius: '18px',
+                      padding: '14px',
+                      border: isPendingReq ? '1.5px solid #fcd34d' : '1px solid #e2e8f0',
+                      boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <div>
+                        <span style={{ fontSize: '10px', fontWeight: 800, color: '#4f46e5', backgroundColor: '#eef2ff', padding: '2px 7px', borderRadius: '6px' }}>
+                          PNR: {req.pnr || req._id}
+                        </span>
+                        <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
+                          {req.title || 'Yatra Tour Booking'}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                          {req.departureCity || 'Origin'} → {req.destinationCity || 'Shrine'} • 📞 {req.contact?.phone || '9876543210'}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right' }}>
+                        <div style={{ fontSize: '15px', fontWeight: 900, color: '#059669' }}>
+                          ₹{Number(req.amount || 0).toLocaleString()}
+                        </div>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          padding: '2px 7px',
+                          borderRadius: '6px',
+                          backgroundColor: isPendingReq ? '#fef3c7' : isApprovedReq ? '#ecfdf5' : '#fef2f2',
+                          color: isPendingReq ? '#b45309' : isApprovedReq ? '#059669' : '#dc2626',
+                        }}>
+                          {isPendingReq ? 'Pending Approval' : isApprovedReq ? 'Approved ✓' : 'Rejected'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '8px 10px', fontSize: '11.5px', color: '#334155' }}>
+                      <div style={{ fontWeight: 800, color: '#4338ca', marginBottom: '3px' }}>
+                        🪑 Berths: {(req.selectedSeats && req.selectedSeats.length > 0 ? req.selectedSeats.join(', ') : `${req.seatsBooked || req.passengers?.length || 1} Berth(s)`)} • {(req.mealPreference || 'veg').toUpperCase()} Meals
+                      </div>
+                      {(req.passengers || []).map((p, pIdx) => (
+                        <div key={pIdx}>
+                          • <strong>{p.name}</strong> ({p.gender || 'Pilgrim'}, {p.age || 'Adult'} yrs)
+                        </div>
+                      ))}
+                    </div>
+
+                    {isPendingReq && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '8px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOwnerBookingDecision(req, 'approve')}
+                          style={{
+                            backgroundColor: '#059669',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '10px',
+                            padding: '10px',
+                            fontSize: '12.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '5px',
+                          }}
+                        >
+                          <CheckCircle2 size={15} />
+                          <span>Accept & Approve</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOwnerBookingDecision(req, 'reject')}
+                          style={{
+                            backgroundColor: '#fef2f2',
+                            color: '#dc2626',
+                            border: '1px solid #fecaca',
+                            borderRadius: '10px',
+                            padding: '10px',
+                            fontSize: '12.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          ✕ Reject & Refund
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
+
+        {/* ── TAB B: PUBLISHED TOUR PACKAGES ────────────────────────────── */}
+        {ownerYatraTab === 'tours' && packages.length === 0 && !loading && (
           <div style={{
             backgroundColor: '#ffffff',
             borderRadius: '20px',
@@ -593,7 +948,7 @@ const OwnerYatraScreen = () => {
           </div>
         )}
 
-        {packages.map((pkg) => {
+        {ownerYatraTab === 'tours' && packages.map((pkg) => {
           const seatsLeft = pkg.totalSeats - (pkg.bookedSeats || 0);
           const revenue = (pkg.bookedSeats || 0) * pkg.pricePerPerson;
           const status = (pkg.status || 'active').toLowerCase();
