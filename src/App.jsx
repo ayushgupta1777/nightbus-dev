@@ -1,10 +1,16 @@
 // ==================== src/App.jsx (100% AUTHENTIC MOBILE APP SHELL) ====================
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { BellRing } from 'lucide-react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import RoleSwitcherModal from './components/RoleSwitcherModal';
 import FloatingFeedbackWidget from './components/FloatingFeedbackWidget';
+import {
+  initializeWebNotifications,
+  INCOMING_NOTIFICATION_EVENT,
+} from './services/notificationService';
 
 // Auth Screens
 import LoginScreen from './screens/auth/LoginScreen';
@@ -25,6 +31,7 @@ import YatraDetailsScreen from './screens/customer/YatraDetailsScreen';
 import RentalRequestScreen from './screens/customer/RentalRequestScreen';
 import FoodHomeScreen from './screens/customer/FoodHomeScreen';
 import WalletScreen from './screens/customer/WalletScreen';
+import NotificationsScreen from './screens/customer/NotificationsScreen';
 
 // Owner Screens
 import OwnerDashboardScreen from './screens/owner/OwnerDashboardScreen';
@@ -46,7 +53,29 @@ import ProfileScreen from './screens/common/ProfileScreen';
 function App() {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('phone'); // 'phone' or 'web'
+  const [liveNotifToast, setLiveNotifToast] = useState(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const user = useSelector((state) => state.auth.user);
+
+  useEffect(() => {
+    initializeWebNotifications(user);
+  }, [user?._id, user?.id]);
+
+  useEffect(() => {
+    let timer = null;
+    const onIncoming = (e) => {
+      if (!e?.detail) return;
+      setLiveNotifToast(e.detail);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setLiveNotifToast(null), 4500);
+    };
+    window.addEventListener(INCOMING_NOTIFICATION_EVENT, onIncoming);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener(INCOMING_NOTIFICATION_EVENT, onIncoming);
+    };
+  }, []);
 
   // Hide bottom nav on specific fullscreen views like scanner, auth screens, and live tracking
   const hideBottomNavOnRoutes = ['/staff/scanner', '/login', '/test-login'];
@@ -54,6 +83,54 @@ function App() {
 
   return (
     <>
+      {liveNotifToast && (
+        <div
+          onClick={() => {
+            setLiveNotifToast(null);
+            navigate('/notifications');
+          }}
+          style={{
+            position: 'fixed',
+            top: '14px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'min(92vw, 370px)',
+            background: '#0f172a',
+            color: '#ffffff',
+            borderRadius: '14px',
+            padding: '11px 14px',
+            boxShadow: '0 12px 30px rgba(0, 0, 0, 0.35)',
+            border: '1px solid rgba(99, 102, 241, 0.5)',
+            zIndex: 10000,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '10px',
+          }}
+        >
+          <div style={{
+            width: '30px',
+            height: '30px',
+            borderRadius: '10px',
+            background: '#4f46e5',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}>
+            <BellRing size={16} color="#fef08a" />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 800, color: '#ffffff' }}>
+              {liveNotifToast.title}
+            </div>
+            <div style={{ fontSize: '11px', color: '#cbd5e1', marginTop: '2px' }}>
+              {liveNotifToast.body}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Testing Companion for Developers / Testers */}
       <Header 
         onOpenRoleModal={() => setIsRoleModalOpen(true)}
@@ -81,6 +158,7 @@ function App() {
             <Route path="/rentals" element={<RentalRequestScreen />} />
             <Route path="/food" element={<FoodHomeScreen />} />
             <Route path="/wallet" element={<WalletScreen />} />
+            <Route path="/notifications" element={<NotificationsScreen />} />
             <Route path="/profile" element={<ProfileScreen onOpenRoleModal={() => setIsRoleModalOpen(true)} />} />
 
             {/* Auth Routes */}

@@ -1,20 +1,40 @@
 // ==================== src/components/Header.jsx (FLOATING TESTING COMPANION) ====================
-import React from 'react';
+import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../store/slices/authSlice';
+import { triggerTestNotification } from '../services/notificationService';
 import { 
   SlidersHorizontal,
   Zap,
   LogOut,
   Smartphone,
-  Monitor
+  Monitor,
+  Bell
 } from 'lucide-react';
 
 const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { token, activeRole } = useSelector((state) => state.auth);
+  const [testingPush, setTestingPush] = useState(false);
+
+  const handleQuickTestPush = async () => {
+    setTestingPush(true);
+    try {
+      const res = await triggerTestNotification({
+        title: 'NightBus Shutter Test 🔔',
+        body: `Push arrived cleanly at ${new Date().toLocaleTimeString()}! Tap to open Notification Lab.`,
+        type: 'system_alert',
+        includeServerRoundtrip: true,
+      });
+      if (!res.ok) {
+        navigate('/notifications');
+      }
+    } finally {
+      setTestingPush(false);
+    }
+  };
 
   const handleLogout = () => {
     dispatch(logout());
@@ -103,6 +123,28 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
             <span>Quick Login</span>
           </button>
 
+          <button
+            onClick={handleQuickTestPush}
+            disabled={testingPush}
+            style={{
+              background: 'rgba(16, 185, 129, 0.16)',
+              border: '1px solid rgba(16, 185, 129, 0.45)',
+              color: '#6ee7b7',
+              borderRadius: '8px',
+              padding: '6px 10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: testingPush ? 'wait' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+            title="Trigger Test Push Notification in Shutter"
+          >
+            <Bell size={13} color="#34d399" />
+            <span>{testingPush ? 'Sending...' : 'Test Push'}</span>
+          </button>
+
           {token && (
             <button
               onClick={handleLogout}
@@ -126,7 +168,32 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
       </aside>
 
       {/* Mobile & Tablet Floating Role Pill (<= 900px) */}
-      <div className="mobile-role-floating-pill">
+      <div className="mobile-role-floating-pill" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <button
+          onClick={handleQuickTestPush}
+          disabled={testingPush}
+          style={{
+            background: 'rgba(6, 78, 59, 0.9)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            border: '1px solid rgba(52, 211, 153, 0.45)',
+            color: '#a7f3d0',
+            borderRadius: '24px',
+            padding: '7px 11px',
+            fontSize: '11px',
+            fontWeight: 800,
+            cursor: testingPush ? 'wait' : 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '5px',
+            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.3)',
+          }}
+          title="Test Push Notification"
+        >
+          <Bell size={12} color="#34d399" />
+          <span>{testingPush ? 'Sending...' : 'Test Push'}</span>
+        </button>
+
         <button
           onClick={onOpenRoleModal}
           style={{

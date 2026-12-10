@@ -3,6 +3,12 @@ import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../store/slices/authSlice';
+import {
+  isPushPreferenceEnabled,
+  setPushPreferenceEnabled,
+  requestWebNotificationPermission,
+  triggerTestNotification,
+} from '../../services/notificationService';
 import { 
   User, 
   MessageSquare, 
@@ -29,8 +35,37 @@ const ProfileScreen = ({ onOpenRoleModal }) => {
   const { user, activeRole } = useSelector((state) => state.auth);
   const walletBalance = useSelector((state) => state.wallet.balance);
 
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(() => isPushPreferenceEnabled());
+  const [pushTestStatus, setPushTestStatus] = useState('');
   const [language, setLanguage] = useState('English');
+
+  const handleTogglePush = async (checked) => {
+    setNotificationsEnabled(checked);
+    setPushPreferenceEnabled(checked);
+    if (checked) {
+      const perm = await requestWebNotificationPermission();
+      setPushTestStatus(
+        perm.granted
+          ? 'Browser push enabled'
+          : perm.permission === 'denied'
+            ? 'Blocked in browser settings'
+            : 'Allow prompt in browser'
+      );
+    } else {
+      setPushTestStatus('Push alerts paused');
+    }
+  };
+
+  const handleProfileTestNotification = async () => {
+    setPushTestStatus('Sending...');
+    const res = await triggerTestNotification({
+      title: 'Profile Test Notification 🔔',
+      body: 'Mobile shutter & browser push alerts are active!',
+      type: 'system_alert',
+      includeServerRoundtrip: true,
+    });
+    setPushTestStatus(res.reason || (res.ok ? 'Sent!' : 'Blocked'));
+  };
 
   const handleLogout = () => {
     if (window.confirm('Are you sure you want to log out?')) {
@@ -303,34 +338,81 @@ const ProfileScreen = ({ onOpenRoleModal }) => {
 
             <div style={{
               display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
+              flexDirection: 'column',
               padding: '14px 16px',
+              gap: '10px',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '12px',
-                  backgroundColor: '#eef2ff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#6366f1',
-                }}>
-                  <Bell size={20} />
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '12px',
+                    backgroundColor: '#eef2ff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#6366f1',
+                  }}>
+                    <Bell size={20} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>Push Notifications</div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>Trip status & mobile shutter alerts</div>
+                  </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>Push Notifications</div>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>Trip status and promotional updates</div>
-                </div>
+                <input
+                  type="checkbox"
+                  checked={notificationsEnabled}
+                  onChange={(e) => handleTogglePush(e.target.checked)}
+                  style={{ width: '18px', height: '18px', accentColor: '#4f46e5', cursor: 'pointer' }}
+                />
               </div>
-              <input
-                type="checkbox"
-                checked={notificationsEnabled}
-                onChange={(e) => setNotificationsEnabled(e.target.checked)}
-                style={{ width: '18px', height: '18px', accentColor: '#4f46e5', cursor: 'pointer' }}
-              />
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handleProfileTestNotification}
+                  style={{
+                    flex: 1,
+                    background: '#4f46e5',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 12px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🔔 Test Notification
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/notifications')}
+                  style={{
+                    background: '#eef2ff',
+                    color: '#4338ca',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 12px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Open Push Lab →
+                </button>
+              </div>
+              {pushTestStatus && (
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#4338ca' }}>
+                  {pushTestStatus}
+                </div>
+              )}
             </div>
 
             <div style={{ height: '1px', backgroundColor: '#f1f5f9' }} />

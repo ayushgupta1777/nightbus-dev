@@ -35,6 +35,7 @@ const getScreenNameFromPath = (pathname) => {
   if (pathname.startsWith('/rentals')) return 'RentalRequestScreen';
   if (pathname.startsWith('/food')) return 'FoodHomeScreen';
   if (pathname.startsWith('/wallet')) return 'WalletScreen';
+  if (pathname.startsWith('/notifications')) return 'NotificationsScreen';
   if (pathname.startsWith('/profile')) return 'ProfileScreen';
   if (pathname.startsWith('/login')) return 'LoginScreen';
   if (pathname.startsWith('/test-login')) return 'TestLoginScreen';

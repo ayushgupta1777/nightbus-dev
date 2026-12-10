@@ -45,6 +45,10 @@ import {
   loadAdminHomeSliders,
   isGreenBackendBanner,
 } from '../../utils/homeContentStore';
+import {
+  loadLocalNotificationLog,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '../../services/notificationService';
 
 const FALLBACK_DESTINATIONS = [
   {
@@ -142,6 +146,9 @@ const HomeScreen = () => {
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState('');
+  const [unreadNotifCount, setUnreadNotifCount] = useState(
+    () => loadLocalNotificationLog().filter((n) => n.status !== 'read' && !n.isRead).length
+  );
 
   const getGreeting = () => {
     const h = new Date().getHours();
@@ -170,13 +177,20 @@ const HomeScreen = () => {
     loadWalletBalance();
     loadActiveBookings();
     const onSliderUpdate = () => applyLocalSliders();
+    const onNotifUpdate = () => {
+      setUnreadNotifCount(
+        loadLocalNotificationLog().filter((n) => n.status !== 'read' && !n.isRead).length
+      );
+    };
     const onStorageChange = (e) => {
       if (e.key === ADMIN_HOME_SLIDERS_KEY) applyLocalSliders();
     };
     window.addEventListener(HOME_SLIDERS_UPDATED_EVENT, onSliderUpdate);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifUpdate);
     window.addEventListener('storage', onStorageChange);
     return () => {
       window.removeEventListener(HOME_SLIDERS_UPDATED_EVENT, onSliderUpdate);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifUpdate);
       window.removeEventListener('storage', onStorageChange);
     };
   }, []);
@@ -501,7 +515,7 @@ const HomeScreen = () => {
 
             {/* Notification Bell */}
             <button
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate('/notifications')}
               style={{
                 position: 'relative',
                 background: 'rgba(255, 255, 255, 0.15)',
@@ -515,25 +529,28 @@ const HomeScreen = () => {
                 color: '#ffffff',
                 cursor: 'pointer',
               }}
+              title="Notifications & Push Tester"
             >
               <Bell size={16} />
-              <div style={{
-                position: 'absolute',
-                top: '-2px',
-                right: '-2px',
-                backgroundColor: '#ef4444',
-                color: '#ffffff',
-                fontSize: '9px',
-                fontWeight: 800,
-                borderRadius: '8px',
-                minWidth: '15px',
-                height: '15px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                2
-              </div>
+              {unreadNotifCount > 0 && (
+                <div style={{
+                  position: 'absolute',
+                  top: '-2px',
+                  right: '-2px',
+                  backgroundColor: '#ef4444',
+                  color: '#ffffff',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  borderRadius: '8px',
+                  minWidth: '15px',
+                  height: '15px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  {unreadNotifCount}
+                </div>
+              )}
             </button>
           </div>
         </div>
