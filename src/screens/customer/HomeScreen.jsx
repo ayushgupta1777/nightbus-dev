@@ -23,14 +23,28 @@ import {
   MessageSquare, 
   HelpCircle, 
   Calendar,
+  ChevronLeft,
   ChevronRight,
   CheckCircle2,
   ShieldCheck,
   Award,
   Zap,
   Coffee,
-  Ticket
+  Ticket,
+  Leaf,
+  Megaphone,
+  Droplets,
+  Wind
 } from 'lucide-react';
+import {
+  DEFAULT_HERO_BANNERS,
+  DEFAULT_AD_SLIDES,
+  DEFAULT_GREEN_SLIDES,
+  ADMIN_HOME_SLIDERS_KEY,
+  HOME_SLIDERS_UPDATED_EVENT,
+  loadAdminHomeSliders,
+  isGreenBackendBanner,
+} from '../../utils/homeContentStore';
 
 const FALLBACK_DESTINATIONS = [
   {
@@ -70,40 +84,25 @@ const FALLBACK_DESTINATIONS = [
   },
 ];
 
-const DEFAULT_BANNERS = [
-  {
-    _id: 'b1',
-    title: 'Char Dham Special Yatra',
-    subtitle: 'Flat 20% OFF on all Sleeper Coach Bookings',
-    image: 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=1000&auto=format&fit=crop&q=80',
-    link: '/yatra',
-  },
-  {
-    _id: 'b2',
-    title: 'Ujjain & Omkareshwar Circuit',
-    subtitle: 'Weekend Luxury Sleeper Tour with Guided Darshan',
-    image: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1000&auto=format&fit=crop&q=80',
-    link: '/yatra',
-  },
-];
+const DEFAULT_BANNERS = DEFAULT_HERO_BANNERS;
 
 const getImageUrl = (path) => {
   if (!path) return null;
+  if (path.startsWith('data:') || path.startsWith('http')) return path;
   if (path.includes('/uploads/')) {
     const idx = path.indexOf('/uploads/');
-    return path.slice(idx);
+    return `${BASE_URL}${path.slice(idx)}`;
   }
   if (path.startsWith('uploads/')) {
-    return '/' + path;
+    return `${BASE_URL}/${path}`;
   }
-  if (path.startsWith('http')) return path;
   return path.startsWith('/') ? path : '/' + path;
 };
 
 const HomeScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const { user } = useSelector((state) => state.auth);
+  const { user, activeRole } = useSelector((state) => state.auth);
   const searchCriteria = useSelector((state) => state.journey.searchCriteria) || {};
 
   // Search states for hero bus search card
@@ -126,9 +125,20 @@ const HomeScreen = () => {
   const [activeBookings, setActiveBookings] = useState([]);
   const [locationName, setLocationName] = useState('Indore, MP');
 
-  // Home Content from live Hostinger backend
-  const [banners, setBanners] = useState(DEFAULT_BANNERS);
+  // Home Content from Admin CMS + live Hostinger backend
+  const initialSliders = loadAdminHomeSliders();
+  const [banners, setBanners] = useState(
+    initialSliders.heroBanners.filter((b) => b.isActive !== false)
+  );
   const [currentBannerIndex, setCurrentBannerIndex] = useState(0);
+  const [adSlides, setAdSlides] = useState(
+    initialSliders.adSlides.filter((s) => s.isActive !== false)
+  );
+  const [currentAdIndex, setCurrentAdIndex] = useState(0);
+  const [greenSlides, setGreenSlides] = useState(
+    initialSliders.greenSlides.filter((s) => s.isActive !== false)
+  );
+  const [currentGreenIndex, setCurrentGreenIndex] = useState(0);
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState('');
@@ -145,13 +155,33 @@ const HomeScreen = () => {
     setTimeout(() => setToastMessage(''), 3000);
   };
 
+  const applyLocalSliders = () => {
+    const latest = loadAdminHomeSliders();
+    const activeHero = latest.heroBanners.filter((b) => b.isActive !== false);
+    const activeAds = latest.adSlides.filter((s) => s.isActive !== false);
+    const activeGreen = latest.greenSlides.filter((s) => s.isActive !== false);
+    if (activeHero.length > 0) setBanners(activeHero);
+    if (activeAds.length > 0) setAdSlides(activeAds);
+    if (activeGreen.length > 0) setGreenSlides(activeGreen);
+  };
+
   useEffect(() => {
     loadHomeData();
     loadWalletBalance();
     loadActiveBookings();
+    const onSliderUpdate = () => applyLocalSliders();
+    const onStorageChange = (e) => {
+      if (e.key === ADMIN_HOME_SLIDERS_KEY) applyLocalSliders();
+    };
+    window.addEventListener(HOME_SLIDERS_UPDATED_EVENT, onSliderUpdate);
+    window.addEventListener('storage', onStorageChange);
+    return () => {
+      window.removeEventListener(HOME_SLIDERS_UPDATED_EVENT, onSliderUpdate);
+      window.removeEventListener('storage', onStorageChange);
+    };
   }, []);
 
-  // Auto-slide banners
+  // Auto-slide Hero Yatra banners
   useEffect(() => {
     if (banners.length > 1) {
       const interval = setInterval(() => {
@@ -161,14 +191,68 @@ const HomeScreen = () => {
     }
   }, [banners.length]);
 
+  // Auto-slide Bottom Admin Services & Marketplace Ad Slider
+  useEffect(() => {
+    if (adSlides.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentAdIndex((prev) => (prev + 1) % adSlides.length);
+      }, 4800);
+      return () => clearInterval(interval);
+    }
+  }, [adSlides.length]);
+
+  // Auto-slide Lowest Go Green 100% EV & Sustainable Development Slider
+  useEffect(() => {
+    if (greenSlides.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentGreenIndex((prev) => (prev + 1) % greenSlides.length);
+      }, 5200);
+      return () => clearInterval(interval);
+    }
+  }, [greenSlides.length]);
+
   const loadHomeData = async () => {
     try {
+      const hasAdminOverride = Boolean(localStorage.getItem(ADMIN_HOME_SLIDERS_KEY));
       const res = await getHomeContent();
-      if (res && res.success && res.data && res.data.banners && res.data.banners.length > 0) {
-        setBanners(res.data.banners);
+      if (res && res.success && res.data && !hasAdminOverride) {
+        if (Array.isArray(res.data.banners) && res.data.banners.length > 0) {
+          setBanners(res.data.banners.filter((b) => b.isActive !== false));
+        }
+        if (Array.isArray(res.data.adBanners) && res.data.adBanners.length > 0) {
+          const mappedAds = res.data.adBanners
+            .filter((a) => a.isActive !== false)
+            .map((a) => ({
+              _id: a._id,
+              title: a.title,
+              subtitle: a.subTitle || a.subtitle || '',
+              image: getImageUrl(a.image),
+              ctaText: a.ctaText || 'Explore',
+              targetRoute: a.link || '/yatra',
+              badge: a.category || 'SPONSORED AD',
+              category: a.category || 'Marketplace',
+              isActive: true,
+            }));
+          const backendGreen = mappedAds.filter(isGreenBackendBanner);
+          const backendServiceAds = mappedAds.filter((item) => !isGreenBackendBanner(item));
+          if (backendServiceAds.length > 0) setAdSlides(backendServiceAds);
+          if (backendGreen.length > 0) setGreenSlides(backendGreen);
+        }
       }
     } catch (e) {
       console.warn('Home content fetch fallback:', e);
+    }
+  };
+
+  const handleSlideNavigate = (target) => {
+    if (!target) {
+      navigate('/yatra');
+      return;
+    }
+    if (target.startsWith('http://') || target.startsWith('https://')) {
+      window.open(target, '_blank', 'noopener,noreferrer');
+    } else {
+      navigate(target);
     }
   };
 
@@ -1054,7 +1138,6 @@ const HomeScreen = () => {
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '12px',
-          marginBottom: '24px', /* Ensure safe distance from bottom navigation bar */
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldCheck size={20} color="#10b981" />
@@ -1072,6 +1155,374 @@ const HomeScreen = () => {
             </div>
           </div>
         </div>
+
+        {/* ── Bottom Advertisement Slider (Tirth Yatra • Daily Bus • Marketplace Services — Admin Controlled) ── */}
+        {adSlides.length > 0 && (() => {
+          const safeAdIdx = currentAdIndex % adSlides.length;
+          const activeAd = adSlides[safeAdIdx] || DEFAULT_AD_SLIDES[0];
+          const adImage = getImageUrl(activeAd.image) || DEFAULT_AD_SLIDES[0].image;
+          return (
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Megaphone size={16} color="#4f46e5" />
+                  <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                    Services & Marketplace Ads
+                  </h2>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  {(activeRole === 'admin' || activeRole === 'developer') && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/developer?tab=homeCms')}
+                      style={{
+                        background: '#eef2ff',
+                        border: '1px solid #c7d2fe',
+                        color: '#4338ca',
+                        borderRadius: '8px',
+                        padding: '3px 8px',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Manage Ads
+                    </button>
+                  )}
+                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#64748b', background: '#e2e8f0', padding: '2px 7px', borderRadius: '99px' }}>
+                    Yatra • Bus • Services
+                  </span>
+                </div>
+              </div>
+
+              <div style={{
+                position: 'relative',
+                borderRadius: '18px',
+                overflow: 'hidden',
+                height: '188px',
+                boxShadow: '0 6px 18px rgba(15, 23, 42, 0.1)',
+                border: '1px solid #e2e8f0',
+              }}>
+                <img
+                  src={adImage}
+                  alt={activeAd.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_AD_SLIDES[0].image; }}
+                />
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(180deg, rgba(15,23,42,0.18) 0%, rgba(15,23,42,0.88) 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '14px',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{
+                      background: activeAd.accent || '#4f46e5',
+                      color: '#ffffff',
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      padding: '4px 9px',
+                      borderRadius: '99px',
+                      letterSpacing: '0.4px',
+                    }}>
+                      {activeAd.badge || activeAd.category || 'FEATURED AD'}
+                    </span>
+                    <span style={{ fontSize: '10px', fontWeight: 700, color: '#e2e8f0', background: 'rgba(15,23,42,0.55)', padding: '3px 8px', borderRadius: '99px' }}>
+                      {safeAdIdx + 1} / {adSlides.length}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#ffffff', lineHeight: 1.25 }}>
+                      {activeAd.title}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#e2e8f0', marginTop: '4px', lineHeight: 1.35 }}>
+                      {activeAd.subtitle}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleSlideNavigate(activeAd.targetRoute)}
+                        style={{
+                          background: '#ffffff',
+                          color: '#1e1b4b',
+                          border: 'none',
+                          borderRadius: '20px',
+                          padding: '6px 14px',
+                          fontSize: '11px',
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <span>{activeAd.ctaText || 'Explore Now'}</span>
+                        <ArrowRight size={13} />
+                      </button>
+
+                      {adSlides.length > 1 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            aria-label="Previous advertisement"
+                            onClick={() => setCurrentAdIndex((prev) => (prev - 1 + adSlides.length) % adSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(255,255,255,0.35)',
+                              background: 'rgba(15,23,42,0.6)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next advertisement"
+                            onClick={() => setCurrentAdIndex((prev) => (prev + 1) % adSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(255,255,255,0.35)',
+                              background: 'rgba(15,23,42,0.6)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {adSlides.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginTop: '8px' }}>
+                  {adSlides.map((s, idx) => (
+                    <button
+                      key={s._id || idx}
+                      type="button"
+                      aria-label={`Ad slide ${idx + 1}`}
+                      onClick={() => setCurrentAdIndex(idx)}
+                      style={{
+                        width: idx === safeAdIdx ? '20px' : '7px',
+                        height: '7px',
+                        borderRadius: '99px',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        background: idx === safeAdIdx ? '#4f46e5' : '#cbd5e1',
+                        transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ── Lowest Slider: Go Green • 100% Emission-Free EV & Sustainable Development ── */}
+        {greenSlides.length > 0 && (() => {
+          const safeGreenIdx = currentGreenIndex % greenSlides.length;
+          const activeGreen = greenSlides[safeGreenIdx] || DEFAULT_GREEN_SLIDES[0];
+          const greenImage = getImageUrl(activeGreen.image) || DEFAULT_GREEN_SLIDES[0].image;
+          return (
+            <div style={{ marginBottom: '26px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Leaf size={17} color="#059669" />
+                  <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#065f46', margin: 0 }}>
+                    Go Green • 100% Emission-Free EV
+                  </h2>
+                </div>
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 900,
+                  color: '#065f46',
+                  background: '#d1fae5',
+                  padding: '3px 8px',
+                  borderRadius: '99px',
+                }}>
+                  Zero Smoke • SDG
+                </span>
+              </div>
+
+              <div style={{
+                position: 'relative',
+                borderRadius: '18px',
+                overflow: 'hidden',
+                height: '192px',
+                boxShadow: '0 6px 18px rgba(5, 150, 105, 0.16)',
+                border: '1.5px solid #6ee7b7',
+                background: '#064e3b',
+              }}>
+                <img
+                  src={greenImage}
+                  alt={activeGreen.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_GREEN_SLIDES[0].image; }}
+                />
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(180deg, rgba(6,78,59,0.28) 0%, rgba(6,78,59,0.92) 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '14px',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{
+                      background: '#10b981',
+                      color: '#ffffff',
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      padding: '4px 9px',
+                      borderRadius: '99px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}>
+                      <Leaf size={11} />
+                      <span>{activeGreen.badge || '100% EMISSION-FREE EV'}</span>
+                    </span>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      color: '#d1fae5',
+                      background: 'rgba(6, 78, 59, 0.72)',
+                      border: '1px solid rgba(167, 243, 208, 0.4)',
+                      padding: '3px 8px',
+                      borderRadius: '99px',
+                    }}>
+                      {activeGreen.impactNote || 'Zero Pollution'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#ffffff', lineHeight: 1.25 }}>
+                      {activeGreen.title}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#d1fae5', marginTop: '4px', lineHeight: 1.35 }}>
+                      {activeGreen.subtitle}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleSlideNavigate(activeGreen.targetRoute)}
+                          style={{
+                            background: '#a7f3d0',
+                            color: '#064e3b',
+                            border: 'none',
+                            borderRadius: '20px',
+                            padding: '6px 12px',
+                            fontSize: '11px',
+                            fontWeight: 900,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                          }}
+                        >
+                          <Wind size={12} />
+                          <span>{activeGreen.ctaText || 'Explore EV Fleet'}</span>
+                        </button>
+                        <span style={{ fontSize: '10px', color: '#ecfdf5', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <Droplets size={11} color="#6ee7b7" />
+                          Air & Water Safe
+                        </span>
+                      </div>
+
+                      {greenSlides.length > 1 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            aria-label="Previous Go Green slide"
+                            onClick={() => setCurrentGreenIndex((prev) => (prev - 1 + greenSlides.length) % greenSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(167,243,208,0.45)',
+                              background: 'rgba(6,78,59,0.75)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next Go Green slide"
+                            onClick={() => setCurrentGreenIndex((prev) => (prev + 1) % greenSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(167,243,208,0.45)',
+                              background: 'rgba(6,78,59,0.75)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {greenSlides.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginTop: '8px' }}>
+                  {greenSlides.map((s, idx) => (
+                    <button
+                      key={s._id || idx}
+                      type="button"
+                      aria-label={`Go Green slide ${idx + 1}`}
+                      onClick={() => setCurrentGreenIndex(idx)}
+                      style={{
+                        width: idx === safeGreenIdx ? '20px' : '7px',
+                        height: '7px',
+                        borderRadius: '99px',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        background: idx === safeGreenIdx ? '#059669' : '#a7f3d0',
+                        transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
       </div>
     </div>

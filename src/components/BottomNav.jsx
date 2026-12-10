@@ -71,6 +71,7 @@ const BottomNav = () => {
   // AdminStack.js Tabs
   const adminTabs = [
     { path: '/owner/dashboard', label: 'Oversight', icon: ShieldCheck },
+    { path: '/developer?tab=homeCms', label: 'Home Ads', icon: Sparkles },
     { path: '/staff/manifest', label: 'Manifest', icon: Users },
     { path: '/profile', label: 'Profile', icon: User },
   ];
@@ -100,8 +101,9 @@ const BottomNav = () => {
     }}>
       {currentTabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive = location.pathname === tab.path ||
-          (tab.path !== '/' && location.pathname.startsWith(tab.path));
+        const tabPathname = tab.path.split('?')[0];
+        const isActive = location.pathname === tabPathname ||
+          (tabPathname !== '/' && location.pathname.startsWith(tabPathname));
 
         const activeColor = activeRole === 'owner' ? '#eab308'
           : activeRole === 'staff' ? '#0ea5e9'

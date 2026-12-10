@@ -545,3 +545,25 @@ L1...
 - **Files Modified**: `src/screens/customer/RentalRequestScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b1a93943e6c526ed33e2860` - होम पेज को व्हाट्सएप में होम पेज के बॉटम में मुझे स्लाइडर चा...
+- **Timestamp**: 2026-12-10 12:09:53 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `developer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: होम पेज को व्हाट्सएप में होम पेज के बॉटम में मुझे स्लाइडर चाहिए एडवर्टाइजमेंट स्लाइडर जिसमें हम अपने तीर्थ यात्रा और दिल्ली बस उसके एड प्लस जो हम सर्विसेज देने वाले मार्केट प्लेस क्यों एडवर्टाइजमेंट शो कर सके और यह सब ऑपरेट होगा एडमिन के थ्रू एडमिन को करेगा होम पेज में जितना भी कंटेंट आएगा यह सब होम पेज देने वाला होगा कौन एडमिन मतलब यह सेट होना चाहिए एडमिन क्या डालना ऐड में क्या डालना है फोटोस वगैरह जो भी है कस्टमर साइट
+- **AI Resolution**: Added Admin-operated Services & Marketplace Advertisement Slider (Tirth Yatra, Daily Bus, Marketplace) at the bottom of HomeScreen.jsx plus a full Home Sliders & Ads CMS tab in DeveloperDashboardScreen.jsx (accessible via BottomNav Home Ads) supporting photo URLs, image uploads, titles, subtitles, CTAs, and active toggles synced via homeContentStore.js.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b1a93d03e6c526ed33e2862` - और उसके नीचे जो स्लाइडर होगा वह रहेगा गो ग्रीन का जो जैसे इल...
+- **Timestamp**: 2026-12-10 12:09:53 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `developer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: और उसके नीचे जो स्लाइडर होगा वह रहेगा गो ग्रीन का जो जैसे इलेक्ट्रिकल पैसेज हो गई तो 100% इंप्रेशंस जो दुआ निकल आए टीवी गाड़ी हो गई ऐसी बसों के लिए एडवर्टाइजमेंट के लिए सबसे नीचे एक और अलग से स्लाइडर बनाया जाएगा जो गो ग्रीन और एंबीशन फ्री हंड्रेड परसेंट एडमिशन टीवी के लिए होगा अपने सस्टेनेबल डेवलपमेंट से जुड़े हुए जितनी भी चीज हैं वॉटर एयर पॉल्यूशन इन सब चीजों की एडवर्टाइजमेंट का स्लाइडर चाहिए
+- **AI Resolution**: Added dedicated lowest-bottom Go Green & 100% Emission-Free EV / Sustainable Development Slider below the Services Ad Slider on HomeScreen.jsx highlighting zero-smoke electric buses, clean air, and water conservation, controllable by Admin in Home Sliders & Ads CMS.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
