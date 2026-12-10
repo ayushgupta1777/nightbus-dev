@@ -501,3 +501,47 @@ L1...
 - **Files Modified**: `src/screens/customer/HomeScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b1a7afe3e6c526ed33d62dc` - Pick up पॉइंट बॉक्स को हटाना है ड्रॉप प्वाइंट बॉक्स को हटाना...
+- **Timestamp**: 2026-12-10 11:35:02 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/HomeScreen.jsx](src/screens/customer/HomeScreen.jsx)
+- **Reported Issue**: Pick up पॉइंट बॉक्स को हटाना है ड्रॉप प्वाइंट बॉक्स को हटाना है
+- **AI Resolution**: Removed the Pickup Point and Drop Point select boxes from the hero search card in HomeScreen.jsx.
+- **Files Modified**: `src/screens/customer/HomeScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b1a8a933e6c526ed33dd86e` - यात्रा टूर वाले क्षेत्र बॉक्स में जो टिकट आ रही है उन में कै...
+- **Timestamp**: 2026-12-10 11:35:03 UTC
+- **Route & Screen**: `/my-bookings` (MyBookingsScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/MyBookingsScreen.jsx](src/screens/customer/MyBookingsScreen.jsx)
+- **Reported Issue**: यात्रा टूर वाले क्षेत्र बॉक्स में जो टिकट आ रही है उन में कैंसिलेशन बटन नहीं आ रहा है तो कैंसिलेशन बटन उसमें दीजिए और अगर सिंगल क्लिक एक क्लिक करें अगर कैंसिलेशन की एक बटन में क्लिक कर दो एक ही टिकट कैंसिल हो पूरी टिकट कैंसिल बिल्कुल ना हो सिंगल क्लिक सिंगल टिकट कैंसिल उसमें कितने मेंबर है वह सब मैन्युअल डिसाइड करोगे कि किसका किसका कैंसिल करना है एक बार टिक टिक ऑप्शन दीजिए उसमें
+- **AI Resolution**: Fixed Yatra Tours cancellation button visibility on MyBookingsScreen.jsx (prevented active confirmed Yatra tours from collapsing to completed on expired demo catalog dates) and updated member-wise checkbox selection so customers manually tick exact member(s) for single-ticket/member cancellation without cancelling the entire ticket.
+- **Files Modified**: `src/screens/customer/MyBookingsScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b1a7abe3e6c526ed33d62cf` - AC rental request non AC request rental luggage of type and...
+- **Timestamp**: 2026-12-10 11:35:03 UTC
+- **Route & Screen**: `/rentals` (RentalRequestScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/RentalRequestScreen.jsx](src/screens/customer/RentalRequestScreen.jsx)
+- **Reported Issue**: AC rental request non AC request rental luggage of type and minimum budget maximum budget bus add on this page
+- **AI Resolution**: Added AC vs Non-AC selective coach options, Luggage & Type of Luggage selective selectors, and blank manual Minimum & Maximum Budget inputs to RentalRequestScreen.jsx.
+- **Files Modified**: `src/screens/customer/RentalRequestScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [MEDIUM] Ticket `6b1a8af63e6c526ed33dd87b` - Rental case mein AC non AC luggage how type of luggage and u...
+- **Timestamp**: 2026-12-10 11:35:04 UTC
+- **Route & Screen**: `/rentals` (RentalRequestScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/screens/customer/RentalRequestScreen.jsx](src/screens/customer/RentalRequestScreen.jsx)
+- **Reported Issue**: Rental case mein AC non AC luggage how type of luggage and usme kya bolte hai minimum maximum budget ke liye option box dijiye taki customer usmein selective selective usmein rahega AC non aco luggage mein selective rahega aur kya bolate Hain budget mein blank box rahega usmein text likhna padega manually usko complete kijiye aur dijiye
+- **AI Resolution**: Added selective option boxes for AC/Non-AC and Luggage/Luggage Type alongside blank manual Minimum and Maximum Budget input boxes on RentalRequestScreen.jsx.
+- **Files Modified**: `src/screens/customer/RentalRequestScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

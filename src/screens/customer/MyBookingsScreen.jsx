@@ -258,6 +258,11 @@ const SEEDED_DEFAULT_YATRA = [
     startDate: getOffsetDateIso(9),
     endDate: getOffsetDateIso(19),
     pilgrimsCount: 2,
+    selectedSeats: ['L1', 'L2'],
+    passengers: [
+      { name: 'Rajesh Sharma', age: 42 },
+      { name: 'Sunita Sharma', age: 39 },
+    ],
     amount: 37998,
     boardingOtp: '591842',
     cancellationPolicyId: 'pol_pilgrim_easy',
@@ -390,28 +395,39 @@ const MyBookingsScreen = () => {
 
   const toggleCancelMember = (memberIdx) => {
     if (!cancelTarget) return;
-    setCancelMemberIndices((prev) => {
-      const exists = prev.includes(memberIdx);
-      const next = exists ? prev.filter((i) => i !== memberIdx) : [...prev, memberIdx].sort((a, b) => a - b);
-      return next.length > 0 ? next : [memberIdx];
-    });
+    setCancelMemberIndices((prev) =>
+      prev.includes(memberIdx)
+        ? prev.filter((i) => i !== memberIdx)
+        : [...prev, memberIdx].sort((a, b) => a - b)
+    );
   };
 
   const activeCancelBreakdown = cancelTarget
     ? computeBreakdownForTarget(
         cancelTarget.item,
         cancelTarget.isYatra,
-        cancelMemberIndices.length > 0 ? cancelMemberIndices : [0]
+        cancelMemberIndices
       )
     : null;
 
   const handleConfirmCancellation = async () => {
-    if (!cancelTarget || !activeCancelBreakdown) return;
+    if (!cancelTarget || !activeCancelBreakdown || cancelMemberIndices.length === 0) return;
     setCancelLoading(true);
-    const { item, isYatra } = cancelTarget;
+    const { item, isYatra, members: targetMembers } = cancelTarget;
     const { policy, totalMembers, cancelCount, breakdown } = activeCancelBreakdown;
     const isFullCancel = cancelCount >= totalMembers;
-    const targetPnr = item.pnr || item.bookingRef || undefined;
+    const cancelSet = new Set(cancelMemberIndices.map(Number));
+    const fullPassengerPool = Array.isArray(item.passengers) && item.passengers.length >= totalMembers
+      ? item.passengers
+      : targetMembers.map((m) => ({ name: m.name }));
+    const remainingPassengers = fullPassengerPool.filter((_, idx) => !cancelSet.has(idx));
+    const remainingSelectedSeats = Array.isArray(item.selectedSeats)
+      ? item.selectedSeats.filter((_, idx) => !cancelSet.has(idx))
+      : item.selectedSeats;
+    const remainingBusSeats = Array.isArray(item.seats)
+      ? item.seats.filter((_, idx) => !cancelSet.has(idx))
+      : item.seats;
+    const targetPnr = item.pnr || item.bookingRef || item.displayPnr || undefined;
     const targetOverrideKey = item._id || targetPnr;
     const cancelId = item._id || targetPnr;
     const refundPayload = {
@@ -433,10 +449,11 @@ const MyBookingsScreen = () => {
           } catch (err) {}
         }
         dispatch(cancelLocalYatraBooking(refundPayload));
+        dispatch(cancelLocalBusBooking(refundPayload));
         setBackendYatraBookings((prev) =>
           prev.map((y) => {
             const matches =
-              (targetPnr && y.pnr === targetPnr) ||
+              (targetPnr && (y.pnr === targetPnr || y.bookingRef === targetPnr)) ||
               (item._id && y._id && String(y._id) === String(item._id));
             if (!matches) return y;
             if (isFullCancel) return { ...y, ...refundPayload, status: 'cancelled' };
@@ -447,6 +464,8 @@ const MyBookingsScreen = () => {
               ...y,
               pilgrimsCount: remCount,
               seatsBooked: remCount,
+              passengers: remainingPassengers,
+              selectedSeats: remainingSelectedSeats,
               amount: remAmt,
               totalAmount: remAmt,
               partialRefundAmount: Number(y.partialRefundAmount || 0) + Number(breakdown.refundAmount || 0),
@@ -467,14 +486,12 @@ const MyBookingsScreen = () => {
               (item._id && b._id && String(b._id) === String(item._id));
             if (!matches) return b;
             if (isFullCancel) return { ...b, ...refundPayload, status: 'cancelled' };
-            const remSeats = Array.isArray(b.seats)
-              ? b.seats.filter((_, idx) => !cancelMemberIndices.includes(idx))
-              : b.seats;
             const curAmt = Number(b.totalAmount || b.amount || 0);
             const remAmt = Math.max(0, curAmt - Math.round((curAmt / totalMembers) * cancelCount));
             return {
               ...b,
-              seats: remSeats,
+              seats: remainingBusSeats,
+              passengers: remainingPassengers,
               amount: remAmt,
               totalAmount: remAmt,
               partialRefundAmount: Number(b.partialRefundAmount || 0) + Number(breakdown.refundAmount || 0),
@@ -499,6 +516,9 @@ const MyBookingsScreen = () => {
                 ...(seededOverrides[targetOverrideKey] || {}),
                 pilgrimsCount: Math.max(1, totalMembers - cancelCount),
                 seatsBooked: Math.max(1, totalMembers - cancelCount),
+                passengers: remainingPassengers,
+                selectedSeats: remainingSelectedSeats,
+                seats: isYatra ? item.seats : remainingBusSeats,
                 amount: Math.max(0, Number(item.totalAmount || item.amount || 0) - Math.round((Number(item.totalAmount || item.amount || 0) / totalMembers) * cancelCount)),
                 partialRefundAmount:
                   Number(item.partialRefundAmount || 0) + Number(breakdown.refundAmount || 0),
@@ -592,14 +612,13 @@ const MyBookingsScreen = () => {
 
   const normalizedYatraBookings = effectiveYatraList.map((y) => {
     const rawStatus = (y.status || 'confirmed').toLowerCase();
-    const end = parseTripDateTime(y.endDate || y.startDate);
-    const isPast = end && end.getTime() < new Date().getTime();
+    const pkgStatus = (y.packageId?.status || '').toLowerCase();
     const status =
       rawStatus === 'cancelled'
         ? 'cancelled'
         : rawStatus === 'pending_approval' || rawStatus === 'rejected'
           ? rawStatus
-          : isPast
+          : rawStatus === 'completed' || pkgStatus === 'completed'
             ? 'completed'
             : rawStatus;
     return { ...y, status };
@@ -1446,17 +1465,27 @@ const MyBookingsScreen = () => {
                               )
                             }
                             style={{
+                              flexBasis: '100%',
                               backgroundColor: '#fef2f2',
                               color: '#dc2626',
-                              border: '1px solid #fca5a5',
+                              border: '1.5px solid #fca5a5',
                               borderRadius: '12px',
-                              padding: '10px 12px',
-                              fontSize: '12px',
-                              fontWeight: 800,
+                              padding: '10px 14px',
+                              fontSize: '12.5px',
+                              fontWeight: 900,
                               cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
                             }}
                           >
-                            Cancel
+                            <X size={14} />
+                            <span>
+                              {count > 1
+                                ? `Cancel Ticket (Select Member • ${count} Pilgrims)`
+                                : 'Cancel Ticket'}
+                            </span>
                           </button>
                         )}
                       </>
@@ -1946,8 +1975,8 @@ const MyBookingsScreen = () => {
               </button>
             </div>
 
-            {/* Member-wise selection when > 1 member/berth */}
-            {activeCancelBreakdown.totalMembers > 1 && (
+            {/* Manual Member-wise Tick Selection (always shown so customer explicitly chooses which single ticket/member(s) to cancel) */}
+            {activeCancelBreakdown.members.length >= 1 && (
               <div style={{
                 backgroundColor: '#eef2ff',
                 border: '1px solid #c7d2fe',
@@ -1959,42 +1988,44 @@ const MyBookingsScreen = () => {
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                   <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#3730a3', textTransform: 'uppercase' }}>
-                    Cancel Single Member or Full Ticket ({activeCancelBreakdown.cancelCount}/{activeCancelBreakdown.totalMembers})
+                    Tick Member(s) to Cancel ({cancelMemberIndices.length}/{activeCancelBreakdown.totalMembers})
                   </span>
-                  <div style={{ display: 'flex', gap: '4px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setCancelMemberIndices([activeCancelBreakdown.members[0].index])}
-                      style={{
-                        background: activeCancelBreakdown.cancelCount === 1 ? '#4f46e5' : '#ffffff',
-                        color: activeCancelBreakdown.cancelCount === 1 ? '#ffffff' : '#4338ca',
-                        border: '1px solid #c7d2fe',
-                        borderRadius: '6px',
-                        padding: '3px 8px',
-                        fontSize: '10.5px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Single Member
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCancelMemberIndices(activeCancelBreakdown.members.map((m) => m.index))}
-                      style={{
-                        background: activeCancelBreakdown.cancelCount === activeCancelBreakdown.totalMembers ? '#4f46e5' : '#ffffff',
-                        color: activeCancelBreakdown.cancelCount === activeCancelBreakdown.totalMembers ? '#ffffff' : '#4338ca',
-                        border: '1px solid #c7d2fe',
-                        borderRadius: '6px',
-                        padding: '3px 8px',
-                        fontSize: '10.5px',
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Full Ticket ({activeCancelBreakdown.totalMembers})
-                    </button>
-                  </div>
+                  {activeCancelBreakdown.totalMembers > 1 && (
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setCancelMemberIndices([activeCancelBreakdown.members[0].index])}
+                        style={{
+                          background: cancelMemberIndices.length === 1 ? '#4f46e5' : '#ffffff',
+                          color: cancelMemberIndices.length === 1 ? '#ffffff' : '#4338ca',
+                          border: '1px solid #c7d2fe',
+                          borderRadius: '6px',
+                          padding: '3px 8px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Single Ticket (1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCancelMemberIndices(activeCancelBreakdown.members.map((m) => m.index))}
+                        style={{
+                          background: cancelMemberIndices.length === activeCancelBreakdown.totalMembers ? '#4f46e5' : '#ffffff',
+                          color: cancelMemberIndices.length === activeCancelBreakdown.totalMembers ? '#ffffff' : '#4338ca',
+                          border: '1px solid #c7d2fe',
+                          borderRadius: '6px',
+                          padding: '3px 8px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Full Ticket ({activeCancelBreakdown.totalMembers})
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {activeCancelBreakdown.members.map((m) => {
@@ -2021,7 +2052,7 @@ const MyBookingsScreen = () => {
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleCancelMember(m.index)}
-                            style={{ accentColor: '#4f46e5', width: '15px', height: '15px' }}
+                            style={{ accentColor: '#4f46e5', width: '16px', height: '16px', cursor: 'pointer' }}
                           />
                           <span>{m.name}</span>
                         </span>
@@ -2034,6 +2065,11 @@ const MyBookingsScreen = () => {
                     );
                   })}
                 </div>
+                {cancelMemberIndices.length === 0 && (
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626' }}>
+                    Please tick at least 1 member checkbox to proceed with cancellation.
+                  </div>
+                )}
               </div>
             )}
 
@@ -2115,7 +2151,7 @@ const MyBookingsScreen = () => {
               </button>
               <button
                 type="button"
-                disabled={cancelLoading}
+                disabled={cancelLoading || cancelMemberIndices.length === 0}
                 onClick={handleConfirmCancellation}
                 style={{
                   flex: 1.3,
@@ -2126,15 +2162,17 @@ const MyBookingsScreen = () => {
                   padding: '12px',
                   fontSize: '13px',
                   fontWeight: 800,
-                  cursor: cancelLoading ? 'not-allowed' : 'pointer',
-                  opacity: cancelLoading ? 0.7 : 1,
+                  cursor: cancelLoading || cancelMemberIndices.length === 0 ? 'not-allowed' : 'pointer',
+                  opacity: cancelLoading || cancelMemberIndices.length === 0 ? 0.7 : 1,
                 }}
               >
                 {cancelLoading
                   ? 'Cancelling...'
-                  : activeCancelBreakdown.cancelCount < activeCancelBreakdown.totalMembers
-                    ? `Cancel ${activeCancelBreakdown.cancelCount} Member(s) • ₹${activeCancelBreakdown.breakdown.refundAmount.toLocaleString()}`
-                    : `Confirm Cancel • ₹${activeCancelBreakdown.breakdown.refundAmount.toLocaleString()} Refund`}
+                  : cancelMemberIndices.length === 0
+                    ? 'Select at least 1 member'
+                    : activeCancelBreakdown.cancelCount < activeCancelBreakdown.totalMembers
+                      ? `Cancel ${activeCancelBreakdown.cancelCount} Member(s) • ₹${activeCancelBreakdown.breakdown.refundAmount.toLocaleString()}`
+                      : `Confirm Cancel • ₹${activeCancelBreakdown.breakdown.refundAmount.toLocaleString()} Refund`}
               </button>
             </div>
           </div>

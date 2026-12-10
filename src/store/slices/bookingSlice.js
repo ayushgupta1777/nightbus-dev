@@ -65,6 +65,13 @@ const applyCancellationUpdate = (item, payload = {}, isYatra = false) => {
     1,
     existingPassengers.length || Number(item.seatsBooked || item.pilgrimsCount || item.seats?.length || 1)
   );
+  const fullMemberList = Array.from({ length: totalMembers }, (_, idx) => {
+    const p = existingPassengers[idx] || {};
+    return {
+      ...p,
+      name: p.name || `${isYatra ? 'Pilgrim' : 'Passenger'} #${idx + 1}`,
+    };
+  });
   const hasPartialIndices =
     Array.isArray(cancelledMemberIndices) &&
     cancelledMemberIndices.length > 0 &&
@@ -91,7 +98,7 @@ const applyCancellationUpdate = (item, payload = {}, isYatra = false) => {
   const cancelledAmt = Math.round(perMemberAmt * cancelCount);
   const remainingAmt = Math.max(0, Math.round(currentAmt - cancelledAmt));
 
-  const nextPassengers = existingPassengers.filter((_, idx) => !cancelSet.has(idx));
+  const nextPassengers = fullMemberList.filter((_, idx) => !cancelSet.has(idx));
   const nextSeats = Array.isArray(item.seats)
     ? item.seats.filter((_, idx) => !cancelSet.has(idx))
     : item.seats;
@@ -99,7 +106,7 @@ const applyCancellationUpdate = (item, payload = {}, isYatra = false) => {
     ? item.selectedSeats.filter((_, idx) => !cancelSet.has(idx))
     : item.selectedSeats;
 
-  const cancelledNames = existingPassengers
+  const cancelledNames = fullMemberList
     .filter((_, idx) => cancelSet.has(idx))
     .map((p) => p.name || 'Member')
     .join(', ');

@@ -32,6 +32,9 @@ import {
   FileText
 } from 'lucide-react';
 
+const getFutureDateIso = (daysAhead = 5) =>
+  new Date(Date.now() + 86400000 * daysAhead).toISOString().split('T')[0];
+
 const SEEDED_PACKAGES = {
   yatra_01: {
     _id: 'yatra_01',
@@ -39,8 +42,8 @@ const SEEDED_PACKAGES = {
     category: 'religious',
     destinationCity: 'Badrinath & Kedarnath',
     departurePoint: { city: 'Haridwar', time: '06:00 AM', location: 'Haridwar Railway Station Gateway' },
-    startDate: '2026-11-10',
-    endDate: '2026-11-20',
+    startDate: getFutureDateIso(5),
+    endDate: getFutureDateIso(15),
     pricePerPerson: 18999,
     totalSeats: 40,
     bookedSeats: 16,
@@ -86,8 +89,8 @@ const SEEDED_PACKAGES = {
     category: 'religious',
     destinationCity: 'Ujjain & Omkareshwar',
     departurePoint: { city: 'Indore', time: '07:30 AM', location: 'Vijay Nagar Bus Terminal' },
-    startDate: '2026-11-15',
-    endDate: '2026-11-19',
+    startDate: getFutureDateIso(8),
+    endDate: getFutureDateIso(12),
     pricePerPerson: 8999,
     totalSeats: 40,
     bookedSeats: 18,

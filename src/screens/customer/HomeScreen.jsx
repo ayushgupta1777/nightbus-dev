@@ -100,69 +100,6 @@ const getImageUrl = (path) => {
   return path.startsWith('/') ? path : '/' + path;
 };
 
-const getOwnerPickupDropOptions = (fromCity, toCity) => {
-  const fromQ = (fromCity || '').trim().toLowerCase();
-  const toQ = (toCity || '').trim().toLowerCase();
-  const pickups = new Set();
-  const drops = new Set();
-
-  try {
-    const rawRoutes = localStorage.getItem('nightbus_fleet_routes');
-    const routes = rawRoutes ? JSON.parse(rawRoutes) : [];
-    if (Array.isArray(routes)) {
-      routes.forEach((r) => {
-        const srcMatch = !fromQ || (r.source?.city || '').toLowerCase().includes(fromQ);
-        const dstMatch = !toQ || (r.destination?.city || '').toLowerCase().includes(toQ);
-        if (srcMatch && r.source?.terminal) pickups.add(r.source.terminal);
-        if (dstMatch && r.destination?.terminal) drops.add(r.destination.terminal);
-        if (Array.isArray(r.intermediateStops)) {
-          r.intermediateStops.forEach((s) => {
-            const name = s.stopName || s.name;
-            if (!name) return;
-            if (s.type === 'drop') drops.add(name);
-            else pickups.add(name);
-          });
-        }
-      });
-    }
-  } catch {}
-
-  try {
-    const rawBuses = localStorage.getItem('nightbus_owner_buses');
-    const buses = rawBuses ? JSON.parse(rawBuses) : [];
-    if (Array.isArray(buses)) {
-      buses.forEach((b) => {
-        (b.pickupPoints || []).forEach((p) => pickups.add(p));
-        (b.dropPoints || []).forEach((d) => drops.add(d));
-        (b.corridors || []).forEach((c) => {
-          if (c.outbound?.from && (!fromQ || c.outbound.from.toLowerCase().includes(fromQ))) {
-            pickups.add(c.outbound.from);
-          }
-          if (c.outbound?.to && (!toQ || c.outbound.to.toLowerCase().includes(toQ))) {
-            drops.add(c.outbound.to);
-          }
-        });
-      });
-    }
-  } catch {}
-
-  const cleanFrom = (fromCity || 'Origin').trim();
-  const cleanTo = (toCity || 'Destination').trim();
-  if (pickups.size === 0) {
-    pickups.add(`${cleanFrom} Main Bus Stand`);
-    pickups.add(`${cleanFrom} Bypass Highway Gate`);
-  }
-  if (drops.size === 0) {
-    drops.add(`${cleanTo} Central Bus Terminal`);
-    drops.add(`${cleanTo} Main Crossing`);
-  }
-
-  return {
-    pickupOptions: Array.from(pickups),
-    dropOptions: Array.from(drops),
-  };
-};
-
 const HomeScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -175,18 +112,6 @@ const HomeScreen = () => {
   const [travelDate, setTravelDate] = useState(
     searchCriteria.date || new Date().toISOString().split('T')[0]
   );
-  const { pickupOptions, dropOptions } = getOwnerPickupDropOptions(fromCity, toCity);
-  const [pickupPoint, setPickupPoint] = useState(searchCriteria.pickupPoint || pickupOptions[0] || '');
-  const [dropPoint, setDropPoint] = useState(searchCriteria.dropPoint || dropOptions[0] || '');
-
-  useEffect(() => {
-    if (!pickupOptions.includes(pickupPoint)) {
-      setPickupPoint(pickupOptions[0] || '');
-    }
-    if (!dropOptions.includes(dropPoint)) {
-      setDropPoint(dropOptions[0] || '');
-    }
-  }, [fromCity, toCity]);
 
   // Suggestions state
   const [sourceSuggestions, setSourceSuggestions] = useState([]);
@@ -352,8 +277,8 @@ const HomeScreen = () => {
 
     const from = fromCity.trim();
     const to = toCity.trim();
-    const chosenPickup = pickupPoint || `${from} Main Bus Stand`;
-    const chosenDrop = dropPoint || `${to} Central Stand`;
+    const chosenPickup = `${from} Main Bus Stand`;
+    const chosenDrop = `${to} Central Stand`;
 
     dispatch(
       setSearchCriteria({
@@ -842,67 +767,6 @@ const HomeScreen = () => {
             >
               Tomorrow
             </button>
-          </div>
-
-          {/* Clean Pickup & Drop Select Boxes */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '6px 10px',
-            }}>
-              <label style={{ fontSize: '9.5px', fontWeight: 800, color: '#059669', display: 'block', marginBottom: '2px', textTransform: 'uppercase' }}>
-                Pickup Point
-              </label>
-              <select
-                value={pickupPoint}
-                onChange={(e) => setPickupPoint(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: 'transparent',
-                  border: 'none',
-                  outline: 'none',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  cursor: 'pointer',
-                }}
-              >
-                {pickupOptions.map((pt) => (
-                  <option key={pt} value={pt}>{pt}</option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-              borderRadius: '12px',
-              padding: '6px 10px',
-            }}>
-              <label style={{ fontSize: '9.5px', fontWeight: 800, color: '#dc2626', display: 'block', marginBottom: '2px', textTransform: 'uppercase' }}>
-                Drop Point
-              </label>
-              <select
-                value={dropPoint}
-                onChange={(e) => setDropPoint(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: 'transparent',
-                  border: 'none',
-                  outline: 'none',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  cursor: 'pointer',
-                }}
-              >
-                {dropOptions.map((pt) => (
-                  <option key={pt} value={pt}>{pt}</option>
-                ))}
-              </select>
-            </div>
           </div>
 
           {/* SEARCH BUSES CTA BUTTON */}

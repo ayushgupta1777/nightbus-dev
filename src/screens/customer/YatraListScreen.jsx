@@ -45,6 +45,9 @@ const getCategoryBadgeLabel = (pkgCategory) => {
   return '✨ Tour';
 };
 
+const getFutureDateIso = (daysAhead = 5) =>
+  new Date(Date.now() + 86400000 * daysAhead).toISOString().split('T')[0];
+
 const DEFAULT_YATRAS = [
   {
     _id: 'yatra_01',
@@ -56,8 +59,8 @@ const DEFAULT_YATRAS = [
     departurePoint: { city: 'Haridwar', time: '06:00 AM', address: 'Haridwar Railway Station Gateway' },
     pickupPoints: ['Haridwar Railway Station', 'Rishikesh Bypass', 'Dehradun ISBT'],
     dropPoints: ['Badrinath Bus Terminal', 'Sonprayag Base', 'Haridwar Return Stand'],
-    startDate: '2026-11-10',
-    endDate: '2026-11-20',
+    startDate: getFutureDateIso(5),
+    endDate: getFutureDateIso(15),
     pricePerPerson: 18999,
     totalSeats: 40,
     bookedSeats: 16,
@@ -77,8 +80,8 @@ const DEFAULT_YATRAS = [
     departurePoint: { city: 'Indore', time: '07:30 AM', address: 'Vijay Nagar Bus Terminal' },
     pickupPoints: ['Indore Vijay Nagar', 'Indore Sarwate Stand', 'Dewas Naka'],
     dropPoints: ['Mahakal Corridor Gate', 'Omkareshwar Temple Parking', 'Indore Return'],
-    startDate: '2026-11-15',
-    endDate: '2026-11-19',
+    startDate: getFutureDateIso(8),
+    endDate: getFutureDateIso(12),
     pricePerPerson: 8999,
     totalSeats: 40,
     bookedSeats: 18,
@@ -98,8 +101,8 @@ const DEFAULT_YATRAS = [
     departurePoint: { city: 'Bhopal', time: '05:30 AM', address: 'Bhopal ISBT Gate 2' },
     pickupPoints: ['Bhopal ISBT', 'Habibganj Naka', 'Mandideep Bypass'],
     dropPoints: ['Pachmarhi Main Stand', 'Satpura Eco Camp', 'Bhopal ISBT'],
-    startDate: '2026-11-22',
-    endDate: '2026-11-25',
+    startDate: getFutureDateIso(11),
+    endDate: getFutureDateIso(14),
     pricePerPerson: 6499,
     totalSeats: 40,
     bookedSeats: 14,
@@ -119,8 +122,8 @@ const DEFAULT_YATRAS = [
     departurePoint: { city: 'Jabalpur', time: '08:00 PM', address: 'Jabalpur ISBT Damoh Naka' },
     pickupPoints: ['Jabalpur ISBT', 'Katni New Bus Stand', 'Maihar Bypass', 'Rewa Old Stand'],
     dropPoints: ['Ayodhya Dham Parking', 'Varanasi Dashashwamedh Ghat', 'Jabalpur ISBT'],
-    startDate: '2026-11-28',
-    endDate: '2026-12-02',
+    startDate: getFutureDateIso(16),
+    endDate: getFutureDateIso(20),
     pricePerPerson: 11499,
     totalSeats: 40,
     bookedSeats: 20,
