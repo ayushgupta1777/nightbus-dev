@@ -15,7 +15,7 @@ import {
   Settings,
   Wrench,
   ShieldCheck,
-  Terminal,
+  Sparkles,
   KeyRound
 } from 'lucide-react';
 
