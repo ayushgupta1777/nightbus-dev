@@ -538,6 +538,10 @@ const BusManagementScreen = () => {
 
   const [loading, setLoading] = useState(false);
   const [busToast, setBusToast] = useState('');
+  const triggerBusToast = (msg) => {
+    setBusToast(msg);
+    setTimeout(() => setBusToast(''), 3000);
+  };
   const [showAddModal, setShowAddModal] = useState(false);
   const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles().filter((p) => p.active !== false));
   const [policyPreviewBundle, setPolicyPreviewBundle] = useState(null);

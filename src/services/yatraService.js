@@ -1,9 +1,12 @@
 // ==================== src/services/yatraService.js ====================
-import api from './api';
+import api, { hasLiveBackendToken } from './api';
 
 // ── Customer APIs ──────────────────────────────────────────────────
 
 export const getYatraPackages = async (filters = {}) => {
+  if (!hasLiveBackendToken()) {
+    return { success: false, data: [] };
+  }
   try {
     const response = await api.get('/yatra/packages', { params: filters });
     return response;
@@ -14,6 +17,9 @@ export const getYatraPackages = async (filters = {}) => {
 };
 
 export const getYatraPackageDetails = async (packageId) => {
+  if (!hasLiveBackendToken() || String(packageId || '').startsWith('yatra_')) {
+    return { success: false, data: null };
+  }
   try {
     const response = await api.get(`/yatra/packages/${packageId}`);
     return response;
@@ -28,6 +34,9 @@ export const bookYatraPackage = async (bookingData) => {
 };
 
 export const getMyYatraBookings = async () => {
+  if (!hasLiveBackendToken()) {
+    return { success: false, data: [] };
+  }
   try {
     const response = await api.get('/yatra/my-bookings');
     return response;
@@ -56,6 +65,9 @@ export const createYatraPackage = async (packageData) => {
 };
 
 export const getOwnerYatraPackages = async () => {
+  if (!hasLiveBackendToken()) {
+    return { success: false, data: [] };
+  }
   try {
     const response = await api.get('/yatra/owner/packages');
     return response;

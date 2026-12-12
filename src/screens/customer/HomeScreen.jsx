@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { setSearchCriteria, setSelectedBus } from '../../store/slices/journeySlice';
 import { getHomeContent } from '../../services/journeyService';
-import api from '../../services/api';
+import api, { hasLiveBackendToken } from '../../services/api';
 import { BASE_URL } from '../../config';
 import { 
   Bus, 
@@ -231,7 +231,11 @@ const HomeScreen = () => {
       const res = await getHomeContent();
       if (res && res.success && res.data && !hasAdminOverride) {
         if (Array.isArray(res.data.banners) && res.data.banners.length > 0) {
-          setBanners(res.data.banners.filter((b) => b.isActive !== false));
+          setBanners(
+            res.data.banners
+              .filter((b) => b.isActive !== false)
+              .map((b) => ({ ...b, image: getImageUrl(b.image) || DEFAULT_BANNERS[0].image }))
+          );
         }
         if (Array.isArray(res.data.adBanners) && res.data.adBanners.length > 0) {
           const mappedAds = res.data.adBanners
@@ -271,6 +275,10 @@ const HomeScreen = () => {
   };
 
   const loadWalletBalance = async () => {
+    if (!hasLiveBackendToken()) {
+      setWalletBalance(1000);
+      return;
+    }
     try {
       const res = await api.get('/wallet');
       const bal = res?.data?.wallet?.balance ?? res?.wallet?.balance ?? res?.balance ?? 1000;
@@ -281,6 +289,10 @@ const HomeScreen = () => {
   };
 
   const loadActiveBookings = async () => {
+    if (!hasLiveBackendToken()) {
+      setActiveBookings([]);
+      return;
+    }
     try {
       const userId = user?._id || user?.id;
       if (userId) {
@@ -1051,7 +1063,7 @@ const HomeScreen = () => {
             boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
           }}>
             <img
-              src={banners[currentBannerIndex]?.image || DEFAULT_BANNERS[0].image}
+              src={getImageUrl(banners[currentBannerIndex]?.image) || DEFAULT_BANNERS[0].image}
               alt="Yatra Tour"
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               onError={(e) => { e.currentTarget.src = DEFAULT_BANNERS[0].image; }}

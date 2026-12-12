@@ -10,6 +10,7 @@ import {
 } from '../../store/slices/bookingSlice';
 import { getUserBookings, cancelBooking } from '../../services/bookingService';
 import { getMyYatraBookings, cancelYatraBooking } from '../../services/yatraService';
+import { hasLiveBackendToken } from '../../services/api';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
@@ -189,7 +190,7 @@ const normalizeBusBooking = (b) => {
     passengers,
     amount,
     status,
-    isPastTrip,
+    isPastTrip: lifecycle.isJourneyEnded,
     cancellationPolicyId: b.cancellationPolicyId,
     cancellationPolicy: b.cancellationPolicy,
     refundAmount: b.refundAmount,
@@ -551,7 +552,7 @@ const MyBookingsScreen = () => {
     const userId = user?._id || user?.id;
 
     // 1. Fetch Bus Bookings from backend
-    if (userId) {
+    if (userId && hasLiveBackendToken()) {
       try {
         const res = await getUserBookings(userId);
         const fetchedBus = res?.bookings || res?.data?.bookings || (Array.isArray(res?.data) ? res.data : []);

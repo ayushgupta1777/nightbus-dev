@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { getUserBookings } from '../../services/bookingService';
 import { getMyYatraBookings } from '../../services/yatraService';
+import { hasLiveBackendToken } from '../../services/api';
 import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
 
 const loadStoredJson = (key) => {
@@ -54,7 +55,7 @@ const BookingWorkflowScreen = () => {
   const loadRemoteBookings = async () => {
     setLoading(true);
     try {
-      if (token) {
+      if (hasLiveBackendToken()) {
         const [bRes, yRes] = await Promise.allSettled([
           getUserBookings(),
           getMyYatraBookings(),

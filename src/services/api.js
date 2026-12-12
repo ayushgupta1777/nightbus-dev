@@ -183,4 +183,11 @@ export const api = {
   },
 };
 
+export const hasLiveBackendToken = () => {
+  if (typeof window === 'undefined') return false;
+  const token = localStorage.getItem('token');
+  if (!token) return false;
+  return !token.startsWith('mock_jwt_token_') && !token.startsWith('tester_token_');
+};
+
 export default api;

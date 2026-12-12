@@ -1,7 +1,7 @@
 // ==================== src/services/notificationService.js ====================
 // Mirrors app/src/services/notificationService.js for Web + Mobile Browser Shutter
 import { io } from 'socket.io-client';
-import api from './api';
+import api, { hasLiveBackendToken } from './api';
 import { SOCKET_URL } from '../config';
 
 const STORAGE_LOG_KEY = 'nightbus_web_notifications_log';
@@ -383,8 +383,7 @@ export const triggerTestNotification = async ({
   let serverTestResult = null;
   if (includeServerRoundtrip) {
     try {
-      const token = localStorage.getItem('nightbus_token');
-      if (token) {
+      if (hasLiveBackendToken()) {
         serverTestResult = await triggerServerTestPush({ title, message: body });
       }
     } catch (err) {
