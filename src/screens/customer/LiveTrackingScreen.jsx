@@ -18,7 +18,8 @@ import {
   Maximize2,
   Minimize2,
   Phone,
-  Check
+  Check,
+  Clock
 } from 'lucide-react';
 
 const SEEDED_DEFAULT_BOOKINGS = [

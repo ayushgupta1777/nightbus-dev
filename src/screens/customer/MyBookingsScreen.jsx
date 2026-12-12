@@ -12,6 +12,7 @@ import { getUserBookings, cancelBooking } from '../../services/bookingService';
 import { getMyYatraBookings, cancelYatraBooking } from '../../services/yatraService';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
 import { 
   Bus, 
   MapPin, 
@@ -155,31 +156,23 @@ const normalizeBusBooking = (b) => {
     passengers = [{ name: 'Passenger', age: '28', gender: 'male' }];
   }
 
-  // 8. Amount & Lifecycle Status
+  // 8. Amount & Lifecycle Status (Boarding-aware transition: Confirmed / In Transit / Missed / Completed / Cancelled)
   const amount = b.amount || b.totalAmount || 944;
-  const rawStatus = (b.status || 'confirmed').toLowerCase();
-
-  // Automatic Lifecycle Resolution:
-  // An intercity overnight sleeper journey completes within ~6 to 10 hours after departure.
-  // If departure time + 6-hour buffer has passed, automatically mark as completed!
-  const now = new Date();
-  const journeyBufferMs = 6 * 60 * 60 * 1000;
-  const isPastTrip = tripDateTime && (tripDateTime.getTime() + journeyBufferMs < now.getTime());
-
-  let status = rawStatus;
-  if (rawStatus !== 'cancelled') {
-    if (rawStatus === 'completed' || isPastTrip) {
-      status = 'completed';
-    } else {
-      status = 'confirmed';
-    }
-  }
-
   const boardingOtp = resolveSixDigitOtp(
     b.boardingOtp || b.otp || firstSeg?.boardingOtp,
     `${pnr}_${b._id || ''}`
   );
   const isBoarded = Boolean(b.isBoarded || firstSeg?.isBoarded);
+  const lifecycle = resolveBookingLifecycle(
+    {
+      ...b,
+      travelDate: rawDate || travelDate,
+      departureTime,
+      isBoarded,
+    },
+    false
+  );
+  const status = lifecycle.resolvedStatus;
 
   return {
     _id: b._id || pnr,
@@ -594,12 +587,18 @@ const MyBookingsScreen = () => {
     return ov && !b._isLocalEdited ? { ...b, ...ov } : b;
   });
 
+  const isActiveGroupStatus = (s) =>
+    ['confirmed', 'pending_approval', 'in_transit', 'departed_not_boarded'].includes(s);
+  const isPastGroupStatus = (s) => ['completed', 'missed'].includes(s);
+
   const normalizedBusBookings = combinedList
     .map(normalizeBusBooking)
     .filter(Boolean);
 
   const filteredBus = normalizedBusBookings.filter((b) => {
     if (filter === 'all') return true;
+    if (filter === 'confirmed') return isActiveGroupStatus(b.status);
+    if (filter === 'completed') return isPastGroupStatus(b.status);
     return b.status === filter;
   });
 
@@ -611,21 +610,14 @@ const MyBookingsScreen = () => {
   });
 
   const normalizedYatraBookings = effectiveYatraList.map((y) => {
-    const rawStatus = (y.status || 'confirmed').toLowerCase();
-    const pkgStatus = (y.packageId?.status || '').toLowerCase();
-    const status =
-      rawStatus === 'cancelled'
-        ? 'cancelled'
-        : rawStatus === 'pending_approval' || rawStatus === 'rejected'
-          ? rawStatus
-          : rawStatus === 'completed' || pkgStatus === 'completed'
-            ? 'completed'
-            : rawStatus;
-    return { ...y, status };
+    const lifecycle = resolveBookingLifecycle(y, true);
+    return { ...y, status: lifecycle.resolvedStatus, lifecycle };
   });
 
   const filteredYatra = normalizedYatraBookings.filter((y) => {
     if (filter === 'all') return true;
+    if (filter === 'confirmed') return isActiveGroupStatus(y.status);
+    if (filter === 'completed') return isPastGroupStatus(y.status);
     return y.status === filter;
   });
 
@@ -721,16 +713,16 @@ const MyBookingsScreen = () => {
             label: 'Confirmed', 
             icon: CheckCircle2, 
             count: activeTab === 'bus' 
-              ? normalizedBusBookings.filter(b => b.status === 'confirmed').length 
-              : normalizedYatraBookings.filter(y => y.status === 'confirmed').length 
+              ? normalizedBusBookings.filter(b => isActiveGroupStatus(b.status)).length 
+              : normalizedYatraBookings.filter(y => isActiveGroupStatus(y.status)).length 
           },
           { 
             id: 'completed', 
             label: 'Completed', 
             icon: Clock, 
             count: activeTab === 'bus' 
-              ? normalizedBusBookings.filter(b => b.status === 'completed').length 
-              : normalizedYatraBookings.filter(y => y.status === 'completed').length 
+              ? normalizedBusBookings.filter(b => isPastGroupStatus(b.status)).length 
+              : normalizedYatraBookings.filter(y => isPastGroupStatus(y.status)).length 
           },
           { 
             id: 'cancelled', 
@@ -847,9 +839,30 @@ const MyBookingsScreen = () => {
                   </div>
 
                   <span style={{
-                    backgroundColor: booking.status === 'confirmed' ? '#ecfdf5' : booking.status === 'completed' ? '#f1f5f9' : '#fef2f2',
-                    color: booking.status === 'confirmed' ? '#059669' : booking.status === 'completed' ? '#475569' : '#dc2626',
-                    border: booking.status === 'confirmed' ? '1px solid #a7f3d0' : booking.status === 'completed' ? '1px solid #cbd5e1' : '1px solid #fecaca',
+                    backgroundColor:
+                      booking.status === 'confirmed' || booking.status === 'in_transit'
+                        ? '#ecfdf5'
+                        : booking.status === 'missed' || booking.status === 'departed_not_boarded'
+                          ? '#fffbeb'
+                          : booking.status === 'completed'
+                            ? '#f1f5f9'
+                            : '#fef2f2',
+                    color:
+                      booking.status === 'confirmed' || booking.status === 'in_transit'
+                        ? '#059669'
+                        : booking.status === 'missed' || booking.status === 'departed_not_boarded'
+                          ? '#b45309'
+                          : booking.status === 'completed'
+                            ? '#475569'
+                            : '#dc2626',
+                    border:
+                      booking.status === 'confirmed' || booking.status === 'in_transit'
+                        ? '1px solid #a7f3d0'
+                        : booking.status === 'missed' || booking.status === 'departed_not_boarded'
+                          ? '1px solid #fcd34d'
+                          : booking.status === 'completed'
+                            ? '1px solid #cbd5e1'
+                            : '1px solid #fecaca',
                     padding: '4px 10px',
                     borderRadius: '12px',
                     fontSize: '11px',
@@ -859,12 +872,18 @@ const MyBookingsScreen = () => {
                     alignItems: 'center',
                     gap: '4px',
                   }}>
-                    {booking.status === 'confirmed' && (
+                    {(booking.status === 'confirmed' || booking.status === 'in_transit') && (
                       <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10b981' }} />
                     )}
                     {booking.status === 'completed' && <CheckCircle2 size={12} color="#475569" />}
                     {booking.status === 'cancelled' && <span>✕</span>}
-                    {booking.status}
+                    {booking.status === 'in_transit'
+                      ? 'In Transit'
+                      : booking.status === 'departed_not_boarded'
+                        ? 'Departed • Not Boarded'
+                        : booking.status === 'missed'
+                          ? 'Missed / No-Show'
+                          : booking.status}
                   </span>
                 </div>
 
@@ -943,7 +962,7 @@ const MyBookingsScreen = () => {
                   </div>
                 )}
 
-                {booking.status === 'confirmed' && (
+                {isActiveGroupStatus(booking.status) && (
                   <div style={{
                     backgroundColor: booking.isBoarded ? '#ecfdf5' : '#fffbeb',
                     border: `1px dashed ${booking.isBoarded ? '#6ee7b7' : '#fcd34d'}`,
@@ -978,7 +997,7 @@ const MyBookingsScreen = () => {
 
                 {/* Action Buttons */}
                 <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                  {booking.status === 'confirmed' ? (
+                  {isActiveGroupStatus(booking.status) ? (
                     <>
                       <button
                         onClick={() => setSelectedQRBooking(booking)}
@@ -1041,7 +1060,7 @@ const MyBookingsScreen = () => {
                         Cancel
                       </button>
                     </>
-                  ) : booking.status === 'completed' ? (
+                  ) : isPastGroupStatus(booking.status) ? (
                     <>
                       <button
                         onClick={() => setSelectedQRBooking(booking)}
@@ -1212,19 +1231,19 @@ const MyBookingsScreen = () => {
                         backgroundColor:
                           status === 'cancelled'
                             ? '#fef2f2'
-                            : status === 'pending_approval'
+                            : status === 'pending_approval' || status === 'missed' || status === 'departed_not_boarded'
                               ? '#fffbeb'
                               : status === 'rejected'
                                 ? '#fee2e2'
-                                : tourStatus === 'in_progress'
+                                : tourStatus === 'in_progress' || status === 'in_transit'
                                   ? '#ecfdf5'
                                   : '#f1f5f9',
                         color:
                           status === 'cancelled' || status === 'rejected'
                             ? '#dc2626'
-                            : status === 'pending_approval'
+                            : status === 'pending_approval' || status === 'missed' || status === 'departed_not_boarded'
                               ? '#b45309'
-                              : tourStatus === 'in_progress'
+                              : tourStatus === 'in_progress' || status === 'in_transit'
                                 ? '#059669'
                                 : '#475569',
                         padding: '4px 10px',
@@ -1239,9 +1258,15 @@ const MyBookingsScreen = () => {
                             ? '⏳ Owner Approval'
                             : status === 'rejected'
                               ? 'Rejected'
-                              : tourStatus === 'in_progress'
-                                ? '● In Progress'
-                                : status}
+                              : status === 'missed'
+                                ? 'Missed / No-Show'
+                                : status === 'departed_not_boarded'
+                                  ? 'Departed • Not Boarded'
+                                  : status === 'in_transit'
+                                    ? '● In Transit'
+                                    : tourStatus === 'in_progress'
+                                      ? '● In Progress'
+                                      : status}
                       </span>
                     </div>
                   </div>
@@ -1449,7 +1474,7 @@ const MyBookingsScreen = () => {
                           Details
                         </button>
 
-                        {status !== 'cancelled' && status !== 'rejected' && status !== 'completed' && (
+                        {status !== 'cancelled' && status !== 'rejected' && status !== 'completed' && status !== 'missed' && (
                           <button
                             type="button"
                             onClick={() =>

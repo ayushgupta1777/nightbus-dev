@@ -7,6 +7,7 @@ import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import confetti from 'canvas-confetti';
 import { 
@@ -996,26 +997,33 @@ const YatraDetailsScreen = () => {
           </div>
         </div>
 
-        <button
-          onClick={() => setShowBookingModal(true)}
-          style={{
-            backgroundColor: '#4f46e5',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: '14px',
-            padding: '14px 26px',
-            fontSize: '14px',
-            fontWeight: 800,
-            cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(79, 70, 229, 0.35)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <Sparkles size={16} />
-          <span>Book Yatra Package</span>
-        </button>
+        {(() => {
+          const bookingWindow = getYatraBookingWindowInfo(pkg);
+          return (
+            <button
+              type="button"
+              disabled={bookingWindow.isBookingClosed}
+              onClick={() => !bookingWindow.isBookingClosed && setShowBookingModal(true)}
+              style={{
+                backgroundColor: bookingWindow.isBookingClosed ? '#cbd5e1' : '#4f46e5',
+                color: bookingWindow.isBookingClosed ? '#475569' : '#ffffff',
+                border: 'none',
+                borderRadius: '14px',
+                padding: '14px 26px',
+                fontSize: '14px',
+                fontWeight: 800,
+                cursor: bookingWindow.isBookingClosed ? 'not-allowed' : 'pointer',
+                boxShadow: bookingWindow.isBookingClosed ? 'none' : '0 4px 12px rgba(79, 70, 229, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <Sparkles size={16} />
+              <span>{bookingWindow.isBookingClosed ? bookingWindow.statusLabel : 'Book Yatra Package'}</span>
+            </button>
+          );
+        })()}
       </div>
 
       {/* ── Interactive Booking Sheet Modal ──────────────────────────────── */}

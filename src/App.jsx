@@ -48,6 +48,7 @@ import ManualLocationScreen from './screens/staff/ManualLocationScreen';
 
 // Developer & Common
 import DeveloperDashboardScreen from './screens/developer/DeveloperDashboardScreen';
+import BookingWorkflowScreen from './screens/developer/BookingWorkflowScreen';
 import ProfileScreen from './screens/common/ProfileScreen';
 
 function App() {
@@ -182,6 +183,7 @@ function App() {
 
             {/* Developer Cockpit */}
             <Route path="/developer" element={<DeveloperDashboardScreen />} />
+            <Route path="/workflow" element={<BookingWorkflowScreen />} />
           </Routes>
         </div>
 

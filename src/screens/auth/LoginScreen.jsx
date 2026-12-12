@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { setCredentials, setActiveRole } from '../../store/slices/authSlice';
+import { setCredentials } from '../../store/slices/authSlice';
 import * as authService from '../../services/authService';
 import { 
   Bus, 
@@ -97,13 +97,34 @@ const LoginScreen = () => {
   const navigate = useNavigate();
 
   const [selectedRole, setSelectedRole] = useState('customer');
-  const [loginMode, setLoginMode] = useState('password'); // 'password' | 'otp'
+  const [loginMode, setLoginMode] = useState('password'); // 'password' | 'otp' | 'signup'
   const [phoneOrEmail, setPhoneOrEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [registeredTesters, setRegisteredTesters] = useState(() => {
+    try {
+      const raw = localStorage.getItem('nightbus_registered_testers');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const TARGET_ROUTE_MAP = {
+    customer: '/',
+    owner: '/owner/dashboard',
+    staff: '/staff/dashboard',
+    vendor: '/food',
+    provider: '/rentals',
+    admin: '/owner/dashboard',
+    developer: '/developer',
+  };
 
   const theme = ROLE_THEMES[selectedRole] || ROLE_THEMES.customer;
   const RoleIcon = theme.icon;
@@ -113,8 +134,95 @@ const LoginScreen = () => {
     setError('');
   };
 
+  const saveLocalTesterRecord = (userObj, rawPassword) => {
+    try {
+      const next = [
+        { ...userObj, _localPass: rawPassword || '' },
+        ...registeredTesters.filter(
+          (t) =>
+            t.email !== userObj.email &&
+            t.phone !== userObj.phone &&
+            t._id !== userObj._id
+        ),
+      ].slice(0, 12);
+      setRegisteredTesters(next);
+      localStorage.setItem('nightbus_registered_testers', JSON.stringify(next));
+    } catch {}
+  };
+
+  const handleSignup = async (e) => {
+    e?.preventDefault();
+    setError('');
+    if (!fullName.trim()) {
+      setError('Please enter your full name');
+      return;
+    }
+    if (!signupPhone.trim() && !signupEmail.trim()) {
+      setError('Please enter a phone number or email');
+      return;
+    }
+    if (!password || password.length < 4) {
+      setError('Please enter a password (at least 4 characters)');
+      return;
+    }
+
+    setLoading(true);
+    const payload = {
+      name: fullName.trim(),
+      phone: signupPhone.trim() || `9${Math.floor(100000000 + Math.random() * 899999999)}`,
+      email: signupEmail.trim() || `${fullName.trim().toLowerCase().replace(/\s+/g, '.')}.${Date.now().toString().slice(-4)}@nightbus.test`,
+      password,
+      role: selectedRole,
+    };
+
+    try {
+      let response;
+      try {
+        response = await authService.register(payload);
+      } catch (apiErr) {
+        const msg = apiErr?.message || '';
+        if (msg.toLowerCase().includes('already exists') || msg.toLowerCase().includes('duplicate')) {
+          throw apiErr;
+        }
+        response = {
+          success: true,
+          token: `tester_token_${Date.now()}`,
+          user: {
+            _id: `usr_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+            name: payload.name,
+            phone: payload.phone,
+            email: payload.email,
+            role: selectedRole,
+            isLocalRegistered: true,
+          },
+        };
+        authService.storeAuthData(response.token, response.user);
+      }
+
+      if (response && response.token && response.user) {
+        saveLocalTesterRecord(response.user, password);
+        dispatch(setCredentials({
+          user: response.user,
+          token: response.token,
+          activeRole: response.user.role || selectedRole,
+        }));
+        navigate(TARGET_ROUTE_MAP[response.user.role || selectedRole] || '/');
+      } else {
+        throw new Error(response?.message || 'Registration failed');
+      }
+    } catch (err) {
+      setError(err.message || 'Sign-up failed. Check details or try a different email/phone.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleLogin = async (e) => {
     e?.preventDefault();
+    if (loginMode === 'signup') {
+      await handleSignup(e);
+      return;
+    }
     setError('');
 
     if (!phoneOrEmail) {
@@ -130,7 +238,21 @@ const LoginScreen = () => {
     try {
       let response;
       if (loginMode === 'password') {
-        response = await authService.login(phoneOrEmail, password);
+        try {
+          response = await authService.login(phoneOrEmail, password);
+        } catch (loginErr) {
+          const matchedLocal = registeredTesters.find(
+            (t) =>
+              (t.email === phoneOrEmail.trim() || t.phone === phoneOrEmail.trim()) &&
+              (!t._localPass || t._localPass === password)
+          );
+          if (!matchedLocal) throw loginErr;
+          response = {
+            token: `tester_token_${Date.now()}`,
+            user: matchedLocal,
+          };
+          authService.storeAuthData(response.token, response.user);
+        }
       } else {
         response = await authService.verifyOTP(phoneOrEmail, otp);
       }
@@ -139,14 +261,14 @@ const LoginScreen = () => {
         dispatch(setCredentials({
           user: response.user,
           token: response.token,
-          activeRole: selectedRole,
+          activeRole: response.user.role || selectedRole,
         }));
-        navigate(selectedRole === 'owner' ? '/owner/dashboard' : selectedRole === 'staff' ? '/staff/dashboard' : '/');
+        navigate(TARGET_ROUTE_MAP[response.user.role || selectedRole] || '/');
       } else {
         throw new Error(response?.message || 'Login failed');
       }
     } catch (err) {
-      setError(err.message || 'Invalid credentials. You can use 1-Click Quick Login below for testing.');
+      setError(err.message || 'Invalid credentials. You can register a new account or use 1-Click Quick Login below.');
     } finally {
       setLoading(false);
     }
@@ -287,7 +409,7 @@ const LoginScreen = () => {
         <p style={{ fontSize: '13px', color: '#64748b', margin: 0 }}>{theme.subtitle}</p>
       </div>
 
-      {/* ─── Login Mode Toggle (Password / OTP) ──────────────────────────────── */}
+      {/* ─── Auth Mode Toggle (Password / OTP / Sign Up) ─────────────────────── */}
       <div style={{
         display: 'flex',
         background: '#e2e8f0',
@@ -305,7 +427,7 @@ const LoginScreen = () => {
             border: 'none',
             borderRadius: '9px',
             padding: '8px',
-            fontSize: '13px',
+            fontSize: '12.5px',
             fontWeight: 700,
             cursor: 'pointer',
             boxShadow: loginMode === 'password' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -324,7 +446,7 @@ const LoginScreen = () => {
             border: 'none',
             borderRadius: '9px',
             padding: '8px',
-            fontSize: '13px',
+            fontSize: '12.5px',
             fontWeight: 700,
             cursor: 'pointer',
             boxShadow: loginMode === 'otp' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
@@ -333,7 +455,65 @@ const LoginScreen = () => {
         >
           Phone OTP
         </button>
+        <button
+          type="button"
+          onClick={() => setLoginMode('signup')}
+          style={{
+            flex: 1,
+            background: loginMode === 'signup' ? '#ffffff' : 'transparent',
+            color: loginMode === 'signup' ? '#4f46e5' : '#64748b',
+            border: 'none',
+            borderRadius: '9px',
+            padding: '8px',
+            fontSize: '12.5px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            boxShadow: loginMode === 'signup' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+            transition: 'all 0.15s ease',
+          }}
+        >
+          + Sign Up
+        </button>
       </div>
+
+      {/* Quick switch for previously registered custom testers */}
+      {registeredTesters.length > 0 && (
+        <div style={{ marginBottom: '12px' }}>
+          <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748b', marginBottom: '5px', textTransform: 'uppercase' }}>
+            Registered Test Accounts ({registeredTesters.length})
+          </div>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {registeredTesters.slice(0, 5).map((t) => (
+              <button
+                key={t._id || t.email}
+                type="button"
+                onClick={() => {
+                  const tok = `tester_token_${Date.now()}`;
+                  authService.storeAuthData(tok, t);
+                  dispatch(setCredentials({
+                    user: t,
+                    token: tok,
+                    activeRole: t.role || 'customer',
+                  }));
+                  navigate(TARGET_ROUTE_MAP[t.role || 'customer'] || '/');
+                }}
+                style={{
+                  background: '#eef2ff',
+                  border: '1px solid #c7d2fe',
+                  color: '#3730a3',
+                  borderRadius: '99px',
+                  padding: '4px 10px',
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {t.name} ({t.role || 'customer'})
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Error Banner */}
       {error && (
@@ -357,98 +537,226 @@ const LoginScreen = () => {
 
       {/* ─── Form Inputs ────────────────────────────────────────────────────── */}
       <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <div>
-          <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
-            {loginMode === 'password' ? 'Email or Phone Number' : 'Phone Number'}
-          </label>
-          <div style={{
-            background: '#ffffff',
-            border: '1.5px solid #cbd5e1',
-            borderRadius: '12px',
-            padding: '12px 14px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '10px',
-            boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-          }}>
-            <User size={18} color="#64748b" />
-            <input
-              type="text"
-              placeholder={loginMode === 'password' ? 'user@example.com' : '10-digit mobile number'}
-              value={phoneOrEmail}
-              onChange={(e) => setPhoneOrEmail(e.target.value)}
-              style={{
-                width: '100%',
-                background: 'none',
-                border: 'none',
-                outline: 'none',
-                fontSize: '14px',
-                color: '#0f172a',
-                fontWeight: 500,
-              }}
-            />
-          </div>
-        </div>
+        {loginMode === 'signup' ? (
+          <>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Full Name *
+              </label>
+              <div style={{
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: '12px',
+                padding: '11px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}>
+                <User size={18} color="#64748b" />
+                <input
+                  type="text"
+                  placeholder="Enter tester / customer full name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  style={{ width: '100%', background: 'none', border: 'none', outline: 'none', fontSize: '14px', color: '#0f172a' }}
+                />
+              </div>
+            </div>
 
-        {loginMode === 'password' ? (
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
-              Password
-            </label>
-            <div style={{
-              background: '#ffffff',
-              border: '1.5px solid #cbd5e1',
-              borderRadius: '12px',
-              padding: '12px 14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-            }}>
-              <Lock size={18} color="#64748b" />
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Mobile Number *
+              </label>
+              <div style={{
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: '12px',
+                padding: '11px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}>
+                <Smartphone size={18} color="#64748b" />
+                <input
+                  type="tel"
+                  placeholder="10-digit mobile number"
+                  value={signupPhone}
+                  onChange={(e) => setSignupPhone(e.target.value)}
+                  style={{ width: '100%', background: 'none', border: 'none', outline: 'none', fontSize: '14px', color: '#0f172a' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Email Address
+              </label>
+              <div style={{
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: '12px',
+                padding: '11px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}>
+                <Mail size={18} color="#64748b" />
+                <input
+                  type="email"
+                  placeholder="tester@example.com"
+                  value={signupEmail}
+                  onChange={(e) => setSignupEmail(e.target.value)}
+                  style={{ width: '100%', background: 'none', border: 'none', outline: 'none', fontSize: '14px', color: '#0f172a' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Account Role
+              </label>
+              <select
+                value={selectedRole}
+                onChange={(e) => handleRoleChange(e.target.value)}
                 style={{
                   width: '100%',
-                  background: 'none',
-                  border: 'none',
-                  outline: 'none',
+                  background: '#ffffff',
+                  border: '1.5px solid #cbd5e1',
+                  borderRadius: '12px',
+                  padding: '11px 14px',
                   fontSize: '14px',
+                  fontWeight: 700,
                   color: '#0f172a',
                 }}
-              />
+              >
+                <option value="customer">Customer / Passenger</option>
+                <option value="owner">Bus Owner / Fleet Partner</option>
+                <option value="staff">Crew / Conductor</option>
+                <option value="vendor">Food Vendor</option>
+                <option value="provider">Rental Service Provider</option>
+              </select>
             </div>
-          </div>
+
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                Create Password *
+              </label>
+              <div style={{
+                background: '#ffffff',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: '12px',
+                padding: '11px 14px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}>
+                <Lock size={18} color="#64748b" />
+                <input
+                  type="password"
+                  placeholder="Min 4 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  style={{ width: '100%', background: 'none', border: 'none', outline: 'none', fontSize: '14px', color: '#0f172a' }}
+                />
+              </div>
+            </div>
+          </>
         ) : (
-          <div>
-            <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
-              Enter 6-digit OTP
-            </label>
-            <input
-              type="text"
-              placeholder="000000"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value)}
-              style={{
-                width: '100%',
+          <>
+            <div>
+              <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                {loginMode === 'password' ? 'Email or Phone Number' : 'Phone Number'}
+              </label>
+              <div style={{
                 background: '#ffffff',
                 border: '1.5px solid #cbd5e1',
                 borderRadius: '12px',
                 padding: '12px 14px',
-                fontSize: '18px',
-                fontWeight: 700,
-                letterSpacing: '4px',
-                textAlign: 'center',
-                outline: 'none',
-                color: '#0f172a',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
                 boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-              }}
-            />
-          </div>
+              }}>
+                <User size={18} color="#64748b" />
+                <input
+                  type="text"
+                  placeholder={loginMode === 'password' ? 'user@example.com' : '10-digit mobile number'}
+                  value={phoneOrEmail}
+                  onChange={(e) => setPhoneOrEmail(e.target.value)}
+                  style={{
+                    width: '100%',
+                    background: 'none',
+                    border: 'none',
+                    outline: 'none',
+                    fontSize: '14px',
+                    color: '#0f172a',
+                    fontWeight: 500,
+                  }}
+                />
+              </div>
+            </div>
+
+            {loginMode === 'password' ? (
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                  Password
+                </label>
+                <div style={{
+                  background: '#ffffff',
+                  border: '1.5px solid #cbd5e1',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                }}>
+                  <Lock size={18} color="#64748b" />
+                  <input
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{
+                      width: '100%',
+                      background: 'none',
+                      border: 'none',
+                      outline: 'none',
+                      fontSize: '14px',
+                      color: '#0f172a',
+                    }}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label style={{ fontSize: '13px', fontWeight: 700, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                  Enter 6-digit OTP
+                </label>
+                <input
+                  type="text"
+                  placeholder="000000"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  style={{
+                    width: '100%',
+                    background: '#ffffff',
+                    border: '1.5px solid #cbd5e1',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    fontSize: '18px',
+                    fontWeight: 700,
+                    letterSpacing: '4px',
+                    textAlign: 'center',
+                    outline: 'none',
+                    color: '#0f172a',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
 
         <button
@@ -468,7 +776,11 @@ const LoginScreen = () => {
             transition: 'all 0.15s ease',
           }}
         >
-          {loading ? 'Authenticating...' : 'Sign In'}
+          {loading
+            ? 'Authenticating...'
+            : loginMode === 'signup'
+              ? 'Register & Start Testing'
+              : 'Sign In'}
         </button>
       </form>
 

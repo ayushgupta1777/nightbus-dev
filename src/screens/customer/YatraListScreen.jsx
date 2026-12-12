@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getYatraPackages } from '../../services/yatraService';
+import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
 import { 
   Compass, 
   Calendar, 
@@ -360,7 +361,8 @@ const YatraListScreen = () => {
           </div>
         ) : (
           filtered.map((item) => {
-            const seatsLeft = item.totalSeats - (item.bookedSeats || 0);
+            const windowInfo = getYatraBookingWindowInfo(item);
+            const seatsLeft = windowInfo.seatsLeft;
             const isFull = seatsLeft <= 0;
             const heroImage = item.images?.[0] || 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?w=600&auto=format&fit=crop&q=80';
 
@@ -568,8 +570,8 @@ const YatraListScreen = () => {
                         navigate(`/yatra/${item._id}`);
                       }}
                       style={{
-                        backgroundColor: '#4f46e5',
-                        color: '#ffffff',
+                        backgroundColor: windowInfo.isBookingClosed ? '#e2e8f0' : '#4f46e5',
+                        color: windowInfo.isBookingClosed ? '#64748b' : '#ffffff',
                         border: 'none',
                         borderRadius: '12px',
                         padding: '10px 18px',
@@ -579,11 +581,11 @@ const YatraListScreen = () => {
                         alignItems: 'center',
                         gap: '6px',
                         cursor: 'pointer',
-                        boxShadow: '0 2px 8px rgba(79, 70, 229, 0.3)',
+                        boxShadow: windowInfo.isBookingClosed ? 'none' : '0 2px 8px rgba(79, 70, 229, 0.3)',
                       }}
                     >
-                      <span>View & Book</span>
-                      <ArrowRight size={14} />
+                      <span>{windowInfo.isBookingClosed ? windowInfo.statusLabel : 'View & Book'}</span>
+                      {!windowInfo.isBookingClosed && <ArrowRight size={14} />}
                     </button>
                   </div>
                 </div>

@@ -10,7 +10,8 @@ import {
   LogOut,
   Smartphone,
   Monitor,
-  Bell
+  Bell,
+  GitBranch
 } from 'lucide-react';
 
 const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
@@ -145,6 +146,27 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
             <span>{testingPush ? 'Sending...' : 'Test Push'}</span>
           </button>
 
+          <button
+            onClick={() => navigate('/workflow')}
+            style={{
+              background: 'rgba(99, 102, 241, 0.18)',
+              border: '1px solid rgba(99, 102, 241, 0.45)',
+              color: '#c7d2fe',
+              borderRadius: '8px',
+              padding: '6px 10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+            title="Inspect Booking Workflows & Lifecycles"
+          >
+            <GitBranch size={13} color="#a5b4fc" />
+            <span>Workflow</span>
+          </button>
+
           {token && (
             <button
               onClick={handleLogout}
@@ -169,6 +191,30 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
 
       {/* Mobile & Tablet Floating Role Pill (<= 900px) */}
       <div className="mobile-role-floating-pill" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <button
+          onClick={() => navigate('/workflow')}
+          style={{
+            background: 'rgba(49, 46, 129, 0.9)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            border: '1px solid rgba(165, 180, 252, 0.45)',
+            color: '#e0e7ff',
+            borderRadius: '24px',
+            padding: '7px 10px',
+            fontSize: '11px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.3)',
+          }}
+          title="Booking Workflow Inspector"
+        >
+          <GitBranch size={12} color="#a5b4fc" />
+          <span>Workflow</span>
+        </button>
+
         <button
           onClick={handleQuickTestPush}
           disabled={testingPush}

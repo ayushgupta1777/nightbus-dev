@@ -5,6 +5,7 @@ import { useDispatch } from 'react-redux';
 import { setSelectedBus } from '../../store/slices/journeySlice';
 import { searchJourneys } from '../../services/journeyService';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
+import { getBusDepartureInfo } from '../../utils/tripLifecycle';
 import { 
   ArrowLeft, 
   Bus, 
@@ -321,6 +322,10 @@ const JourneyResultsScreen = () => {
 
   const handleSelectJourney = (journey) => {
     const primaryLeg = journey.legs ? journey.legs[0] : journey;
+    const depInfo = getBusDepartureInfo(date, primaryLeg.departureTime);
+    if (depInfo.isBookingClosed) {
+      return;
+    }
     const ownerPolicy = getPolicyForEntity(journey, false);
     const busPayload = {
       ...journey,
@@ -441,6 +446,7 @@ const JourneyResultsScreen = () => {
           filtered.map((journey) => {
             const primaryLeg = journey.legs[0] || {};
             const op = journey.operator || {};
+            const depInfo = getBusDepartureInfo(date, primaryLeg.departureTime);
             return (
               <div
                 key={journey._id}
@@ -697,26 +703,30 @@ const JourneyResultsScreen = () => {
                       <span>Owner Info</span>
                     </button>
 
-                    {/* Select Seats Button */}
+                    {/* Select Seats Button (Blocked once departure cutoff passes) */}
                     <button
+                      type="button"
+                      disabled={depInfo.isBookingClosed}
                       onClick={() => handleSelectJourney(journey)}
                       style={{
-                        background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+                        background: depInfo.isBookingClosed
+                          ? '#e2e8f0'
+                          : 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
                         border: 'none',
-                        color: '#ffffff',
+                        color: depInfo.isBookingClosed ? '#64748b' : '#ffffff',
                         borderRadius: '10px',
                         padding: '10px 16px',
                         fontSize: '13px',
                         fontWeight: 700,
-                        cursor: 'pointer',
+                        cursor: depInfo.isBookingClosed ? 'not-allowed' : 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
-                        boxShadow: '0 2px 6px rgba(99, 102, 241, 0.3)',
+                        boxShadow: depInfo.isBookingClosed ? 'none' : '0 2px 6px rgba(99, 102, 241, 0.3)',
                       }}
                     >
-                      <span>Select Seats</span>
-                      <ArrowRight size={14} />
+                      <span>{depInfo.isBookingClosed ? depInfo.statusLabel : 'Select Seats'}</span>
+                      {!depInfo.isBookingClosed && <ArrowRight size={14} />}
                     </button>
                   </div>
                 </div>
@@ -1050,29 +1060,39 @@ const JourneyResultsScreen = () => {
                 <span style={{ fontSize: '10px', color: '#64748b', display: 'block', textTransform: 'uppercase', fontWeight: 600 }}>Fare per Berth</span>
                 <span style={{ fontSize: '20px', fontWeight: 900, color: '#10b981' }}>₹{detailsModal.totalPrice}</span>
               </div>
-              <button
-                onClick={() => {
-                  setDetailsModal(null);
-                  handleSelectJourney(detailsModal);
-                }}
-                style={{
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
-                  border: 'none',
-                  color: '#ffffff',
-                  borderRadius: '12px',
-                  padding: '12px 24px',
-                  fontSize: '14px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)',
-                }}
-              >
-                <span>Select Seats</span>
-                <ArrowRight size={16} />
-              </button>
+              {(() => {
+                const modalDepInfo = getBusDepartureInfo(date, detailsModal.legs[0]?.departureTime);
+                return (
+                  <button
+                    type="button"
+                    disabled={modalDepInfo.isBookingClosed}
+                    onClick={() => {
+                      if (modalDepInfo.isBookingClosed) return;
+                      setDetailsModal(null);
+                      handleSelectJourney(detailsModal);
+                    }}
+                    style={{
+                      background: modalDepInfo.isBookingClosed
+                        ? '#e2e8f0'
+                        : 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+                      border: 'none',
+                      color: modalDepInfo.isBookingClosed ? '#64748b' : '#ffffff',
+                      borderRadius: '12px',
+                      padding: '12px 24px',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      cursor: modalDepInfo.isBookingClosed ? 'not-allowed' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: modalDepInfo.isBookingClosed ? 'none' : '0 4px 12px rgba(99, 102, 241, 0.35)',
+                    }}
+                  >
+                    <span>{modalDepInfo.isBookingClosed ? modalDepInfo.statusLabel : 'Select Seats'}</span>
+                    {!modalDepInfo.isBookingClosed && <ArrowRight size={16} />}
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>

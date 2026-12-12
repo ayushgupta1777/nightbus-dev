@@ -49,6 +49,7 @@ const getScreenNameFromPath = (pathname) => {
   if (pathname.startsWith('/staff/verify')) return 'ManualVerificationScreen';
   if (pathname.startsWith('/staff/location')) return 'ManualLocationScreen';
   if (pathname.startsWith('/developer')) return 'DeveloperDashboardScreen';
+  if (pathname.startsWith('/workflow')) return 'BookingWorkflowScreen';
   return 'AppScreen (' + pathname + ')';
 };
 
