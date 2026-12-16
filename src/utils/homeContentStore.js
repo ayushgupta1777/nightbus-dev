@@ -95,6 +95,57 @@ export const DEFAULT_GREEN_SLIDES = [
   },
 ];
 
+export const DEFAULT_HILL_STATION_SLIDES = [
+  {
+    _id: 'hill_pachmarhi_01',
+    region: 'Madhya Pradesh',
+    badge: 'OPTIONAL TOUR ADD-ON • MARKETPLACE',
+    title: 'Pachmarhi Jungle Safari & Dhoopgarh Cabs',
+    subtitle: 'Optional open Gypsy safari, Bee Falls taxi & cave sightseeing add-ons curated in our Marketplace.',
+    tag: 'Optional • Instant Cab & Safari',
+    image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Book Safari / Taxi Add-on',
+    targetRoute: '/rentals',
+    isActive: true,
+  },
+  {
+    _id: 'hill_munnar_02',
+    region: 'South India • Kerala',
+    badge: 'SOUTH HILL STATION SPECIAL',
+    title: 'Munnar & Thekkady Tea Valley SUVs & Safari',
+    subtitle: 'Verified hill-permit cabs, Eravikulam viewpoints & Periyar wildlife boat add-ons paired with bus tours.',
+    tag: 'Verified Local Partners',
+    image: 'https://images.unsplash.com/photo-1593693397690-362cb9666fc2?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Add South Tour Cab',
+    targetRoute: '/rentals',
+    isActive: true,
+  },
+  {
+    _id: 'hill_ooty_03',
+    region: 'South India • Nilgiris',
+    badge: 'NILGIRI HILL MOBILITY AD',
+    title: 'Ooty, Coonoor & Kodaikanal Point-to-Point Taxis',
+    subtitle: 'Pre-book optional Toy Train station transfers, Doddabetta cabs & mist-valley tour Gypsies effortlessly.',
+    tag: 'Zero Surge • Admin Verified',
+    image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Explore Hill Add-ons',
+    targetRoute: '/rentals',
+    isActive: true,
+  },
+  {
+    _id: 'hill_coorg_04',
+    region: 'South India • Karnataka',
+    badge: 'OPTIONAL ADVENTURE PACK',
+    title: 'Coorg & Chikmagalur 4x4 Jeep & Falls Transfer',
+    subtitle: 'Coffee estate trails, Abbey Falls local taxis & Mullayanagiri jeep add-ons directly via NightBus Marketplace.',
+    tag: 'Book Optional Add-on',
+    image: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Reserve 4x4 & Cabs',
+    targetRoute: '/rentals',
+    isActive: true,
+  },
+];
+
 export const DEFAULT_HERO_BANNERS = [
   {
     _id: 'b1',
@@ -121,6 +172,7 @@ export const loadAdminHomeSliders = () => {
       return {
         adSlides: DEFAULT_AD_SLIDES,
         greenSlides: DEFAULT_GREEN_SLIDES,
+        hillSlides: DEFAULT_HILL_STATION_SLIDES,
         heroBanners: DEFAULT_HERO_BANNERS,
       };
     }
@@ -132,6 +184,9 @@ export const loadAdminHomeSliders = () => {
       greenSlides: Array.isArray(parsed?.greenSlides) && parsed.greenSlides.length > 0
         ? parsed.greenSlides
         : DEFAULT_GREEN_SLIDES,
+      hillSlides: Array.isArray(parsed?.hillSlides) && parsed.hillSlides.length > 0
+        ? parsed.hillSlides
+        : DEFAULT_HILL_STATION_SLIDES,
       heroBanners: Array.isArray(parsed?.heroBanners) && parsed.heroBanners.length > 0
         ? parsed.heroBanners
         : DEFAULT_HERO_BANNERS,
@@ -140,6 +195,7 @@ export const loadAdminHomeSliders = () => {
     return {
       adSlides: DEFAULT_AD_SLIDES,
       greenSlides: DEFAULT_GREEN_SLIDES,
+      hillSlides: DEFAULT_HILL_STATION_SLIDES,
       heroBanners: DEFAULT_HERO_BANNERS,
     };
   }
@@ -150,6 +206,7 @@ export const saveAdminHomeSliders = (sliders) => {
     const payload = {
       adSlides: Array.isArray(sliders?.adSlides) ? sliders.adSlides : DEFAULT_AD_SLIDES,
       greenSlides: Array.isArray(sliders?.greenSlides) ? sliders.greenSlides : DEFAULT_GREEN_SLIDES,
+      hillSlides: Array.isArray(sliders?.hillSlides) ? sliders.hillSlides : DEFAULT_HILL_STATION_SLIDES,
       heroBanners: Array.isArray(sliders?.heroBanners) ? sliders.heroBanners : DEFAULT_HERO_BANNERS,
       updatedAt: new Date().toISOString(),
     };
@@ -172,5 +229,18 @@ export const isGreenBackendBanner = (ad = {}) => {
     hay.includes('electric bus') ||
     hay.includes('sustainable') ||
     hay.includes('pollution')
+  );
+};
+
+export const isHillBackendBanner = (ad = {}) => {
+  const hay = `${ad.title || ''} ${ad.subTitle || ''} ${ad.subtitle || ''} ${ad.category || ''} ${ad.ctaText || ''}`.toLowerCase();
+  return (
+    hay.includes('[hill]') ||
+    hay.includes('pachmarhi') ||
+    hay.includes('hill station') ||
+    hay.includes('safari') ||
+    hay.includes('munnar') ||
+    hay.includes('ooty') ||
+    hay.includes('coorg')
   );
 };

@@ -1283,7 +1283,7 @@ const YatraDetailsScreen = () => {
                     isSeaterOnly={seatMap.isSeaterOnly}
                     showPrices={false}
                     compact
-                    coachTitle={`${pkg.coachType || 'Volvo Multi-Axle 2+1'} • ${seatMap.lower.length + seatMap.upper.length} Berths`}
+                    coachTitle={`${pkg.coachType || 'Volvo Multi-Axle 1+2'} • ${seatMap.lower.length + seatMap.upper.length} Berths`}
                   />
                   <div style={{
                     marginTop: '8px',

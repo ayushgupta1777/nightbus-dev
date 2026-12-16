@@ -34,16 +34,21 @@ import {
   Leaf,
   Megaphone,
   Droplets,
-  Wind
+  Wind,
+  Mountain,
+  Heart,
+  Shield
 } from 'lucide-react';
 import {
   DEFAULT_HERO_BANNERS,
   DEFAULT_AD_SLIDES,
   DEFAULT_GREEN_SLIDES,
+  DEFAULT_HILL_STATION_SLIDES,
   ADMIN_HOME_SLIDERS_KEY,
   HOME_SLIDERS_UPDATED_EVENT,
   loadAdminHomeSliders,
   isGreenBackendBanner,
+  isHillBackendBanner,
 } from '../../utils/homeContentStore';
 import {
   loadLocalNotificationLog,
@@ -143,6 +148,10 @@ const HomeScreen = () => {
     initialSliders.greenSlides.filter((s) => s.isActive !== false)
   );
   const [currentGreenIndex, setCurrentGreenIndex] = useState(0);
+  const [hillSlides, setHillSlides] = useState(
+    (initialSliders.hillSlides || DEFAULT_HILL_STATION_SLIDES).filter((s) => s.isActive !== false)
+  );
+  const [currentHillIndex, setCurrentHillIndex] = useState(0);
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState('');
@@ -167,9 +176,11 @@ const HomeScreen = () => {
     const activeHero = latest.heroBanners.filter((b) => b.isActive !== false);
     const activeAds = latest.adSlides.filter((s) => s.isActive !== false);
     const activeGreen = latest.greenSlides.filter((s) => s.isActive !== false);
+    const activeHills = (latest.hillSlides || DEFAULT_HILL_STATION_SLIDES).filter((s) => s.isActive !== false);
     if (activeHero.length > 0) setBanners(activeHero);
     if (activeAds.length > 0) setAdSlides(activeAds);
     if (activeGreen.length > 0) setGreenSlides(activeGreen);
+    if (activeHills.length > 0) setHillSlides(activeHills);
   };
 
   useEffect(() => {
@@ -225,6 +236,16 @@ const HomeScreen = () => {
     }
   }, [greenSlides.length]);
 
+  // Auto-slide Hill Station Safari & Optional Local Cab Add-on Slider
+  useEffect(() => {
+    if (hillSlides.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentHillIndex((prev) => (prev + 1) % hillSlides.length);
+      }, 5500);
+      return () => clearInterval(interval);
+    }
+  }, [hillSlides.length]);
+
   const loadHomeData = async () => {
     try {
       const hasAdminOverride = Boolean(localStorage.getItem(ADMIN_HOME_SLIDERS_KEY));
@@ -252,9 +273,13 @@ const HomeScreen = () => {
               isActive: true,
             }));
           const backendGreen = mappedAds.filter(isGreenBackendBanner);
-          const backendServiceAds = mappedAds.filter((item) => !isGreenBackendBanner(item));
+          const backendHills = mappedAds.filter(isHillBackendBanner);
+          const backendServiceAds = mappedAds.filter(
+            (item) => !isGreenBackendBanner(item) && !isHillBackendBanner(item)
+          );
           if (backendServiceAds.length > 0) setAdSlides(backendServiceAds);
           if (backendGreen.length > 0) setGreenSlides(backendGreen);
+          if (backendHills.length > 0) setHillSlides(backendHills);
         }
       }
     } catch (e) {
@@ -1552,6 +1577,265 @@ const HomeScreen = () => {
             </div>
           );
         })()}
+
+        {/* ── Hill Station Tours, Safari & Optional Local Taxi Slider (Below Go Green) ── */}
+        {hillSlides.length > 0 && (() => {
+          const safeHillIdx = currentHillIndex % hillSlides.length;
+          const activeHill = hillSlides[safeHillIdx] || DEFAULT_HILL_STATION_SLIDES[0];
+          const hillImage = getImageUrl(activeHill.image) || DEFAULT_HILL_STATION_SLIDES[0].image;
+          return (
+            <div style={{ marginBottom: '26px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Mountain size={17} color="#0284c7" />
+                  <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                    Hill Station Safari & Cab Add-ons
+                  </h2>
+                </div>
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 900,
+                  color: '#0369a1',
+                  background: '#e0f2fe',
+                  padding: '3px 8px',
+                  borderRadius: '99px',
+                }}>
+                  Optional • Marketplace
+                </span>
+              </div>
+
+              <div style={{
+                position: 'relative',
+                borderRadius: '18px',
+                overflow: 'hidden',
+                height: '198px',
+                boxShadow: '0 6px 18px rgba(2, 132, 199, 0.16)',
+                border: '1.5px solid #bae6fd',
+                background: '#0c4a6e',
+              }}>
+                <img
+                  src={hillImage}
+                  alt={activeHill.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_HILL_STATION_SLIDES[0].image; }}
+                />
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(180deg, rgba(12,74,110,0.28) 0%, rgba(15,23,42,0.92) 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '14px',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{
+                      background: '#0284c7',
+                      color: '#ffffff',
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      padding: '4px 9px',
+                      borderRadius: '99px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                    }}>
+                      <Mountain size={11} />
+                      <span>{activeHill.region || 'Hill Station'}</span>
+                    </span>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      color: '#bae6fd',
+                      background: 'rgba(15, 23, 42, 0.72)',
+                      border: '1px solid rgba(186, 230, 253, 0.4)',
+                      padding: '3px 8px',
+                      borderRadius: '99px',
+                    }}>
+                      {activeHill.badge || 'SPONSORED ADD-ON'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#ffffff', lineHeight: 1.25 }}>
+                      {activeHill.title}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#e0f2fe', marginTop: '4px', lineHeight: 1.35 }}>
+                      {activeHill.subtitle}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleSlideNavigate(activeHill.targetRoute)}
+                        style={{
+                          background: '#bae6fd',
+                          color: '#0c4a6e',
+                          border: 'none',
+                          borderRadius: '20px',
+                          padding: '6px 12px',
+                          fontSize: '11px',
+                          fontWeight: 900,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                        }}
+                      >
+                        <span>{activeHill.ctaText || 'Book Optional Add-on'}</span>
+                        <ArrowRight size={12} />
+                      </button>
+
+                      {hillSlides.length > 1 && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            aria-label="Previous Hill Station slide"
+                            onClick={() => setCurrentHillIndex((prev) => (prev - 1 + hillSlides.length) % hillSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(186,230,253,0.45)',
+                              background: 'rgba(12,74,110,0.75)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next Hill Station slide"
+                            onClick={() => setCurrentHillIndex((prev) => (prev + 1) % hillSlides.length)}
+                            style={{
+                              width: '28px',
+                              height: '28px',
+                              borderRadius: '50%',
+                              border: '1px solid rgba(186,230,253,0.45)',
+                              background: 'rgba(12,74,110,0.75)',
+                              color: '#ffffff',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {hillSlides.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginTop: '8px' }}>
+                  {hillSlides.map((s, idx) => (
+                    <button
+                      key={s._id || idx}
+                      type="button"
+                      aria-label={`Hill Station slide ${idx + 1}`}
+                      onClick={() => setCurrentHillIndex(idx)}
+                      style={{
+                        width: idx === safeHillIdx ? '20px' : '7px',
+                        height: '7px',
+                        borderRadius: '99px',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        background: idx === safeHillIdx ? '#0284c7' : '#bae6fd',
+                        transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ── Bottom Patriotic Brand Footer ("Made in India • With Salute to Indian Armed Forces & Citizens") ── */}
+        <footer
+          style={{
+            marginTop: '10px',
+            marginBottom: '12px',
+            padding: '22px 16px',
+            borderRadius: '20px',
+            background: 'linear-gradient(145deg, #f8fafc 0%, #eef2ff 50%, #f0fdf4 100%)',
+            border: '1px solid #e2e8f0',
+          }}
+        >
+          <div style={{
+            fontSize: '30px',
+            fontWeight: 900,
+            letterSpacing: '-1.2px',
+            lineHeight: 1.05,
+            background: 'linear-gradient(90deg, #94a3b8 0%, #64748b 50%, #94a3b8 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            opacity: 0.72,
+          }}>
+            Mile by Mile,
+            <br />
+            Crafted for Bharat.
+          </div>
+
+          <div style={{
+            marginTop: '14px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '8px',
+          }}>
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              background: '#ffffff',
+              border: '1px solid #fed7aa',
+              color: '#9a3412',
+              padding: '5px 10px',
+              borderRadius: '99px',
+              fontSize: '11.5px',
+              fontWeight: 800,
+              boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+            }}>
+              <Heart size={12} color="#ea580c" fill="#ea580c" />
+              <span>Made in India 🇮🇳</span>
+            </span>
+
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              background: '#ecfdf5',
+              border: '1px solid #a7f3d0',
+              color: '#065f46',
+              padding: '5px 10px',
+              borderRadius: '99px',
+              fontSize: '11.5px',
+              fontWeight: 800,
+            }}>
+              <Shield size={12} color="#059669" />
+              <span>Saluting the Indian Army & Every Citizen</span>
+            </span>
+          </div>
+
+          <div style={{
+            marginTop: '10px',
+            fontSize: '11px',
+            fontWeight: 600,
+            color: '#64748b',
+            lineHeight: 1.45,
+          }}>
+            Built with pride in India for pilgrims, daily travellers, bus captains & our brave Armed Forces — connecting every corner safely.
+          </div>
+        </footer>
 
       </div>
     </div>

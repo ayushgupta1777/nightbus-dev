@@ -2,13 +2,13 @@
 import React from 'react';
 
 /**
- * Generates an authentic Indian 2+1 Top-Class AC Sleeper / 2+2 Push-Back Seater layout.
+ * Generates an authentic Indian 1+2 Top-Class AC Sleeper (1 Left + 2 Right) / 2+2 Push-Back Seater layout.
  * Defaults to a full 40-berth (20 Lower + 20 Upper) Multi-Axle Volvo Luxury Coach.
  */
 export const buildCoachSeats = ({
   totalSeats = 40,
   baseFare = 899,
-  busType = 'Multi-Axle Volvo Sleeper 2+1',
+  busType = 'Multi-Axle Volvo Sleeper 1+2',
   bookedSet = new Set(),
   ladiesSet = new Set(['L3', 'L6', 'L12', 'U3', 'U6', 'U12']),
 } = {}) => {
@@ -68,16 +68,16 @@ const groupIntoCoachRows = (seats = [], isSeaterOnly = false) => {
     return rows;
   }
 
-  // Standard 2+1 Sleeper: Left Double Pair + Aisle + Right Single Window
-  // If remainder (e.g. 20 berths = 6 full 2+1 rows + 2 rear executive berths), render rear row neatly aligned across cabin
+  // Authentic 1+2 Sleeper: Left Single Window (1) + Aisle + Right Double Pair (2)
+  // If remainder (e.g. 20 berths = 6 full 1+2 rows + 2 rear executive berths), render rear row neatly aligned across cabin
   const fullTripleLimit = Math.floor(seats.length / 3) * 3;
   const remainder = seats.length - fullTripleLimit;
 
   for (let i = 0; i < fullTripleLimit; i += 3) {
     rows.push({
-      type: '2+1',
-      left: seats.slice(i, i + 2),
-      right: seats.slice(i + 2, i + 3),
+      type: '1+2',
+      left: seats.slice(i, i + 1),
+      right: seats.slice(i + 1, i + 3),
     });
   }
 
@@ -447,7 +447,7 @@ const LuxuryCoachSeatMap = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 1fr 24px 1fr',
+            gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 24px 1fr 1fr',
             gap: '7px',
             textAlign: 'center',
             fontSize: '9px',
@@ -456,16 +456,21 @@ const LuxuryCoachSeatMap = ({
             textTransform: 'uppercase',
           }}
         >
-          <span>{isSeaterOnly ? 'W' : 'Left 1'}</span>
-          <span>{isSeaterOnly ? 'Aisle' : 'Left 2'}</span>
-          <span>Aisle</span>
           {isSeaterOnly ? (
             <>
+              <span>W</span>
+              <span>Aisle</span>
+              <span>Aisle</span>
               <span>Aisle</span>
               <span>W</span>
             </>
           ) : (
-            <span>Single (W)</span>
+            <>
+              <span>Single (L)</span>
+              <span>Aisle</span>
+              <span>Right 1</span>
+              <span>Right 2 (W)</span>
+            </>
           )}
         </div>
 
@@ -502,7 +507,7 @@ const LuxuryCoachSeatMap = ({
                 key={`row_${rowIdx}`}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 1fr 24px 1fr',
+                  gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 24px 1fr 1fr',
                   gap: '7px',
                   alignItems: 'center',
                 }}
