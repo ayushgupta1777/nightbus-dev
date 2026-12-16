@@ -1,7 +1,7 @@
 // ==================== src/screens/owner/OwnerYatraScreen.jsx (100% AUTHENTIC MOBILE APP REPLICA) ====================
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import api, { hasLiveBackendToken } from '../../services/api';
 import {
   getAdminPolicyBundles,
   getPolicyForEntity,
@@ -12,6 +12,8 @@ import {
   getOwnerYatraPackages, 
   createYatraPackage,
   getYatraPackageBookings,
+  getOwnerAllYatraBookings,
+  decideOwnerYatraBooking,
   completeYatraPackage,
   startTourJourney,
   verifyPilgrimBoarding,
@@ -207,18 +209,46 @@ const OwnerYatraScreen = () => {
     confirmationMode: 'auto', // 'auto' | 'manual'
   });
 
-  const handleToggleConfirmationMode = (pkg) => {
+  const handleToggleConfirmationMode = async (pkg) => {
     const nextMode = pkg.confirmationMode === 'manual' ? 'auto' : 'manual';
     const next = packages.map((item) =>
       item._id === pkg._id ? { ...item, confirmationMode: nextMode } : item
     );
     setPackages(next);
     saveLocalYatras(next);
+
+    if (hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(pkg._id || ''))) {
+      try {
+        await updateYatraPackage(pkg._id, { confirmationMode: nextMode });
+        setYatraToast(`Booking mode updated to ${nextMode === 'manual' ? 'Manual Approval' : 'Instant Auto-Confirm'}.`);
+        setTimeout(() => setYatraToast(''), 3000);
+      } catch (err) {
+        console.warn('Could not sync confirmationMode to backend:', err);
+      }
+    }
   };
 
-  const handleOwnerBookingDecision = (booking, decision) => {
+  const handleOwnerBookingDecision = async (booking, decision) => {
     const targetStatus = decision === 'approve' ? 'confirmed' : 'rejected';
-    const key = booking.pnr || booking._id;
+    const key = booking.pnr || booking.bookingRef || booking._id;
+    const isLiveBooking = hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(booking._id || ''));
+
+    if (isLiveBooking) {
+      setActionLoading(true);
+      try {
+        const res = await decideOwnerYatraBooking(booking._id, decision);
+        if (!res?.success) {
+          throw new Error(res?.message || 'Could not update booking decision');
+        }
+      } catch (err) {
+        setActionLoading(false);
+        alert(err?.message || 'Failed to process booking decision on server.');
+        return;
+      } finally {
+        setActionLoading(false);
+      }
+    }
+
     setManifestBookings((prev) =>
       prev.map((b) =>
         b._id === booking._id || (b.pnr && b.pnr === booking.pnr)
@@ -259,15 +289,57 @@ const OwnerYatraScreen = () => {
     setYatraToast(
       decision === 'approve'
         ? `✅ Yatra booking ${key || ''} approved & confirmed for pilgrim!`
-        : `❌ Yatra booking ${key || ''} rejected & refund initiated.`
+        : `❌ Yatra booking ${key || ''} rejected & 100% refund credited to pilgrim wallet.`
     );
     setTimeout(() => setYatraToast(''), 4000);
+  };
+
+  const syncApprovalQueue = async () => {
+    const localQueue = loadAllApprovalQueue();
+    if (!hasLiveBackendToken()) {
+      setApprovalQueue(localQueue);
+      return;
+    }
+    try {
+      const res = await getOwnerAllYatraBookings();
+      if (res?.success && Array.isArray(res.data)) {
+        const liveQueue = res.data
+          .filter(
+            (b) =>
+              b.confirmationMode === 'manual' ||
+              b.status === 'pending_approval' ||
+              b.status === 'rejected' ||
+              b.approvedAt
+          )
+          .map((b) => ({
+            ...b,
+            pnr: b.pnr || b.bookingRef || b._id,
+            title: b.title || b.packageId?.title || 'Yatra Tour Booking',
+            departureCity: b.departureCity || b.packageId?.departurePoint?.city || 'Origin',
+            destinationCity: b.destinationCity || b.packageId?.destinationCity || 'Shrine',
+            contact: b.contact || (b.customerId?.phone ? { phone: b.customerId.phone } : undefined),
+            amount: Number(b.amount ?? b.totalAmount ?? 0),
+          }));
+        const seen = new Set();
+        const merged = [...liveQueue, ...localQueue].filter((item) => {
+          const k = item._id || item.pnr;
+          if (k && seen.has(k)) return false;
+          if (k) seen.add(k);
+          return true;
+        });
+        setApprovalQueue(merged);
+        return;
+      }
+    } catch (err) {
+      console.warn('Could not sync live approval queue:', err);
+    }
+    setApprovalQueue(localQueue);
   };
 
   useEffect(() => {
     loadPackages();
     loadBuses();
-    setApprovalQueue(loadAllApprovalQueue());
+    syncApprovalQueue();
   }, []);
 
   const loadPackages = async () => {

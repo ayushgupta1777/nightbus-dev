@@ -437,10 +437,29 @@ const MyBookingsScreen = () => {
 
     try {
       if (isYatra) {
-        if (isFullCancel) {
-          try {
-            await cancelYatraBooking(cancelId, refundPayload.cancellationReason);
-          } catch (err) {}
+        const isLiveMongoYatra =
+          hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(cancelId || ''));
+        if (isLiveMongoYatra) {
+          const cancelRes = await cancelYatraBooking(
+            cancelId,
+            refundPayload.cancellationReason,
+            isFullCancel ? undefined : cancelMemberIndices
+          );
+          if (!cancelRes?.success) {
+            throw new Error(cancelRes?.message || 'Cancellation failed on server');
+          }
+          if (typeof cancelRes.refundAmount === 'number') {
+            refundPayload.refundAmount = cancelRes.refundAmount;
+          }
+          if (typeof cancelRes.cancellationFee === 'number') {
+            refundPayload.cancellationFee = cancelRes.cancellationFee;
+          }
+          if (typeof cancelRes.refundPercent === 'number') {
+            refundPayload.refundPercent = cancelRes.refundPercent;
+          }
+          if (cancelRes.policyName) {
+            refundPayload.cancelledPolicyName = cancelRes.policyName;
+          }
         }
         dispatch(cancelLocalYatraBooking(refundPayload));
         dispatch(cancelLocalBusBooking(refundPayload));

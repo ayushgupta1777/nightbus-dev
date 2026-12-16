@@ -4,9 +4,6 @@ import api, { hasLiveBackendToken } from './api';
 // ── Customer APIs ──────────────────────────────────────────────────
 
 export const getYatraPackages = async (filters = {}) => {
-  if (!hasLiveBackendToken()) {
-    return { success: false, data: [] };
-  }
   try {
     const response = await api.get('/yatra/packages', { params: filters });
     return response;
@@ -17,7 +14,7 @@ export const getYatraPackages = async (filters = {}) => {
 };
 
 export const getYatraPackageDetails = async (packageId) => {
-  if (!hasLiveBackendToken() || String(packageId || '').startsWith('yatra_')) {
+  if (!packageId || String(packageId || '').startsWith('yatra_') || String(packageId || '').startsWith('pkg_')) {
     return { success: false, data: null };
   }
   try {
@@ -50,8 +47,12 @@ export const getYatraBookingDetails = async (bookingId) => {
   return await api.get(`/yatra/bookings/${bookingId}`);
 };
 
-export const cancelYatraBooking = async (bookingId, reason) => {
-  return await api.put(`/yatra/bookings/${bookingId}/cancel`, { reason });
+export const cancelYatraBooking = async (bookingId, reason, cancelledMemberIndices) => {
+  const payload = { reason };
+  if (Array.isArray(cancelledMemberIndices) && cancelledMemberIndices.length > 0) {
+    payload.cancelledMemberIndices = cancelledMemberIndices;
+  }
+  return await api.put(`/yatra/bookings/${bookingId}/cancel`, payload);
 };
 
 // ── Owner APIs ──────────────────────────────────────────────────────
@@ -87,6 +88,23 @@ export const deleteYatraPackage = async (packageId) => {
 
 export const getYatraPackageBookings = async (packageId) => {
   return await api.get(`/yatra/owner/packages/${packageId}/bookings`);
+};
+
+export const getOwnerAllYatraBookings = async (status) => {
+  if (!hasLiveBackendToken()) {
+    return { success: false, data: [] };
+  }
+  try {
+    const params = status ? { status } : undefined;
+    return await api.get('/yatra/owner/bookings', { params });
+  } catch (error) {
+    console.warn('Owner yatra bookings queue API note:', error);
+    return { success: false, data: [] };
+  }
+};
+
+export const decideOwnerYatraBooking = async (bookingId, decision, reason) => {
+  return await api.put(`/yatra/owner/bookings/${bookingId}/decision`, { decision, reason });
 };
 
 export const completeYatraPackage = async (packageId) => {
@@ -143,6 +161,8 @@ export default {
   updateYatraPackage,
   deleteYatraPackage,
   getYatraPackageBookings,
+  getOwnerAllYatraBookings,
+  decideOwnerYatraBooking,
   completeYatraPackage,
   cancelOwnerYatraPackage,
   startTourJourney,

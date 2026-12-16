@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
+import { hasLiveBackendToken } from '../../services/api';
 import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
@@ -341,6 +342,8 @@ const YatraDetailsScreen = () => {
       createdAt: new Date().toISOString(),
     };
 
+    const isLivePkg = hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(pkg._id || ''));
+
     // If online Razorpay selected
     if (paymentMethod === 'online' && typeof window !== 'undefined' && window.Razorpay) {
       try {
@@ -358,17 +361,36 @@ const YatraDetailsScreen = () => {
           theme: { color: '#4f46e5' },
           handler: async function (response) {
             bookingPayload.paymentId = response.razorpay_payment_id;
-            try {
-              await bookYatraPackage({
-                ...bookingPayload,
-                paymentMethod: 'razorpay',
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              });
-            } catch (e) {}
-            dispatch(addYatraBooking(bookingPayload));
-            setBookingSuccess(bookingPayload);
+            let finalBooking = bookingPayload;
+            if (isLivePkg) {
+              try {
+                const res = await bookYatraPackage({
+                  ...bookingPayload,
+                  paymentMethod: 'razorpay',
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                });
+                if (!res?.success || !res?.data) {
+                  throw new Error(res?.message || 'Booking confirmation failed on server');
+                }
+                finalBooking = {
+                  ...bookingPayload,
+                  ...res.data,
+                  _id: res.data._id,
+                  pnr: res.data.bookingRef || bookingPayload.pnr,
+                  boardingOtp: res.data.boardingOtp || bookingPayload.boardingOtp,
+                  status: res.data.status || bookingPayload.status,
+                  selectedSeats: res.data.selectedSeats?.length ? res.data.selectedSeats : bookingPayload.selectedSeats,
+                };
+              } catch (err) {
+                setBookingLoading(false);
+                alert(err?.message || 'Live Yatra booking failed. Your payment could not be confirmed.');
+                return;
+              }
+            }
+            dispatch(addYatraBooking(finalBooking));
+            setBookingSuccess(finalBooking);
             setShowBookingModal(false);
             setBookingLoading(false);
             triggerConfetti();
@@ -387,20 +409,45 @@ const YatraDetailsScreen = () => {
       }
     }
 
-    // Direct simulated confirmation
-    setTimeout(async () => {
+    // Live backend checkout vs local demo fallback
+    if (isLivePkg) {
       try {
-        await bookYatraPackage({
+        const res = await bookYatraPackage({
           ...bookingPayload,
           paymentMethod: paymentMethod === 'wallet' ? 'wallet' : 'razorpay',
         });
-      } catch (e) {}
+        if (!res?.success || !res?.data) {
+          throw new Error(res?.message || 'Server rejected Yatra booking');
+        }
+        const finalBooking = {
+          ...bookingPayload,
+          ...res.data,
+          _id: res.data._id,
+          pnr: res.data.bookingRef || bookingPayload.pnr,
+          boardingOtp: res.data.boardingOtp || bookingPayload.boardingOtp,
+          status: res.data.status || bookingPayload.status,
+          selectedSeats: res.data.selectedSeats?.length ? res.data.selectedSeats : bookingPayload.selectedSeats,
+        };
+        dispatch(addYatraBooking(finalBooking));
+        setBookingSuccess(finalBooking);
+        setShowBookingModal(false);
+        setBookingLoading(false);
+        triggerConfetti();
+      } catch (err) {
+        setBookingLoading(false);
+        alert(err?.message || 'Booking failed. Please check wallet balance or selected berths.');
+      }
+      return;
+    }
+
+    // Demo/seeded package confirmation (non-MongoDB ID)
+    setTimeout(() => {
       dispatch(addYatraBooking(bookingPayload));
       setBookingSuccess(bookingPayload);
       setShowBookingModal(false);
       setBookingLoading(false);
       triggerConfetti();
-    }, 800);
+    }, 600);
   };
 
   if (loading || !pkg) {
