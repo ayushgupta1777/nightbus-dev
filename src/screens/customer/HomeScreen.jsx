@@ -37,8 +37,10 @@ import {
   Wind,
   Mountain,
   Heart,
-  Shield
+  Shield,
+  Globe
 } from 'lucide-react';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   DEFAULT_HERO_BANNERS,
   DEFAULT_AD_SLIDES,
@@ -112,6 +114,8 @@ const HomeScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const { user, activeRole } = useSelector((state) => state.auth);
+  const { language, setLanguage, t, translateSlide, currentLanguageMeta, supportedLanguages } = useLanguage();
+  const [showHomeLangMenu, setShowHomeLangMenu] = useState(false);
   const searchCriteria = useSelector((state) => state.journey.searchCriteria) || {};
 
   // Search states for hero bus search card
@@ -161,9 +165,9 @@ const HomeScreen = () => {
 
   const getGreeting = () => {
     const h = new Date().getHours();
-    if (h < 12) return 'Good Morning';
-    if (h < 17) return 'Good Afternoon';
-    return 'Good Evening';
+    if (h < 12) return t('home.greetingMorning', 'Good Morning');
+    if (h < 17) return t('home.greetingAfternoon', 'Good Afternoon');
+    return t('home.greetingEvening', 'Good Evening');
   };
 
   const showToast = (msg) => {
@@ -431,14 +435,14 @@ const HomeScreen = () => {
     );
   };
 
-  const firstName = user?.name ? user.name.split(' ')[0] : 'Traveler';
+  const firstName = user?.name ? user.name.split(' ')[0] : t('home.travelerFallback', 'Traveler');
 
   const quickServices = [
     {
       id: 'yatra',
       icon: Sparkles,
-      label: 'Yatra Pilgrimages',
-      sub: 'Temple & shrine packages',
+      label: t('home.srvYatraLabel', 'Yatra Pilgrimages'),
+      sub: t('home.srvYatraSub', 'Temple & shrine packages'),
       color: '#8b5cf6',
       bg: '#f5f3ff',
       onClick: () => navigate('/yatra'),
@@ -446,8 +450,8 @@ const HomeScreen = () => {
     {
       id: 'rentals',
       icon: Bus,
-      label: 'Bus Charter',
-      sub: 'Weddings & group tours',
+      label: t('home.srvRentalsLabel', 'Bus Charter'),
+      sub: t('home.srvRentalsSub', 'Weddings & group tours'),
       color: '#6366f1',
       bg: '#eef2ff',
       onClick: () => navigate('/rentals'),
@@ -455,8 +459,8 @@ const HomeScreen = () => {
     {
       id: 'tracking',
       icon: Radio,
-      label: 'Live Tracking',
-      sub: 'Real-time satellite GPS',
+      label: t('home.srvTrackingLabel', 'Live Tracking'),
+      sub: t('home.srvTrackingSub', 'Real-time satellite GPS'),
       color: '#0ea5e9',
       bg: '#f0f9ff',
       onClick: () => navigate('/my-bookings'),
@@ -464,8 +468,8 @@ const HomeScreen = () => {
     {
       id: 'tickets',
       icon: Ticket,
-      label: 'My Bookings',
-      sub: 'E-tickets & manifests',
+      label: t('home.srvBookingsLabel', 'My Bookings'),
+      sub: t('home.srvBookingsSub', 'E-tickets & manifests'),
       color: '#10b981',
       bg: '#ecfdf5',
       onClick: () => navigate('/my-bookings'),
@@ -533,7 +537,85 @@ const HomeScreen = () => {
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
+            {/* Quick Language Switcher Pill */}
+            <button
+              type="button"
+              onClick={() => setShowHomeLangMenu((prev) => !prev)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                border: '1px solid rgba(255, 255, 255, 0.28)',
+                padding: '4px 9px',
+                borderRadius: '20px',
+                color: '#ffffff',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+              title="Change Language"
+            >
+              <Globe size={12} color="#fbbf24" />
+              <span>{currentLanguageMeta.short}</span>
+            </button>
+
+            {showHomeLangMenu && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '36px',
+                  right: '0',
+                  backgroundColor: '#ffffff',
+                  borderRadius: '14px',
+                  padding: '6px',
+                  boxShadow: '0 14px 32px rgba(15, 23, 42, 0.28)',
+                  border: '1px solid #e2e8f0',
+                  zIndex: 120,
+                  minWidth: '150px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px',
+                }}
+              >
+                {supportedLanguages.map((langOpt) => {
+                  const isCur = language === langOpt.code;
+                  return (
+                    <button
+                      key={langOpt.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(langOpt.code);
+                        setShowHomeLangMenu(false);
+                        showToast(`${langOpt.nativeName} selected`);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        padding: '7px 10px',
+                        borderRadius: '9px',
+                        border: 'none',
+                        backgroundColor: isCur ? '#eef2ff' : 'transparent',
+                        color: isCur ? '#4338ca' : '#0f172a',
+                        fontSize: '12px',
+                        fontWeight: isCur ? 800 : 600,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span>{langOpt.nativeName}</span>
+                      <span style={{ fontSize: '10px', color: isCur ? '#4f46e5' : '#94a3b8' }}>
+                        {isCur ? '✓' : langOpt.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Location Chip */}
             <div style={{
               display: 'flex',
@@ -602,7 +684,7 @@ const HomeScreen = () => {
               {firstName}
             </div>
             <div style={{ fontSize: '12px', color: '#e0e7ff', marginTop: '2px' }}>
-              Where are you traveling tonight?
+              {t('home.whereTonight', 'Where are you traveling tonight?')}
             </div>
           </div>
 
@@ -643,10 +725,10 @@ const HomeScreen = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Bus size={16} color="#6366f1" />
-              <span>Book Intercity Sleeper Bus</span>
+              <span>{t('home.bookIntercitySleeper', 'Book Intercity Sleeper Bus')}</span>
             </span>
             <span style={{ fontSize: '10px', fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 7px', borderRadius: '6px' }}>
-              Instant Confirm
+              {t('home.instantConfirm', 'Instant Confirm')}
             </span>
           </div>
 
@@ -664,7 +746,7 @@ const HomeScreen = () => {
               <MapPin size={18} color="#6366f1" />
               <div style={{ flex: 1 }}>
                 <span style={{ fontSize: '10px', color: '#6366f1', fontWeight: 800, display: 'block', textTransform: 'uppercase' }}>
-                  FROM
+                  {t('home.from', 'FROM')}
                 </span>
                 <input
                   type="text"
@@ -673,7 +755,7 @@ const HomeScreen = () => {
                   onFocus={() => {
                     if (fromCity.trim().length >= 1) fetchLocationSuggestions(fromCity, 'source');
                   }}
-                  placeholder="Departure city (e.g. Katni)..."
+                  placeholder={t('home.fromPlaceholder', 'Departure city (e.g. Katni)...')}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -714,7 +796,7 @@ const HomeScreen = () => {
               }}>
                 {loadingSuggestions ? (
                   <div style={{ padding: '12px', textAlign: 'center', color: '#6366f1', fontSize: '12px' }}>
-                    Searching cities...
+                    {t('home.searchingCities', 'Searching cities...')}
                   </div>
                 ) : sourceSuggestions.length > 0 ? (
                   sourceSuggestions.map((loc) => (
@@ -728,7 +810,7 @@ const HomeScreen = () => {
                   ))
                 ) : (
                   <div style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontSize: '12px' }}>
-                    No matching cities
+                    {t('home.noMatchingCities', 'No matching cities')}
                   </div>
                 )}
               </div>
@@ -773,7 +855,7 @@ const HomeScreen = () => {
               <MapPin size={18} color="#ef4444" />
               <div style={{ flex: 1 }}>
                 <span style={{ fontSize: '10px', color: '#ef4444', fontWeight: 800, display: 'block', textTransform: 'uppercase' }}>
-                  TO
+                  {t('home.to', 'TO')}
                 </span>
                 <input
                   type="text"
@@ -782,7 +864,7 @@ const HomeScreen = () => {
                   onFocus={() => {
                     if (toCity.trim().length >= 1) fetchLocationSuggestions(toCity, 'destination');
                   }}
-                  placeholder="Destination city (e.g. Rupnath)..."
+                  placeholder={t('home.toPlaceholder', 'Destination city (e.g. Rupnath)...')}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -823,7 +905,7 @@ const HomeScreen = () => {
               }}>
                 {loadingSuggestions ? (
                   <div style={{ padding: '12px', textAlign: 'center', color: '#ef4444', fontSize: '12px' }}>
-                    Searching cities...
+                    {t('home.searchingCities', 'Searching cities...')}
                   </div>
                 ) : destSuggestions.length > 0 ? (
                   destSuggestions.map((loc) => (
@@ -837,7 +919,7 @@ const HomeScreen = () => {
                   ))
                 ) : (
                   <div style={{ padding: '12px', textAlign: 'center', color: '#94a3b8', fontSize: '12px' }}>
-                    No matching cities
+                    {t('home.noMatchingCities', 'No matching cities')}
                   </div>
                 )}
               </div>
@@ -887,7 +969,7 @@ const HomeScreen = () => {
                 cursor: 'pointer',
               }}
             >
-              Today
+              {t('home.today', 'Today')}
             </button>
             <button
               type="button"
@@ -903,7 +985,7 @@ const HomeScreen = () => {
                 cursor: 'pointer',
               }}
             >
-              Tomorrow
+              {t('home.tomorrow', 'Tomorrow')}
             </button>
           </div>
 
@@ -928,13 +1010,13 @@ const HomeScreen = () => {
               boxShadow: '0 4px 14px rgba(30, 27, 75, 0.35)',
             }}
           >
-            <span>SEARCH BUSES</span>
+            <span>{t('home.searchBuses', 'SEARCH BUSES')}</span>
             <ArrowRight size={17} />
           </button>
 
           {/* Popular Fast Corridors */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', paddingTop: '2px' }}>
-            <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Popular:</span>
+            <span style={{ fontSize: '10px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>{t('home.popular', 'Popular:')}</span>
             {[
               { from: 'Katni', to: 'Rupnath' },
               { from: 'Bhopal', to: 'Indore' },
@@ -984,7 +1066,7 @@ const HomeScreen = () => {
               <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
               <div>
                 <span style={{ fontSize: '12px', fontWeight: 800, color: '#065f46', display: 'block' }}>
-                  Upcoming Trip: {activeBookings[0].from} → {activeBookings[0].to}
+                  {t('home.upcomingTrip', 'Upcoming Trip')}: {activeBookings[0].from} → {activeBookings[0].to}
                 </span>
                 <span style={{ fontSize: '10px', color: '#047857' }}>
                   PNR: {activeBookings[0].pnr || 'NB88492019'}
@@ -995,7 +1077,7 @@ const HomeScreen = () => {
               onClick={() => navigate('/my-bookings')}
               style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: '8px', padding: '6px 12px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
             >
-              View Ticket
+              {t('home.viewTicket', 'View Ticket')}
             </button>
           </div>
         )}
@@ -1003,7 +1085,7 @@ const HomeScreen = () => {
         {/* ── Quick Services Grid ─────────────────────────────────────────── */}
         <div>
           <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: '0 0 10px' }}>
-            Quick Services
+            {t('home.quickServices', 'Quick Services')}
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
             {quickServices.map((srv) => {
@@ -1070,13 +1152,13 @@ const HomeScreen = () => {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: 0 }}>
-              Special Yatra Tours
+              {t('home.specialYatraTours', 'Special Yatra Tours')}
             </h2>
             <button
               onClick={() => navigate('/yatra')}
               style={{ background: 'none', border: 'none', color: '#6366f1', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
             >
-              See All →
+              {t('home.seeAll', 'See All →')}
             </button>
           </div>
 
@@ -1103,10 +1185,10 @@ const HomeScreen = () => {
               padding: '16px',
             }}>
               <span style={{ fontSize: '16px', fontWeight: 900, color: '#ffffff' }}>
-                {banners[currentBannerIndex]?.title || 'Char Dham Pilgrimage'}
+                {banners[currentBannerIndex]?.title || t('home.defaultYatraTitle', 'Char Dham Pilgrimage')}
               </span>
               <span style={{ fontSize: '12px', color: '#e2e8f0', marginTop: '2px' }}>
-                {banners[currentBannerIndex]?.subtitle || 'Sleeper coach tour with VIP temple darshan'}
+                {banners[currentBannerIndex]?.subtitle || t('home.defaultYatraSub', 'Sleeper coach tour with VIP temple darshan')}
               </span>
               <button
                 onClick={() => navigate('/yatra')}
@@ -1123,7 +1205,7 @@ const HomeScreen = () => {
                   cursor: 'pointer',
                 }}
               >
-                Book Package
+                {t('home.bookPackage', 'Book Package')}
               </button>
             </div>
           </div>
@@ -1132,7 +1214,7 @@ const HomeScreen = () => {
         {/* ── Popular Destinations ────────────────────────────────────────── */}
         <div>
           <h2 style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', margin: '0 0 10px' }}>
-            Top Destinations
+            {t('home.topDestinations', 'Top Destinations')}
           </h2>
           <div style={{ 
             display: 'flex', 
@@ -1174,7 +1256,7 @@ const HomeScreen = () => {
                     {dest.name}
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px' }}>
-                    <span style={{ fontSize: '10px', color: '#64748b' }}>From</span>
+                    <span style={{ fontSize: '10px', color: '#64748b' }}>{t('home.fromFare', 'From')}</span>
                     <span style={{ fontSize: '11px', fontWeight: 800, color: '#10b981' }}>{dest.fare}</span>
                   </div>
                 </div>
@@ -1196,16 +1278,16 @@ const HomeScreen = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShieldCheck size={20} color="#10b981" />
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>Verified Fleets</div>
-              <div style={{ fontSize: '10px', color: '#64748b' }}>RTO & KYC Certified</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{t('home.verifiedFleets', 'Verified Fleets')}</div>
+              <div style={{ fontSize: '10px', color: '#64748b' }}>{t('home.rtoCertified', 'RTO & KYC Certified')}</div>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Zap size={20} color="#6366f1" />
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>98% On-Time</div>
-              <div style={{ fontSize: '10px', color: '#64748b' }}>GPS Monitored</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{t('home.onTimeRate', '98% On-Time')}</div>
+              <div style={{ fontSize: '10px', color: '#64748b' }}>{t('home.gpsMonitored', 'GPS Monitored')}</div>
             </div>
           </div>
         </div>
@@ -1213,7 +1295,7 @@ const HomeScreen = () => {
         {/* ── Bottom Advertisement Slider (Tirth Yatra • Daily Bus • Marketplace Services — Admin Controlled) ── */}
         {adSlides.length > 0 && (() => {
           const safeAdIdx = currentAdIndex % adSlides.length;
-          const activeAd = adSlides[safeAdIdx] || DEFAULT_AD_SLIDES[0];
+          const activeAd = translateSlide(adSlides[safeAdIdx] || DEFAULT_AD_SLIDES[0]);
           const adImage = getImageUrl(activeAd.image) || DEFAULT_AD_SLIDES[0].image;
           return (
             <div>
@@ -1221,7 +1303,7 @@ const HomeScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Megaphone size={16} color="#4f46e5" />
                   <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-                    Services & Marketplace Ads
+                    {t('home.servicesMarketplaceAds', 'Services & Marketplace Ads')}
                   </h2>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1240,11 +1322,11 @@ const HomeScreen = () => {
                         cursor: 'pointer',
                       }}
                     >
-                      Manage Ads
+                      {t('home.manageAds', 'Manage Ads')}
                     </button>
                   )}
                   <span style={{ fontSize: '10px', fontWeight: 800, color: '#64748b', background: '#e2e8f0', padding: '2px 7px', borderRadius: '99px' }}>
-                    Yatra • Bus • Services
+                    {t('home.yatraBusServicesTag', 'Yatra • Bus • Services')}
                   </span>
                 </div>
               </div>
@@ -1314,7 +1396,7 @@ const HomeScreen = () => {
                           gap: '5px',
                         }}
                       >
-                        <span>{activeAd.ctaText || 'Explore Now'}</span>
+                        <span>{activeAd.ctaText || t('home.exploreNow', 'Explore Now')}</span>
                         <ArrowRight size={13} />
                       </button>
 
@@ -1394,7 +1476,7 @@ const HomeScreen = () => {
         {/* ── Lowest Slider: Go Green • 100% Emission-Free EV & Sustainable Development ── */}
         {greenSlides.length > 0 && (() => {
           const safeGreenIdx = currentGreenIndex % greenSlides.length;
-          const activeGreen = greenSlides[safeGreenIdx] || DEFAULT_GREEN_SLIDES[0];
+          const activeGreen = translateSlide(greenSlides[safeGreenIdx] || DEFAULT_GREEN_SLIDES[0]);
           const greenImage = getImageUrl(activeGreen.image) || DEFAULT_GREEN_SLIDES[0].image;
           return (
             <div style={{ marginBottom: '26px' }}>
@@ -1402,7 +1484,7 @@ const HomeScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Leaf size={17} color="#059669" />
                   <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#065f46', margin: 0 }}>
-                    Go Green • 100% Emission-Free EV
+                    {t('home.goGreenTitle', 'Go Green • 100% Emission-Free EV')}
                   </h2>
                 </div>
                 <span style={{
@@ -1413,7 +1495,7 @@ const HomeScreen = () => {
                   padding: '3px 8px',
                   borderRadius: '99px',
                 }}>
-                  Zero Smoke • SDG
+                  {t('home.goGreenTag', 'Zero Smoke • SDG')}
                 </span>
               </div>
 
@@ -1497,11 +1579,11 @@ const HomeScreen = () => {
                           }}
                         >
                           <Wind size={12} />
-                          <span>{activeGreen.ctaText || 'Explore EV Fleet'}</span>
+                          <span>{activeGreen.ctaText || t('home.goGreenExplore', 'Explore EV Fleet')}</span>
                         </button>
                         <span style={{ fontSize: '10px', color: '#ecfdf5', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <Droplets size={11} color="#6ee7b7" />
-                          Air & Water Safe
+                          {t('home.airWaterSafe', 'Air & Water Safe')}
                         </span>
                       </div>
 
@@ -1581,7 +1663,7 @@ const HomeScreen = () => {
         {/* ── Hill Station Tours, Safari & Optional Local Taxi Slider (Below Go Green) ── */}
         {hillSlides.length > 0 && (() => {
           const safeHillIdx = currentHillIndex % hillSlides.length;
-          const activeHill = hillSlides[safeHillIdx] || DEFAULT_HILL_STATION_SLIDES[0];
+          const activeHill = translateSlide(hillSlides[safeHillIdx] || DEFAULT_HILL_STATION_SLIDES[0]);
           const hillImage = getImageUrl(activeHill.image) || DEFAULT_HILL_STATION_SLIDES[0].image;
           return (
             <div style={{ marginBottom: '26px' }}>
@@ -1589,7 +1671,7 @@ const HomeScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Mountain size={17} color="#0284c7" />
                   <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-                    Hill Station Safari & Cab Add-ons
+                    {t('home.hillTitle', 'Hill Station Safari & Cab Add-ons')}
                   </h2>
                 </div>
                 <span style={{
@@ -1600,7 +1682,7 @@ const HomeScreen = () => {
                   padding: '3px 8px',
                   borderRadius: '99px',
                 }}>
-                  Optional • Marketplace
+                  {t('home.hillTag', 'Optional • Marketplace')}
                 </span>
               </div>
 
@@ -1682,7 +1764,7 @@ const HomeScreen = () => {
                           gap: '5px',
                         }}
                       >
-                        <span>{activeHill.ctaText || 'Book Optional Add-on'}</span>
+                        <span>{activeHill.ctaText || t('home.hillCtaFallback', 'Book Optional Add-on')}</span>
                         <ArrowRight size={12} />
                       </button>
 
@@ -1759,83 +1841,145 @@ const HomeScreen = () => {
           );
         })()}
 
-        {/* ── Bottom Patriotic Brand Footer ("Made in India • With Salute to Indian Armed Forces & Citizens") ── */}
+        {/* ── Colorful "Made in India / Crafted for Bharat" Footer (Strictly Brand Pride, No Army Mixed) ── */}
         <footer
           style={{
-            marginTop: '10px',
-            marginBottom: '12px',
-            padding: '22px 16px',
-            borderRadius: '20px',
-            background: 'linear-gradient(145deg, #f8fafc 0%, #eef2ff 50%, #f0fdf4 100%)',
-            border: '1px solid #e2e8f0',
+            marginTop: '6px',
+            marginBottom: '6px',
+            borderRadius: '22px',
+            overflow: 'hidden',
+            background: 'linear-gradient(135deg, #fff7ed 0%, #fefce8 28%, #eef2ff 68%, #ecfdf5 100%)',
+            border: '1.5px solid #fed7aa',
+            boxShadow: '0 8px 22px rgba(234, 88, 12, 0.1)',
           }}
         >
-          <div style={{
-            fontSize: '30px',
-            fontWeight: 900,
-            letterSpacing: '-1.2px',
-            lineHeight: 1.05,
-            background: 'linear-gradient(90deg, #94a3b8 0%, #64748b 50%, #94a3b8 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            opacity: 0.72,
-          }}>
-            Mile by Mile,
-            <br />
-            Crafted for Bharat.
-          </div>
+          {/* Vibrant Tricolor Ribbon Accent */}
+          <div style={{ height: '5px', background: 'linear-gradient(90deg, #f97316 0%, #ffffff 50%, #10b981 100%)' }} />
 
-          <div style={{
-            marginTop: '14px',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '8px',
-          }}>
-            <span style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-              background: '#ffffff',
-              border: '1px solid #fed7aa',
-              color: '#9a3412',
-              padding: '5px 10px',
-              borderRadius: '99px',
-              fontSize: '11.5px',
-              fontWeight: 800,
-              boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+          <div style={{ padding: '20px 18px' }}>
+            <div style={{
+              fontSize: '30px',
+              fontWeight: 900,
+              letterSpacing: '-1px',
+              lineHeight: 1.08,
+              background: 'linear-gradient(90deg, #ea580c 0%, #6366f1 52%, #059669 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
             }}>
-              <Heart size={12} color="#ea580c" fill="#ea580c" />
-              <span>Made in India 🇮🇳</span>
-            </span>
+              {t('home.bharatHeadingLine1', 'Mile by Mile,')}
+              <br />
+              {t('home.bharatHeadingLine2', 'Crafted for Bharat.')}
+            </div>
 
-            <span style={{
-              display: 'inline-flex',
+            <div style={{
+              marginTop: '14px',
+              display: 'flex',
+              flexWrap: 'wrap',
               alignItems: 'center',
-              gap: '5px',
-              background: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#065f46',
-              padding: '5px 10px',
-              borderRadius: '99px',
-              fontSize: '11.5px',
-              fontWeight: 800,
+              gap: '8px',
             }}>
-              <Shield size={12} color="#059669" />
-              <span>Saluting the Indian Army & Every Citizen</span>
-            </span>
-          </div>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
+                color: '#ffffff',
+                padding: '6px 12px',
+                borderRadius: '99px',
+                fontSize: '12px',
+                fontWeight: 900,
+                boxShadow: '0 4px 10px rgba(234, 88, 12, 0.25)',
+              }}>
+                <Heart size={12} color="#ffffff" fill="#ffffff" />
+                <span>{t('home.madeInIndia', 'Made in India 🇮🇳')}</span>
+              </span>
 
-          <div style={{
-            marginTop: '10px',
-            fontSize: '11px',
-            fontWeight: 600,
-            color: '#64748b',
-            lineHeight: 1.45,
-          }}>
-            Built with pride in India for pilgrims, daily travellers, bus captains & our brave Armed Forces — connecting every corner safely.
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: '#eef2ff',
+                border: '1px solid #c7d2fe',
+                color: '#4338ca',
+                padding: '5px 11px',
+                borderRadius: '99px',
+                fontSize: '11px',
+                fontWeight: 800,
+              }}>
+                <Sparkles size={11} color="#6366f1" />
+                <span>{t('home.prideTag', 'Bharat Pride • Swadeshi Mobility')}</span>
+              </span>
+            </div>
+
+            <div style={{
+              marginTop: '11px',
+              fontSize: '11.5px',
+              fontWeight: 600,
+              color: '#475569',
+              lineHeight: 1.45,
+            }}>
+              {t('home.bharatBody', 'Crafted across Bharat with joy, comfort & vibrant spirit for pilgrims, daily families and bus captains.')}
+            </div>
           </div>
         </footer>
+
+        {/* ── Separate Standalone Indian Army Salute Card (Pure Respect, Zero Official Affiliation) ── */}
+        <section
+          aria-label="Salute to the Indian Army"
+          style={{
+            marginTop: '6px',
+            marginBottom: '14px',
+            padding: '16px 18px',
+            borderRadius: '18px',
+            background: 'linear-gradient(135deg, #064e3b 0%, #0f172a 100%)',
+            border: '1.5px solid #34d399',
+            boxShadow: '0 8px 20px rgba(6, 78, 59, 0.18)',
+            color: '#ffffff',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                background: 'rgba(52, 211, 153, 0.18)',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <Shield size={16} color="#6ee7b7" />
+              </div>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#ecfdf5' }}>
+                {t('home.armyTitle', 'A Heartfelt Salute to the Indian Army')}
+              </div>
+            </div>
+
+            <span style={{
+              fontSize: '10px',
+              fontWeight: 800,
+              color: '#a7f3d0',
+              background: 'rgba(16, 185, 129, 0.16)',
+              border: '1px solid rgba(110, 231, 183, 0.35)',
+              padding: '3px 9px',
+              borderRadius: '99px',
+            }}>
+              {t('home.armyTag', 'Salute & Gratitude')}
+            </span>
+          </div>
+
+          <p style={{
+            margin: '10px 0 0',
+            fontSize: '11.5px',
+            fontWeight: 500,
+            color: '#d1fae5',
+            lineHeight: 1.5,
+          }}>
+            {t('home.armyBody', 'No official affiliation — just deepest respect & gratitude. Because of our brave Indian Army, we travel safely from city to city across Bharat.')}
+          </p>
+        </section>
 
       </div>
     </div>

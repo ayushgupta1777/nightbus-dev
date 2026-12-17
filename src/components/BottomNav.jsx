@@ -2,6 +2,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useLanguage } from '../context/LanguageContext';
 import {
   Home,
   Ticket,
@@ -23,57 +24,58 @@ const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { activeRole } = useSelector((state) => state.auth);
+  const { t } = useLanguage();
 
 
 
 
   // Exact 5 Tabs from CustomerStack.js: HomeTab, BookingsTab, ServicesTab, FoodTab, ProfileTab
   const customerTabs = [
-    { path: '/', label: 'Home', icon: Home },
-    { path: '/my-bookings', label: 'My Trips', icon: Ticket },
-    { path: '/rentals', label: 'Services', icon: Briefcase },
-    { path: '/food', label: 'Food', icon: UtensilsCrossed },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/', label: t('tabs.home', 'Home'), icon: Home },
+    { path: '/my-bookings', label: t('tabs.trips', 'My Trips'), icon: Ticket },
+    { path: '/rentals', label: t('tabs.services', 'Services'), icon: Briefcase },
+    { path: '/food', label: t('tabs.food', 'Food'), icon: UtensilsCrossed },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   // OwnerStack.js Tabs
   const ownerTabs = [
-    { path: '/owner/dashboard', label: 'Dashboard', icon: BarChart3 },
-    { path: '/owner/buses', label: 'Buses', icon: Bus },
-    { path: '/owner/routes', label: 'Routes', icon: Settings },
-    { path: '/wallet', label: 'Revenue', icon: Ticket },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/owner/dashboard', label: t('tabs.dashboard', 'Dashboard'), icon: BarChart3 },
+    { path: '/owner/buses', label: t('tabs.buses', 'Buses'), icon: Bus },
+    { path: '/owner/routes', label: t('tabs.routes', 'Routes'), icon: Settings },
+    { path: '/wallet', label: t('tabs.revenue', 'Revenue'), icon: Ticket },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   // StaffStack.js Tabs
   const staffTabs = [
-    { path: '/staff/dashboard', label: 'Dashboard', icon: Bus },
-    { path: '/staff/scanner', label: 'Scan QR', icon: QrCode },
-    { path: '/staff/manifest', label: 'Manifest', icon: Users },
-    { path: '/staff/verify', label: 'Verify OTP', icon: KeyRound },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/staff/dashboard', label: t('tabs.dashboard', 'Dashboard'), icon: Bus },
+    { path: '/staff/scanner', label: t('tabs.scanQr', 'Scan QR'), icon: QrCode },
+    { path: '/staff/manifest', label: t('tabs.manifest', 'Manifest'), icon: Users },
+    { path: '/staff/verify', label: t('tabs.verifyOtp', 'Verify OTP'), icon: KeyRound },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   // VendorStack.js Tabs
   const vendorTabs = [
-    { path: '/food', label: 'Orders', icon: UtensilsCrossed },
-    { path: '/wallet', label: 'Earnings', icon: Ticket },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/food', label: t('tabs.orders', 'Orders'), icon: UtensilsCrossed },
+    { path: '/wallet', label: t('tabs.earnings', 'Earnings'), icon: Ticket },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   // ProviderStack.js Tabs
   const providerTabs = [
-    { path: '/rentals', label: 'Requests', icon: Wrench },
-    { path: '/wallet', label: 'Wallet', icon: Ticket },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/rentals', label: t('tabs.requests', 'Requests'), icon: Wrench },
+    { path: '/wallet', label: t('tabs.wallet', 'Wallet'), icon: Ticket },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   // AdminStack.js Tabs
   const adminTabs = [
-    { path: '/owner/dashboard', label: 'Oversight', icon: ShieldCheck },
-    { path: '/developer?tab=homeCms', label: 'Home Ads', icon: Sparkles },
-    { path: '/staff/manifest', label: 'Manifest', icon: Users },
-    { path: '/profile', label: 'Profile', icon: User },
+    { path: '/owner/dashboard', label: t('tabs.oversight', 'Oversight'), icon: ShieldCheck },
+    { path: '/developer?tab=homeCms', label: t('tabs.homeAds', 'Home Ads'), icon: Sparkles },
+    { path: '/staff/manifest', label: t('tabs.manifest', 'Manifest'), icon: Users },
+    { path: '/profile', label: t('tabs.profile', 'Profile'), icon: User },
   ];
 
   let currentTabs = customerTabs;

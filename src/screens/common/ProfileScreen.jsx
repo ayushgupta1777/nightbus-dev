@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../../store/slices/authSlice';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   isPushPreferenceEnabled,
   setPushPreferenceEnabled,
@@ -37,7 +38,8 @@ const ProfileScreen = ({ onOpenRoleModal }) => {
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(() => isPushPreferenceEnabled());
   const [pushTestStatus, setPushTestStatus] = useState('');
-  const [language, setLanguage] = useState('English');
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const { language, setLanguage, currentLanguageMeta, supportedLanguages, t } = useLanguage();
 
   const handleTogglePush = async (checked) => {
     setNotificationsEnabled(checked);
@@ -294,44 +296,102 @@ const ProfileScreen = ({ onOpenRoleModal }) => {
           </div>
           <div style={{ backgroundColor: '#ffffff', borderRadius: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
             <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
               padding: '14px 16px',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '12px',
-                  backgroundColor: '#eef2ff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#6366f1',
-                }}>
-                  <Globe size={20} />
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                  <div style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '12px',
+                    backgroundColor: '#eef2ff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#6366f1',
+                  }}>
+                    <Globe size={20} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>
+                      {t('profile.languageTitle', 'Language')}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>
+                      {t('profile.languageSub', 'Change app & Home interface language')}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>Language</div>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>Change app interface language</div>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowLanguagePicker((prev) => !prev)}
+                  style={{
+                    backgroundColor: '#e0e7ff',
+                    color: '#4338ca',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {currentLanguageMeta.nativeName} ▾
+                </button>
               </div>
-              <button
-                onClick={() => setLanguage(language === 'English' ? 'Hindi' : 'English')}
-                style={{
-                  backgroundColor: '#e0e7ff',
-                  color: '#4338ca',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '5px 10px',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                {language}
-              </button>
+
+              {showLanguagePicker && (
+                <div style={{
+                  marginTop: '12px',
+                  paddingTop: '12px',
+                  borderTop: '1px dashed #e2e8f0',
+                }}>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#475569', marginBottom: '8px' }}>
+                    {t('profile.chooseLanguage', 'Choose App Language')}
+                  </div>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: '8px',
+                  }}>
+                    {supportedLanguages.map((langOpt) => {
+                      const active = language === langOpt.code;
+                      return (
+                        <button
+                          key={langOpt.code}
+                          type="button"
+                          onClick={() => {
+                            setLanguage(langOpt.code);
+                            setShowLanguagePicker(false);
+                          }}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 10px',
+                            borderRadius: '10px',
+                            border: active ? '1.5px solid #4f46e5' : '1px solid #e2e8f0',
+                            backgroundColor: active ? '#eef2ff' : '#f8fafc',
+                            color: active ? '#312e81' : '#334155',
+                            fontSize: '12px',
+                            fontWeight: active ? 800 : 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span>{langOpt.nativeName}</span>
+                          <span style={{ fontSize: '10px', color: active ? '#4f46e5' : '#94a3b8' }}>
+                            {active ? '✓' : langOpt.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div style={{ height: '1px', backgroundColor: '#f1f5f9' }} />
