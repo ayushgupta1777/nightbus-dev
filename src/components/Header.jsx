@@ -11,7 +11,8 @@ import {
   Smartphone,
   Monitor,
   Bell,
-  GitBranch
+  GitBranch,
+  ClipboardCheck
 } from 'lucide-react';
 
 const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
@@ -167,6 +168,27 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
             <span>Workflow</span>
           </button>
 
+          <button
+            onClick={() => navigate('/qa-portal')}
+            style={{
+              background: 'rgba(217, 70, 239, 0.18)',
+              border: '1px solid rgba(217, 70, 239, 0.45)',
+              color: '#f5d0fe',
+              borderRadius: '8px',
+              padding: '6px 10px',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+            title="Open QA History, AI Understanding & Test Writer"
+          >
+            <ClipboardCheck size={13} color="#e879f9" />
+            <span>QA Portal</span>
+          </button>
+
           {token && (
             <button
               onClick={handleLogout}
@@ -213,6 +235,30 @@ const Header = ({ onOpenRoleModal, viewMode = 'phone', onToggleViewMode }) => {
         >
           <GitBranch size={12} color="#a5b4fc" />
           <span>Workflow</span>
+        </button>
+
+        <button
+          onClick={() => navigate('/qa-portal')}
+          style={{
+            background: 'rgba(134, 25, 143, 0.9)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            border: '1px solid rgba(240, 171, 252, 0.45)',
+            color: '#fae8ff',
+            borderRadius: '24px',
+            padding: '7px 10px',
+            fontSize: '11px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            boxShadow: '0 4px 15px rgba(0, 0, 0, 0.3)',
+          }}
+          title="QA History & Test Writer"
+        >
+          <ClipboardCheck size={12} color="#f0abfc" />
+          <span>QA Portal</span>
         </button>
 
         <button

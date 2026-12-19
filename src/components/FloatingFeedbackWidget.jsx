@@ -1,6 +1,6 @@
 // ==================== src/components/FloatingFeedbackWidget.jsx ====================
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { 
   Bug, 
@@ -50,11 +50,13 @@ const getScreenNameFromPath = (pathname) => {
   if (pathname.startsWith('/staff/location')) return 'ManualLocationScreen';
   if (pathname.startsWith('/developer')) return 'DeveloperDashboardScreen';
   if (pathname.startsWith('/workflow')) return 'BookingWorkflowScreen';
+  if (pathname.startsWith('/qa-portal')) return 'QaTestingPortalScreen';
   return 'AppScreen (' + pathname + ')';
 };
 
 const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user, activeRole } = useSelector((state) => state.auth || {});
 
   const [isOpen, setIsOpen] = useState(false);
@@ -263,6 +265,26 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                   <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.2px' }}>
                     Tester Feedback & AI Pipeline
                   </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      navigate('/qa-portal');
+                    }}
+                    style={{
+                      marginTop: '3px',
+                      background: 'rgba(99, 102, 241, 0.25)',
+                      border: '1px solid rgba(165, 180, 252, 0.4)',
+                      color: '#c7d2fe',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Open Full QA History & Test Writer →
+                  </button>
                 </div>
               </div>
               <button
