@@ -7,6 +7,7 @@ import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import RoleSwitcherModal from './components/RoleSwitcherModal';
 import FloatingFeedbackWidget from './components/FloatingFeedbackWidget';
+import { BusRouteLoaderOverlay } from './components/BusRoadAnimation';
 import {
   initializeWebNotifications,
   INCOMING_NOTIFICATION_EVENT,
@@ -55,9 +56,16 @@ function App() {
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('phone'); // 'phone' or 'web'
   const [liveNotifToast, setLiveNotifToast] = useState(null);
+  const [routeTransitioning, setRouteTransitioning] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const user = useSelector((state) => state.auth.user);
+
+  useEffect(() => {
+    setRouteTransitioning(true);
+    const tId = setTimeout(() => setRouteTransitioning(false), 380);
+    return () => clearTimeout(tId);
+  }, [location.pathname]);
 
   useEffect(() => {
     initializeWebNotifications(user);
@@ -199,6 +207,7 @@ function App() {
 
       {/* Universal Floating QA Feedback & AI Auto-Fix Widget */}
       <FloatingFeedbackWidget viewMode={viewMode} />
+      <BusRouteLoaderOverlay visible={routeTransitioning} />
     </>
   );
 }

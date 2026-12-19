@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getYatraPackages } from '../../services/yatraService';
 import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
+import { useLanguage } from '../../context/LanguageContext';
 import { 
   Compass, 
   Calendar, 
@@ -167,6 +168,7 @@ const mergeYatraPackages = (...lists) => {
 const YatraListScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const [packages, setPackages] = useState(() =>
     mergeYatraPackages(loadOwnerGeneratedYatras(), DEFAULT_YATRAS)
@@ -255,10 +257,10 @@ const YatraListScreen = () => {
             </button>
             <div>
               <h1 style={{ fontSize: '18px', fontWeight: 900, margin: 0 }}>
-                Yatra & Pilgrimage Tours 🛕
+                {t('yatra.title', 'Yatra & Pilgrimage Tours 🛕')}
               </h1>
               <p style={{ fontSize: '12px', color: '#c7d2fe', margin: '2px 0 0' }}>
-                Curated spiritual journeys with overnight berths & VIP darshan
+                {t('yatra.sub', 'Curated spiritual journeys with overnight berths & VIP darshan')}
               </p>
             </div>
           </div>
@@ -277,7 +279,7 @@ const YatraListScreen = () => {
           <Search size={16} color="#6366f1" />
           <input
             type="text"
-            placeholder="Search shrine, destination or city..."
+            placeholder={t('yatra.searchPlaceholder', 'Search shrine, destination or city...')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{
@@ -302,6 +304,16 @@ const YatraListScreen = () => {
       }}>
         {FILTERS.map((f) => {
           const isActive = activeFilter === f.value;
+          const filterLabel =
+            f.value === ''
+              ? t('yatra.filterAll', 'All')
+              : f.value === 'pilgrimage'
+                ? t('yatra.filterPilgrimage', f.label)
+                : f.value === 'heritage'
+                  ? t('yatra.filterHeritage', f.label)
+                  : f.value === 'adventure'
+                    ? t('yatra.filterAdventure', f.label)
+                    : t('yatra.filterLeisure', f.label);
           const count = f.value
             ? packages.filter((p) => matchesCategoryFilter(p.category, f.value)).length
             : packages.length;
@@ -327,7 +339,7 @@ const YatraListScreen = () => {
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>{f.label}</span>
+              <span>{filterLabel}</span>
               <span style={{
                 backgroundColor: isActive ? 'rgba(255, 255, 255, 0.25)' : '#f1f5f9',
                 color: isActive ? '#ffffff' : '#64748b',
@@ -513,7 +525,7 @@ const YatraListScreen = () => {
                     fontSize: '11.5px',
                   }}>
                     <div>
-                      <span style={{ fontWeight: 800, color: '#059669' }}>🟢 Pickup Points: </span>
+                      <span style={{ fontWeight: 800, color: '#059669' }}>🟢 {t('yatra.pickupPoints', 'Pickup Points')}: </span>
                       <span style={{ color: '#334155', fontWeight: 600 }}>
                         {(item.pickupPoints && item.pickupPoints.length > 0
                           ? item.pickupPoints
@@ -522,7 +534,7 @@ const YatraListScreen = () => {
                       </span>
                     </div>
                     <div>
-                      <span style={{ fontWeight: 800, color: '#dc2626' }}>🔴 Drop Points: </span>
+                      <span style={{ fontWeight: 800, color: '#dc2626' }}>🔴 {t('yatra.dropPoints', 'Drop Points')}: </span>
                       <span style={{ color: '#334155', fontWeight: 600 }}>
                         {(item.dropPoints && item.dropPoints.length > 0
                           ? item.dropPoints
@@ -557,7 +569,7 @@ const YatraListScreen = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px' }}>
                     <div>
                       <span style={{ fontSize: '11px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>
-                        All-Inclusive Per Pilgrim
+                        {t('yatra.perPilgrim', 'All-Inclusive Per Pilgrim')}
                       </span>
                       <div style={{ fontSize: '18px', fontWeight: 900, color: '#059669' }}>
                         ₹{item.pricePerPerson?.toLocaleString()}
@@ -584,7 +596,7 @@ const YatraListScreen = () => {
                         boxShadow: windowInfo.isBookingClosed ? 'none' : '0 2px 8px rgba(79, 70, 229, 0.3)',
                       }}
                     >
-                      <span>{windowInfo.isBookingClosed ? windowInfo.statusLabel : 'View & Book'}</span>
+                      <span>{windowInfo.isBookingClosed ? t('yatra.bookingClosed', windowInfo.statusLabel) : t('yatra.bookNow', 'View & Book')}</span>
                       {!windowInfo.isBookingClosed && <ArrowRight size={14} />}
                     </button>
                   </div>

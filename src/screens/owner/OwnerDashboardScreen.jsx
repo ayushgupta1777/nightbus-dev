@@ -9,6 +9,7 @@ import {
   saveAdminPolicyBundles,
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
+import { NightBusHighwayStrip } from '../../components/BusRoadAnimation';
 import { 
   Bus, 
   Wallet, 
@@ -1129,20 +1130,20 @@ const OwnerDashboardScreen = () => {
   ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, backgroundColor: '#f9fafb', minHeight: '100%', paddingBottom: '120px' }}>
-      {/* ── Native Purple Header ────────────────────────────────────────── */}
+    <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, backgroundColor: '#fff7ed', minHeight: '100%', paddingBottom: '120px' }}>
+      {/* ── Bhagwa / Saffron Orange Bus Owner Header ────────────────────────────────────────── */}
       <div style={{
-        backgroundColor: '#4f46e5',
+        background: 'linear-gradient(135deg, #c2410c 0%, #ea580c 52%, #f97316 100%)',
         padding: '16px 18px 24px',
         color: '#ffffff',
         borderBottomLeftRadius: '26px',
         borderBottomRightRadius: '26px',
-        boxShadow: '0 4px 15px rgba(79, 70, 229, 0.25)',
+        boxShadow: '0 8px 22px rgba(234, 88, 12, 0.3)',
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <div>
-            <div style={{ fontSize: '11px', color: '#c7d2fe', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Fleet Operations Cockpit
+            <div style={{ fontSize: '11px', color: '#ffedd5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Saffron Fleet Operations Cockpit
             </div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
               {user?.name || 'Bus Operator'} 👋
@@ -1150,7 +1151,8 @@ const OwnerDashboardScreen = () => {
           </div>
 
           <div style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+            backgroundColor: 'rgba(255, 255, 255, 0.22)',
+            border: '1px solid rgba(255, 255, 255, 0.35)',
             padding: '4px 10px',
             borderRadius: '20px',
             fontSize: '11px',
@@ -1165,9 +1167,15 @@ const OwnerDashboardScreen = () => {
           </div>
         </div>
 
+        {/* Animated Saffron Highway Bus Banner */}
+        <div style={{ marginBottom: '12px' }}>
+          <NightBusHighwayStrip variant="saffron" durationSec={1.8} label="NIGHT BUS OWNER • EXPRESS FLEET" />
+        </div>
+
         {/* Top Earnings Overview Card */}
         <div style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.15)',
+          backgroundColor: 'rgba(255, 255, 255, 0.16)',
+          border: '1px solid rgba(255, 237, 213, 0.35)',
           borderRadius: '16px',
           padding: '14px 16px',
           display: 'flex',
@@ -1176,7 +1184,7 @@ const OwnerDashboardScreen = () => {
           backdropFilter: 'blur(10px)',
         }}>
           <div>
-            <div style={{ fontSize: '11px', color: '#e0e7ff', fontWeight: 700 }}>
+            <div style={{ fontSize: '11px', color: '#ffedd5', fontWeight: 700 }}>
               TODAY'S FLEET REVENUE
             </div>
             <div style={{ fontSize: '22px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
@@ -1184,12 +1192,12 @@ const OwnerDashboardScreen = () => {
             </div>
           </div>
           <div style={{
-            backgroundColor: '#10b981',
-            color: '#ffffff',
+            backgroundColor: '#fef3c7',
+            color: '#b45309',
             fontSize: '11px',
-            fontWeight: 800,
-            padding: '4px 8px',
-            borderRadius: '8px',
+            fontWeight: 900,
+            padding: '5px 10px',
+            borderRadius: '10px',
             display: 'flex',
             alignItems: 'center',
             gap: '3px',
@@ -1202,7 +1210,7 @@ const OwnerDashboardScreen = () => {
 
       {/* ── Quick Actions Grid ─────────────────────────────────────────── */}
       <div style={{ padding: '20px 16px 0' }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: '0 0 12px' }}>
+        <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#7c2d12', margin: '0 0 12px' }}>
           Operations Control Center
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
@@ -1215,20 +1223,20 @@ const OwnerDashboardScreen = () => {
               padding: '16px',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+              boxShadow: '0 4px 12px rgba(234, 88, 12, 0.08)',
               cursor: 'pointer',
-              border: '1px solid #f1f5f9',
+              border: '1px solid #fed7aa',
             }}
           >
             <div style={{
               width: '42px',
               height: '42px',
               borderRadius: '12px',
-              backgroundColor: '#eef2ff',
+              backgroundColor: '#ffedd5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#4f46e5',
+              color: '#ea580c',
               marginBottom: '10px',
             }}>
               <Bus size={22} />
@@ -1372,7 +1380,7 @@ const OwnerDashboardScreen = () => {
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
               {stats.occupancyRate}
             </div>
-            <div style={{ fontSize: '10px', color: '#4f46e5', fontWeight: 700, marginTop: '2px' }}>
+            <div style={{ fontSize: '10px', color: '#ea580c', fontWeight: 800, marginTop: '2px' }}>
               {stats.todayBookings} Berths Reserved
             </div>
           </div>
@@ -1382,12 +1390,12 @@ const OwnerDashboardScreen = () => {
       {/* ── Live Fleet Tracking List ────────────────────────────────────── */}
       <div style={{ padding: '24px 16px 100px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+          <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#7c2d12', margin: 0 }}>
             Active Fleet Status
           </h2>
           <button
             onClick={() => navigate('/owner/buses')}
-            style={{ background: 'none', border: 'none', color: '#4f46e5', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+            style={{ background: 'none', border: 'none', color: '#ea580c', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
             All Buses →
           </button>
@@ -1432,9 +1440,9 @@ const OwnerDashboardScreen = () => {
                 <button
                   onClick={() => navigate(`/live-tracking/${bus.number}`)}
                   style={{
-                    backgroundColor: '#eef2ff',
-                    color: '#4f46e5',
-                    border: 'none',
+                    backgroundColor: '#ffedd5',
+                    color: '#c2410c',
+                    border: '1px solid #fed7aa',
                     borderRadius: '8px',
                     padding: '6px 8px',
                     fontSize: '11px',

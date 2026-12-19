@@ -805,16 +805,16 @@ const BusManagementScreen = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f8fafc', minHeight: '100%', paddingBottom: '30px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#fff7ed', minHeight: '100%', paddingBottom: '30px' }}>
       
-      {/* ─── Hero Header & Day-Wise Operations Bar ─── */}
+      {/* ─── Bhagwa Saffron Orange Hero Header & Day-Wise Operations Bar ─── */}
       <div style={{
-        background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4338ca 100%)',
+        background: 'linear-gradient(135deg, #c2410c 0%, #ea580c 52%, #f97316 100%)',
         padding: '16px 18px 20px',
         color: '#ffffff',
         borderBottomLeftRadius: '26px',
         borderBottomRightRadius: '26px',
-        boxShadow: '0 8px 24px rgba(49, 46, 129, 0.25)',
+        boxShadow: '0 8px 24px rgba(234, 88, 12, 0.28)',
       }}>
         {/* Top title and back button */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
@@ -854,7 +854,7 @@ const BusManagementScreen = () => {
                   Day Operations Hub
                 </span>
               </div>
-              <p style={{ fontSize: '12px', color: '#c7d2fe', margin: '2px 0 0' }}>
+              <p style={{ fontSize: '12px', color: '#ffedd5', margin: '2px 0 0' }}>
                 {buses.length} Coaches • Schedule Daily Runs, Return Corridors & Berth Counters
               </p>
             </div>
@@ -864,7 +864,7 @@ const BusManagementScreen = () => {
             onClick={() => setShowAddModal(true)}
             style={{
               backgroundColor: '#ffffff',
-              color: '#3730a3',
+              color: '#ea580c',
               border: 'none',
               borderRadius: '12px',
               padding: '8px 14px',
@@ -2167,20 +2167,28 @@ const BusManagementScreen = () => {
             flexDirection: 'column',
             gap: '14px',
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{
+              background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+              border: '1px solid #fed7aa',
+              borderRadius: '16px',
+              padding: '12px 14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}>
               <div>
-                <h3 style={{ fontSize: '17px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                <h3 style={{ fontSize: '17px', fontWeight: 900, color: '#9a3412', margin: 0 }}>
                   Register New Coach
                 </h3>
-                <span style={{ fontSize: '11px', color: '#64748b' }}>
+                <span style={{ fontSize: '11px', color: '#c2410c', fontWeight: 600 }}>
                   Add coach to fleet and configure corridors
                 </span>
               </div>
               <button
                 onClick={() => setShowAddModal(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
+                style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
-                <X size={20} color="#64748b" />
+                <X size={18} color="#ea580c" />
               </button>
             </div>
 
@@ -2678,7 +2686,7 @@ const BusManagementScreen = () => {
                 type="submit"
                 style={{
                   marginTop: '10px',
-                  backgroundColor: '#4f46e5',
+                  background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '12px',
@@ -2686,7 +2694,7 @@ const BusManagementScreen = () => {
                   fontSize: '14px',
                   fontWeight: 800,
                   cursor: 'pointer',
-                  boxShadow: '0 3px 10px rgba(79, 70, 229, 0.3)',
+                  boxShadow: '0 4px 12px rgba(234, 88, 12, 0.3)',
                 }}
               >
                 Register & Initialize Corridors

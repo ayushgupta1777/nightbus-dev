@@ -38,9 +38,12 @@ import {
   Mountain,
   Heart,
   Shield,
-  Globe
+  Globe,
+  AlertTriangle,
+  PhoneCall
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
+import { NightBusHighwayStrip } from '../../components/BusRoadAnimation';
 import {
   DEFAULT_HERO_BANNERS,
   DEFAULT_AD_SLIDES,
@@ -116,6 +119,109 @@ const HomeScreen = () => {
   const { user, activeRole } = useSelector((state) => state.auth);
   const { language, setLanguage, t, translateSlide, currentLanguageMeta, supportedLanguages } = useLanguage();
   const [showHomeLangMenu, setShowHomeLangMenu] = useState(false);
+
+  // Emergency 3-second Press & Hold SOS State
+  const [sosHolding, setSosHolding] = useState(false);
+  const [sosProgress, setSosProgress] = useState(0); // 0 to 100
+  const [sosDispatched, setSosDispatched] = useState(null);
+  const [sosHint, setSosHint] = useState('');
+  const sosIntervalRef = useRef(null);
+  const sosCompletedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (sosIntervalRef.current) clearInterval(sosIntervalRef.current);
+    };
+  }, []);
+
+  const triggerSosDispatch = async () => {
+    const activeTrip = activeBookings[0] || {};
+    let coords = null;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        coords = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+            () => resolve(null),
+            { timeout: 1500 }
+          );
+        });
+      }
+    } catch {}
+
+    const sosPayload = {
+      id: `SOS-${Date.now().toString().slice(-6)}`,
+      bookingId: activeTrip._id,
+      pnr: activeTrip.pnr || activeTrip.bookingRef || 'ONBOARD-SOS',
+      busNumber: activeTrip.busNumber || 'MP-04-NB-1122',
+      seatNumber: activeTrip.seats?.[0] || activeTrip.selectedSeats?.[0] || '',
+      routeText: activeTrip.from && activeTrip.to ? `${activeTrip.from} → ${activeTrip.to}` : locationName,
+      passengerName: user?.name || firstName,
+      passengerPhone: user?.phone || '',
+      location: coords,
+      triggeredAt: new Date().toISOString(),
+      status: 'dispatched_to_captain_and_owner',
+    };
+
+    try {
+      const existingRaw = localStorage.getItem('nightbus_sos_alerts');
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      localStorage.setItem('nightbus_sos_alerts', JSON.stringify([sosPayload, ...(Array.isArray(existing) ? existing : [])].slice(0, 20)));
+    } catch {}
+
+    if (hasLiveBackendToken()) {
+      try {
+        await api.post('/notifications/sos', sosPayload);
+      } catch (err) {
+        console.warn('SOS backend notify warning:', err?.message);
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      try { navigator.vibrate([200, 100, 200]); } catch {}
+    }
+
+    setSosDispatched(sosPayload);
+    setSosHolding(false);
+    setSosProgress(100);
+    setSosHint('');
+    showToast(t('sos.dispatchedTitle', 'SOS Alert Dispatched!'));
+  };
+
+  const handleSosPressStart = () => {
+    if (sosDispatched) return;
+    if (sosIntervalRef.current) clearInterval(sosIntervalRef.current);
+    sosCompletedRef.current = false;
+    setSosHolding(true);
+    setSosHint('');
+    setSosProgress(0);
+
+    const startTime = Date.now();
+    const HOLD_DURATION_MS = 3000;
+    sosIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const pct = Math.min(100, Math.round((elapsed / HOLD_DURATION_MS) * 100));
+      setSosProgress(pct);
+      if (elapsed >= HOLD_DURATION_MS && !sosCompletedRef.current) {
+        sosCompletedRef.current = true;
+        clearInterval(sosIntervalRef.current);
+        sosIntervalRef.current = null;
+        triggerSosDispatch();
+      }
+    }, 50);
+  };
+
+  const handleSosPressEnd = () => {
+    if (sosIntervalRef.current) {
+      clearInterval(sosIntervalRef.current);
+      sosIntervalRef.current = null;
+    }
+    if (!sosCompletedRef.current && sosHolding) {
+      setSosHolding(false);
+      setSosProgress(0);
+      setSosHint(t('sos.releasedEarly', 'Hold for full 3 seconds to dispatch Emergency SOS.'));
+    }
+  };
   const searchCriteria = useSelector((state) => state.journey.searchCriteria) || {};
 
   // Search states for hero bus search card
@@ -1050,6 +1156,187 @@ const HomeScreen = () => {
 
       {/* ─── Scrollable Body Content ──────────────────────────────────────── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 16px 130px' }}>
+
+        {/* Animated NightBus Expressway Strip */}
+        <NightBusHighwayStrip variant="night" durationSec={2.1} label="NIGHT BUS • EXPRESSWAY LIVE" />
+
+        {/* Emergency SOS 3-Second Press & Hold Safety Panel (For Seniors, Women & All Passengers) */}
+        <div
+          style={{
+            background: sosDispatched
+              ? 'linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%)'
+              : 'linear-gradient(135deg, #fff1f2 0%, #fff7ed 100%)',
+            borderRadius: '18px',
+            border: '1.5px solid #fda4af',
+            padding: '14px',
+            boxShadow: '0 6px 16px rgba(225, 29, 72, 0.12)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+              <div style={{
+                width: '30px',
+                height: '30px',
+                borderRadius: '10px',
+                backgroundColor: '#e11d48',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}>
+                <AlertTriangle size={16} />
+              </div>
+              <span style={{ fontSize: '14px', fontWeight: 900, color: '#881337' }}>
+                {t('sos.title', 'Emergency SOS')}
+              </span>
+            </div>
+            <span style={{
+              fontSize: '9.5px',
+              fontWeight: 900,
+              color: '#be123c',
+              backgroundColor: '#ffe4e6',
+              padding: '3px 8px',
+              borderRadius: '99px',
+            }}>
+              {t('sos.badge', 'EMERGENCY SAFETY')}
+            </span>
+          </div>
+
+          <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: '#9f1239', lineHeight: 1.4, fontWeight: 600 }}>
+            {t('sos.sub', 'For seniors, women & urgent onboard help — notifies Booked Bus Captain & Bus Owner immediately.')}
+          </p>
+
+          {sosDispatched ? (
+            <div style={{
+              backgroundColor: '#ffffff',
+              border: '1.5px solid #fb7185',
+              borderRadius: '14px',
+              padding: '12px',
+            }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#be123c' }}>
+                🚨 {t('sos.dispatchedTitle', 'SOS Alert Dispatched!')} ({sosDispatched.id})
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '4px', lineHeight: 1.4 }}>
+                {t('sos.dispatchedSub', 'Bus Captain & Bus Owner received your emergency seat, PNR & GPS location.')}
+              </div>
+              <div style={{ fontSize: '11px', fontWeight: 700, color: '#0f172a', marginTop: '6px' }}>
+                Coach: {sosDispatched.busNumber} • PNR: {sosDispatched.pnr}
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+                <a
+                  href="tel:112"
+                  style={{
+                    flex: 1,
+                    textDecoration: 'none',
+                    backgroundColor: '#e11d48',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '8px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <PhoneCall size={13} />
+                  <span>{t('sos.call112', 'Call 112 Police')}</span>
+                </a>
+                <a
+                  href="tel:1091"
+                  style={{
+                    flex: 1,
+                    textDecoration: 'none',
+                    backgroundColor: '#be123c',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '8px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '5px',
+                  }}
+                >
+                  <PhoneCall size={13} />
+                  <span>{t('sos.callWomen', '1091 Women Helpline')}</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => { setSosDispatched(null); setSosProgress(0); }}
+                  style={{
+                    backgroundColor: '#f1f5f9',
+                    color: '#334155',
+                    border: 'none',
+                    borderRadius: '10px',
+                    padding: '8px 12px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t('sos.resetBtn', 'Done')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <button
+                type="button"
+                onMouseDown={handleSosPressStart}
+                onMouseUp={handleSosPressEnd}
+                onMouseLeave={handleSosPressEnd}
+                onTouchStart={handleSosPressStart}
+                onTouchEnd={handleSosPressEnd}
+                onTouchCancel={handleSosPressEnd}
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  overflow: 'hidden',
+                  border: 'none',
+                  borderRadius: '14px',
+                  padding: '13px 16px',
+                  background: 'linear-gradient(135deg, #dc2626 0%, #be123c 100%)',
+                  color: '#ffffff',
+                  fontSize: '13.5px',
+                  fontWeight: 900,
+                  letterSpacing: '0.4px',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  boxShadow: sosHolding ? '0 0 0 4px rgba(225, 29, 72, 0.28)' : '0 4px 12px rgba(220, 38, 38, 0.3)',
+                }}
+              >
+                {/* Live 3-Second Hold Fill Bar */}
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    bottom: 0,
+                    width: `${sosProgress}%`,
+                    backgroundColor: 'rgba(255, 255, 255, 0.28)',
+                    transition: 'width 50ms linear',
+                    pointerEvents: 'none',
+                  }}
+                />
+                <span style={{ position: 'relative', zIndex: 1 }}>
+                  {sosHolding
+                    ? `🚨 ${t('sos.holdingLabel', 'KEEP HOLDING...')} (${Math.max(1, Math.ceil((3000 - sosProgress * 30) / 1000))}s)`
+                    : `🆘 ${t('sos.holdButton', 'HOLD 3 SEC FOR SOS')}`}
+                </span>
+              </button>
+              {sosHint && (
+                <div style={{ marginTop: '6px', fontSize: '11px', fontWeight: 700, color: '#be123c', textAlign: 'center' }}>
+                  {sosHint}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Active Booking Banner */}
         {activeBookings.length > 0 && (

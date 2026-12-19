@@ -11,6 +11,7 @@ import {
 import { getUserBookings, cancelBooking } from '../../services/bookingService';
 import { getMyYatraBookings, cancelYatraBooking } from '../../services/yatraService';
 import { hasLiveBackendToken } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
@@ -303,6 +304,7 @@ const MyBookingsScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const user = useSelector((state) => state.auth.user);
   const reduxBookings = useSelector((state) => state.booking.bookings) || [];
@@ -653,7 +655,7 @@ const MyBookingsScreen = () => {
         boxShadow: '0 4px 15px rgba(79, 70, 229, 0.25)',
       }}>
         <div style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.3px', marginBottom: '14px', lineHeight: 1.2 }}>
-          My Bookings & Tickets
+          {t('bookings.title', 'My Bookings & Tickets')}
         </div>
 
         {/* Primary Type Toggle: Bus Bookings vs Yatra Tours */}
@@ -684,7 +686,7 @@ const MyBookingsScreen = () => {
             }}
           >
             <Bus size={15} />
-            <span>Bus Bookings</span>
+            <span>{t('bookings.busTab', 'Bus Bookings')}</span>
           </button>
 
           <button
@@ -706,7 +708,7 @@ const MyBookingsScreen = () => {
             }}
           >
             <Sparkles size={15} />
-            <span>Yatra Tours</span>
+            <span>{t('bookings.yatraTab', 'Yatra Tours')}</span>
           </button>
         </div>
       </div>
@@ -724,13 +726,13 @@ const MyBookingsScreen = () => {
         {[
           { 
             id: 'all', 
-            label: 'All', 
+            label: t('bookings.allTab', 'All'), 
             icon: Ticket, 
             count: activeTab === 'bus' ? normalizedBusBookings.length : normalizedYatraBookings.length 
           },
           { 
             id: 'confirmed', 
-            label: 'Confirmed', 
+            label: t('bookings.upcoming', 'Confirmed'), 
             icon: CheckCircle2, 
             count: activeTab === 'bus' 
               ? normalizedBusBookings.filter(b => isActiveGroupStatus(b.status)).length 
@@ -738,7 +740,7 @@ const MyBookingsScreen = () => {
           },
           { 
             id: 'completed', 
-            label: 'Completed', 
+            label: t('bookings.completed', 'Completed'), 
             icon: Clock, 
             count: activeTab === 'bus' 
               ? normalizedBusBookings.filter(b => isPastGroupStatus(b.status)).length 
@@ -746,7 +748,7 @@ const MyBookingsScreen = () => {
           },
           { 
             id: 'cancelled', 
-            label: 'Cancelled', 
+            label: t('bookings.cancelled', 'Cancelled'), 
             icon: X, 
             count: activeTab === 'bus' 
               ? normalizedBusBookings.filter(b => b.status === 'cancelled').length 
@@ -812,7 +814,7 @@ const MyBookingsScreen = () => {
               boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
             }}>
               <Ticket size={42} color="#cbd5e1" style={{ margin: '0 auto 10px' }} />
-              <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>No Bus Bookings Found</div>
+              <div style={{ fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>{t('bookings.noBookings', 'No Bus Bookings Found')}</div>
               <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 16px' }}>
                 You have no {filter !== 'all' ? filter : ''} bus reservations.
               </p>
@@ -1039,7 +1041,7 @@ const MyBookingsScreen = () => {
                         }}
                       >
                         <QrCode size={15} />
-                        <span>QR Boarding Pass</span>
+                        <span>{t('bookings.viewQr', 'QR Boarding Pass')}</span>
                       </button>
 
                       <button
@@ -1060,7 +1062,7 @@ const MyBookingsScreen = () => {
                         }}
                       >
                         <Radio size={14} />
-                        <span>Live Track</span>
+                        <span>{t('bookings.trackLive', 'Live Track')}</span>
                       </button>
 
                       <button
@@ -1077,7 +1079,7 @@ const MyBookingsScreen = () => {
                           cursor: 'pointer',
                         }}
                       >
-                        Cancel
+                        {t('bookings.cancelBtn', 'Cancel')}
                       </button>
                     </>
                   ) : isPastGroupStatus(booking.status) ? (

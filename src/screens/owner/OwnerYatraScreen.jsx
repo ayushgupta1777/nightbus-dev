@@ -671,15 +671,15 @@ const OwnerYatraScreen = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f1f5f9', minHeight: '100%' }}>
-      {/* ── Native Purple Header ────────────────────────────────────────── */}
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#fff7ed', minHeight: '100%' }}>
+      {/* ── Bhagwa / Saffron Orange Owner Yatra Header ────────────────────────────────────────── */}
       <div style={{
-        backgroundColor: '#4f46e5',
+        background: 'linear-gradient(135deg, #c2410c 0%, #ea580c 55%, #f97316 100%)',
         padding: '22px 20px 26px',
         color: '#ffffff',
         borderBottomLeftRadius: '26px',
         borderBottomRightRadius: '26px',
-        boxShadow: '0 4px 15px rgba(79, 70, 229, 0.25)',
+        boxShadow: '0 8px 22px rgba(234, 88, 12, 0.28)',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -704,7 +704,7 @@ const OwnerYatraScreen = () => {
               <h1 style={{ fontSize: '18px', fontWeight: 900, margin: 0, lineHeight: 1.2 }}>
                 Owner Yatra Management 🛕
               </h1>
-              <p style={{ fontSize: '12px', color: '#c7d2fe', margin: '3px 0 0' }}>
+              <p style={{ fontSize: '12px', color: '#ffedd5', margin: '3px 0 0' }}>
                 {packages.length} Published Spiritual Tour Packages
               </p>
             </div>
@@ -714,7 +714,7 @@ const OwnerYatraScreen = () => {
             onClick={() => setShowCreateModal(true)}
             style={{
               backgroundColor: '#ffffff',
-              color: '#4f46e5',
+              color: '#ea580c',
               border: 'none',
               borderRadius: '12px',
               padding: '9px 15px',
@@ -1415,20 +1415,29 @@ const OwnerYatraScreen = () => {
             flexDirection: 'column',
             gap: '14px',
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{
+              background: 'linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%)',
+              border: '1px solid #fed7aa',
+              borderRadius: '16px',
+              padding: '14px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '4px',
+            }}>
               <div>
-                <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                <h3 style={{ fontSize: '18px', fontWeight: 900, color: '#9a3412', margin: 0 }}>
                   Publish New Yatra Tour 🛕
                 </h3>
-                <span style={{ fontSize: '12px', color: '#64748b' }}>
+                <span style={{ fontSize: '12px', color: '#c2410c', fontWeight: 600 }}>
                   Create and launch pilgrimage tour package
                 </span>
               </div>
               <button
                 onClick={() => setShowCreateModal(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
+                style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
-                <X size={20} color="#64748b" />
+                <X size={18} color="#ea580c" />
               </button>
             </div>
 
@@ -1783,7 +1792,7 @@ const OwnerYatraScreen = () => {
                 disabled={actionLoading}
                 style={{
                   marginTop: '10px',
-                  backgroundColor: '#4f46e5',
+                  background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
                   color: '#ffffff',
                   padding: '14px',
                   borderRadius: '12px',

@@ -4,6 +4,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
 import { hasLiveBackendToken } from '../../services/api';
+import { useLanguage } from '../../context/LanguageContext';
 import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
@@ -153,6 +154,7 @@ const YatraDetailsScreen = () => {
   const { packageId } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { t } = useLanguage();
 
   const user = useSelector((state) => state.auth.user);
   const walletBalance = useSelector((state) => state.wallet.balance);
@@ -743,7 +745,7 @@ const YatraDetailsScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Clock size={18} color="#f59e0b" />
                   <div>
-                    <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Departure</div>
+                    <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{t('yatra.departure', 'Departure')}</div>
                     <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{pkg.departurePoint?.time || '06:00 AM'}</div>
                   </div>
                 </div>
@@ -751,7 +753,7 @@ const YatraDetailsScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <MapPin size={18} color="#ef4444" />
                   <div>
-                    <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Boarding Point</div>
+                    <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>{t('yatra.pickupPoints', 'Boarding Point')}</div>
                     <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{pkg.departurePoint?.city}</div>
                   </div>
                 </div>
@@ -813,7 +815,7 @@ const YatraDetailsScreen = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
                     <div>
                       <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
-                        🪑 Select Your Yatra Coach Berths
+                        🪑 {t('yatra.selectBerths', 'Select Your Yatra Coach Berths')}
                       </div>
                       <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 700 }}>
                         {selectedSeats.length > 0
@@ -1067,7 +1069,7 @@ const YatraDetailsScreen = () => {
               }}
             >
               <Sparkles size={16} />
-              <span>{bookingWindow.isBookingClosed ? bookingWindow.statusLabel : 'Book Yatra Package'}</span>
+              <span>{bookingWindow.isBookingClosed ? t('yatra.bookingClosed', bookingWindow.statusLabel) : t('yatra.confirmBooking', 'Book Yatra Package')}</span>
             </button>
           );
         })()}
@@ -1118,7 +1120,7 @@ const YatraDetailsScreen = () => {
             {/* Pilgrims Count Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>
-                Pilgrim Manifest ({passengers.length})
+                {t('yatra.passengersTitle', 'Pilgrim Manifest')} ({passengers.length})
               </span>
               <button
                 type="button"
@@ -1138,7 +1140,7 @@ const YatraDetailsScreen = () => {
                 }}
               >
                 <Plus size={13} />
-                <span>Add Pilgrim</span>
+                <span>{t('yatra.addPilgrim', 'Add Pilgrim')}</span>
               </button>
             </div>
 
@@ -1302,7 +1304,7 @@ const YatraDetailsScreen = () => {
             {/* Payment Method Selector */}
             <div>
               <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
-                Payment Method
+                {t('yatra.paymentMethod', 'Payment Method')}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div
@@ -1365,7 +1367,7 @@ const YatraDetailsScreen = () => {
               borderTop: '1px solid #e2e8f0',
             }}>
               <div>
-                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>TOTAL AMOUNT</div>
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>{t('yatra.totalPayable', 'TOTAL AMOUNT')}</div>
                 <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a' }}>₹{totalAmount.toLocaleString()}</div>
               </div>
 
@@ -1386,7 +1388,7 @@ const YatraDetailsScreen = () => {
                   boxShadow: '0 4px 12px rgba(79, 70, 229, 0.35)',
                 }}
               >
-                {bookingLoading ? 'Processing...' : 'Pay & Reserve'}
+                {bookingLoading ? 'Processing...' : t('yatra.confirmBooking', 'Pay & Reserve')}
               </button>
             </div>
 
