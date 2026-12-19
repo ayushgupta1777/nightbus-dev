@@ -14,10 +14,13 @@ import {
   ChevronDown, 
   ChevronUp,
   Terminal,
-  Activity
+  Activity,
+  ImagePlus,
+  Trash2
 } from 'lucide-react';
 import qaFeedbackService from '../services/qaFeedbackService';
 import { getRecentErrors, initErrorLogger } from '../utils/errorLogger';
+import { compressImageFileToDataUrl } from '../utils/qaImageHelper';
 
 // Helper to deduce Screen Name from route
 const getScreenNameFromPath = (pathname) => {
@@ -68,6 +71,7 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
   const [errorMessage, setErrorMessage] = useState('');
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [recentLogs, setRecentLogs] = useState([]);
+  const [attachedImages, setAttachedImages] = useState([]); // { file, dataUrl, name }
 
   // Initialize global error listener once on mount
   useEffect(() => {
@@ -82,6 +86,35 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
       setErrorMessage('');
     }
   }, [isOpen]);
+
+  const handleAddImageFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f?.type?.startsWith('image/'));
+    if (files.length === 0) return;
+    const remainingSlots = Math.max(0, 3 - attachedImages.length);
+    for (const file of files.slice(0, remainingSlots)) {
+      try {
+        const compressed = await compressImageFileToDataUrl(file);
+        setAttachedImages((prev) => (prev.length >= 3 ? prev : [...prev, { file, ...compressed }]));
+      } catch (err) {
+        setErrorMessage(err?.message || 'Could not process image.');
+      }
+    }
+  };
+
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imgFiles = [];
+    for (const item of items) {
+      if (item.type?.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) imgFiles.push(f);
+      }
+    }
+    if (imgFiles.length > 0) {
+      handleAddImageFiles(imgFiles);
+    }
+  };
 
   const currentRoute = location.pathname + location.search;
   const currentScreen = getScreenNameFromPath(location.pathname);
@@ -98,6 +131,12 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
     setErrorMessage('');
 
     try {
+      let finalImageList = [];
+      if (attachedImages.length > 0) {
+        const uploadedUrls = await qaFeedbackService.uploadImages(attachedImages.map((a) => a.file));
+        finalImageList = uploadedUrls.length > 0 ? uploadedUrls : attachedImages.map((a) => a.dataUrl);
+      }
+
       const payload = {
         title: description.slice(0, 60) + (description.length > 60 ? '...' : ''),
         description: description.trim(),
@@ -113,16 +152,19 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
           height: window.innerHeight
         },
         consoleLogs: getRecentErrors(),
+        images: finalImageList,
         metadata: {
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
-          userName: user?.name || 'Tester'
+          userName: user?.name || 'Tester',
+          ...(finalImageList.length > 0 ? { images: finalImageList } : {})
         }
       };
 
       const res = await qaFeedbackService.submitFeedback(payload);
       setSubmissionSuccess(res?.data || res);
       setDescription('');
+      setAttachedImages([]);
 
       // Auto close modal after 2.5 seconds
       setTimeout(() => {
@@ -480,7 +522,8 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                   id="qa-feedback-textarea"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What is happening? What should happen instead? (e.g., 'Clicking the confirm button freezes on seat 12' or 'Change this button text to View Ticket')"
+                  onPaste={handlePaste}
+                  placeholder="What is happening? What should happen instead? (Tip: Ctrl+V to paste a screenshot directly!)"
                   rows={4}
                   autoFocus
                   style={{
@@ -498,6 +541,106 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                     fontFamily: 'inherit'
                   }}
                 />
+              </div>
+
+              {/* Screenshot / Image Attachment Zone (Upload or Ctrl+V Paste) */}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    Attach Screenshot / Reference Image ({attachedImages.length}/3)
+                  </label>
+                  {attachedImages.length < 3 && (
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 10px',
+                        borderRadius: '7px',
+                        background: 'rgba(99, 102, 241, 0.22)',
+                        border: '1px solid rgba(165, 180, 252, 0.4)',
+                        color: '#c7d2fe',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <ImagePlus size={13} />
+                      <span>Upload Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          handleAddImageFiles(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {attachedImages.length > 0 ? (
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {attachedImages.map((img, idx) => (
+                      <div key={idx} style={{ position: 'relative', width: '74px', height: '74px', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.2)' }}>
+                        <img src={img.dataUrl} alt={img.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <button
+                          type="button"
+                          onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}
+                          style={{
+                            position: 'absolute',
+                            top: '3px',
+                            right: '3px',
+                            width: '20px',
+                            height: '20px',
+                            borderRadius: '50%',
+                            border: 'none',
+                            background: 'rgba(239, 68, 68, 0.9)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            cursor: 'pointer',
+                          }}
+                          title="Remove image"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '8px',
+                      padding: '10px',
+                      borderRadius: '10px',
+                      border: '1px dashed rgba(148, 163, 184, 0.35)',
+                      background: 'rgba(255, 255, 255, 0.02)',
+                      color: '#94a3b8',
+                      fontSize: '11.5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ImagePlus size={15} color="#818cf8" />
+                    <span>Click to choose image or paste screenshot (Ctrl+V) for better AI fix</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        handleAddImageFiles(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Expandable Auto-Diagnostics preview */}

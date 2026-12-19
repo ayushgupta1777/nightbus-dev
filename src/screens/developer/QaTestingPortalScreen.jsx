@@ -20,8 +20,12 @@ import {
   ArrowLeft,
   Search,
   Brain,
-  FileCode2
+  FileCode2,
+  ImagePlus,
+  Trash2,
+  X
 } from 'lucide-react';
+import { compressImageFileToDataUrl, resolveQaImageUrl } from '../../utils/qaImageHelper';
 
 const STAGING_BASE = 'https://ayushgupta1777.github.io/nightbus-dev';
 
@@ -60,7 +64,36 @@ const QaTestingPortalScreen = () => {
   const [severity, setSeverity] = useState('high');
   const [testTitle, setTestTitle] = useState('');
   const [testDescription, setTestDescription] = useState('');
+  const [attachedImages, setAttachedImages] = useState([]);
+  const [lightboxImage, setLightboxImage] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const handlePortalAddImages = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f?.type?.startsWith('image/'));
+    if (files.length === 0) return;
+    const slots = Math.max(0, 4 - attachedImages.length);
+    for (const file of files.slice(0, slots)) {
+      try {
+        const compressed = await compressImageFileToDataUrl(file);
+        setAttachedImages((prev) => (prev.length >= 4 ? prev : [...prev, { file, ...compressed }]));
+      } catch (err) {
+        showToast(err?.message || 'Could not attach image');
+      }
+    }
+  };
+
+  const handlePortalPaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    const imgFiles = [];
+    for (const item of items) {
+      if (item.type?.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) imgFiles.push(f);
+      }
+    }
+    if (imgFiles.length > 0) handlePortalAddImages(imgFiles);
+  };
 
   const showToast = (msg) => {
     setActionToast(msg);
@@ -141,9 +174,24 @@ const QaTestingPortalScreen = () => {
     };
 
     try {
-      const res = await qaFeedbackService.submitFeedback(payload);
-      const created = res?.data || {
+      let finalImages = [];
+      if (attachedImages.length > 0) {
+        const uploadedUrls = await qaFeedbackService.uploadImages(attachedImages.map((a) => a.file));
+        finalImages = uploadedUrls.length > 0 ? uploadedUrls : attachedImages.map((a) => a.dataUrl);
+      }
+
+      const payloadWithImages = {
         ...payload,
+        images: finalImages,
+        metadata: {
+          ...payload.metadata,
+          ...(finalImages.length > 0 ? { images: finalImages } : {}),
+        },
+      };
+
+      const res = await qaFeedbackService.submitFeedback(payloadWithImages);
+      const created = res?.data || {
+        ...payloadWithImages,
         _id: 'local_' + Date.now(),
         status: 'pending',
         createdAt: new Date().toISOString(),
@@ -152,6 +200,7 @@ const QaTestingPortalScreen = () => {
       setTestTitle('');
       setTestDescription('');
       setCustomRoute('');
+      setAttachedImages([]);
       setPortalTab('history');
       setStatusFilter('all');
       showToast('✅ Test / QA ticket submitted! Auto-Watcher will resolve it & email support@nightbusjourney.com.');
@@ -505,6 +554,35 @@ const QaTestingPortalScreen = () => {
                     <div style={{ fontSize: '12px', color: '#1e293b', lineHeight: 1.45 }}>
                       {item.description}
                     </div>
+                    {(() => {
+                      const imgs = Array.isArray(item.images) && item.images.length > 0
+                        ? item.images
+                        : (Array.isArray(item.metadata?.images) ? item.metadata.images : []);
+                      if (imgs.length === 0) return null;
+                      return (
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
+                          {imgs.map((rawUrl, iIdx) => {
+                            const src = resolveQaImageUrl(rawUrl);
+                            return (
+                              <img
+                                key={iIdx}
+                                src={src}
+                                alt={`QA attachment ${iIdx + 1}`}
+                                onClick={() => setLightboxImage(src)}
+                                style={{
+                                  width: '68px',
+                                  height: '68px',
+                                  borderRadius: '8px',
+                                  objectFit: 'cover',
+                                  border: '1.5px solid #cbd5e1',
+                                  cursor: 'zoom-in',
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* What AI Understood Box (So QA confirms AI understood properly!) */}
@@ -783,9 +861,93 @@ const QaTestingPortalScreen = () => {
                 required
                 value={testDescription}
                 onChange={(e) => setTestDescription(e.target.value)}
-                placeholder="Explain step-by-step how you want to test this, what is wrong, or what change you want AI to build and verify..."
+                onPaste={handlePortalPaste}
+                placeholder="Explain step-by-step how you want to test this, what is wrong, or what change you want AI to build and verify... (Tip: Ctrl+V to paste screenshots!)"
                 style={{ width: '100%', padding: '10px', borderRadius: '12px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontFamily: 'inherit', boxSizing: 'border-box', lineHeight: 1.45 }}
               />
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>
+                  Attach Screenshots / Mockups ({attachedImages.length}/4)
+                </label>
+                {attachedImages.length < 4 && (
+                  <label style={{ background: '#eef2ff', color: '#4338ca', border: '1px solid #c7d2fe', borderRadius: '8px', padding: '4px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <ImagePlus size={13} />
+                    <span>Choose Image(s)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        handlePortalAddImages(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+
+              {attachedImages.length > 0 ? (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {attachedImages.map((img, idx) => (
+                    <div key={idx} style={{ position: 'relative', width: '76px', height: '76px', borderRadius: '10px', overflow: 'hidden', border: '1.5px solid #c7d2fe' }}>
+                      <img src={img.dataUrl} alt={img.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <button
+                        type="button"
+                        onClick={() => setAttachedImages((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{
+                          position: 'absolute',
+                          top: '3px',
+                          right: '3px',
+                          width: '20px',
+                          height: '20px',
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: '#ef4444',
+                          color: '#ffffff',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <label style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  padding: '12px',
+                  borderRadius: '12px',
+                  border: '1.5px dashed #cbd5e1',
+                  backgroundColor: '#f8fafc',
+                  color: '#64748b',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}>
+                  <ImagePlus size={16} color="#4f46e5" />
+                  <span>Upload or paste screenshot (Ctrl+V) so AI sees the exact UI to fix</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      handlePortalAddImages(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              )}
             </div>
 
             <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '10px 12px', fontSize: '11.5px', color: '#065f46', fontWeight: 600 }}>
@@ -815,6 +977,37 @@ const QaTestingPortalScreen = () => {
               <span>{submitting ? 'Submitting to AI Queue...' : 'Send Test / Requirement to AI'}</span>
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Fullscreen Screenshot Lightbox Preview */}
+      {lightboxImage && (
+        <div
+          onClick={() => setLightboxImage('')}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            zIndex: 100000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxImage('')}
+            style={{ position: 'absolute', top: '18px', right: '18px', background: '#ffffff', border: 'none', borderRadius: '50%', width: '36px', height: '36px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={20} color="#0f172a" />
+          </button>
+          <img
+            src={lightboxImage}
+            alt="QA Screenshot Preview"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '100%', maxHeight: '88vh', borderRadius: '14px', boxShadow: '0 20px 40px rgba(0,0,0,0.5)' }}
+          />
         </div>
       )}
     </div>

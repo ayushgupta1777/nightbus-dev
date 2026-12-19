@@ -83,6 +83,22 @@ export const qaFeedbackService = {
   },
 
   /**
+   * Upload QA screenshots via multipart endpoint (gracefully falls back to compressed data URLs if endpoint unavailable)
+   */
+  uploadImages: async (files = []) => {
+    if (!Array.isArray(files) || files.length === 0) return [];
+    const formData = new FormData();
+    files.forEach((f) => formData.append('images', f));
+    try {
+      const res = await api.post('/qa-feedback/upload-images', formData);
+      if (res?.success && Array.isArray(res.data)) {
+        return res.data;
+      }
+    } catch {}
+    return [];
+  },
+
+  /**
    * Delete feedback ticket
    */
   deleteFeedback: async (id) => {
