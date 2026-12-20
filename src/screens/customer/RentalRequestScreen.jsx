@@ -86,8 +86,17 @@ const ADDITIONAL_SERVICES_CATALOG = [
     badge: 'Nearest Bay',
     titleKey: 'marketplace.washTitle',
     defaultTitle: 'Bus & Vehicle Washing Center',
-    desc: 'High-pressure foam wash, interior sanitizing & nearest highway wash bays.',
-    options: ['Full Sleeper Coach Exterior + Interior', 'SUV / Car Foam Wash', 'Steam Cabin Sanitization'],
+    desc: 'Select exterior body, interior, front glass, foam/water wash or polish items with vendor rate menu.',
+    hasVehicleField: true,
+    multiChecks: [
+      'Exterior Body Wash (₹600)',
+      'Deep Interior Clean (₹450)',
+      'Front Cabin & Glass (₹200)',
+      'Foam & Shampoo Wash (₹350)',
+      'Water Jet Underbody (₹300)',
+      'Polish & Tyre Shine (₹250)',
+    ],
+    options: ['Full Sleeper Coach Exterior + Interior', 'Exterior Body + Water Jet Only', 'SUV / Car Foam Wash', 'Steam Cabin Sanitization'],
   },
   {
     id: 'autoparts',
@@ -168,6 +177,7 @@ const RentalRequestScreen = () => {
   const [activeService, setActiveService] = useState(null);
   const [serviceForm, setServiceForm] = useState({
     location: '',
+    vehicleNumber: '',
     date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
     time: '10:00',
     selectedOption: '',
@@ -217,7 +227,19 @@ const RentalRequestScreen = () => {
     persistChats(nextThreads);
   };
 
-  const createChatThread = ({ id, title, date, time, location, maxBudgetNum, summaryText, partnerDefaultName, partnerDefaultUpi }) => {
+  const createChatThread = ({
+    id,
+    title,
+    date,
+    time,
+    location,
+    vehicleNumber = '',
+    serviceCategory = 'default',
+    maxBudgetNum,
+    summaryText,
+    partnerDefaultName,
+    partnerDefaultUpi,
+  }) => {
     const initialQuote = maxBudgetNum && maxBudgetNum > 500 ? Math.round(maxBudgetNum * 0.92) : 2500;
     const newThread = {
       id,
@@ -225,6 +247,8 @@ const RentalRequestScreen = () => {
       date,
       time,
       location,
+      vehicleNumber,
+      serviceCategory,
       maxBudgetNum: maxBudgetNum || null,
       latestQuote: initialQuote,
       agreedAmount: null,
@@ -273,6 +297,7 @@ const RentalRequestScreen = () => {
     setServiceBudgetError('');
     setServiceForm({
       location: '',
+      vehicleNumber: '',
       date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
       time: '10:00',
       selectedOption: srv.options?.[0] || '',
@@ -280,7 +305,7 @@ const RentalRequestScreen = () => {
       needNitrogen: Boolean(srv.hasNitrogen),
       extras: srv.multiChecks ? [...srv.multiChecks.slice(0, 2)] : [],
       minBudget: '',
-      maxBudget: srv.id === 'hotel' || srv.id === 'dhol_dj' || srv.id === 'events_decor' ? '15000' : '3000',
+      maxBudget: srv.id === 'hotel' || srv.id === 'dhol_dj' || srv.id === 'events_decor' ? '15000' : srv.id === 'wash' ? '1500' : '3000',
       notes: '',
     });
   };
@@ -339,17 +364,21 @@ const RentalRequestScreen = () => {
         ? 'Verified Taxi Driver Partner'
         : `${activeService.badge} Partner`;
 
+    const cleanVehicle = serviceForm.vehicleNumber.trim().toUpperCase();
     const summary = [
       `📌 Service: ${serviceTitle} (${serviceForm.selectedOption})`,
+      cleanVehicle ? `🚌 Vehicle No: ${cleanVehicle}` : '',
       `📅 Schedule: ${formatPrettyDateTime(serviceForm.date, serviceForm.time)}`,
       `📍 Location: ${serviceForm.location || 'Pinned Location'}`,
       `💰 Max Budget: ${maxVal ? `₹${maxVal.toLocaleString('en-IN')}` : 'Open for quote'}${minVal ? ` (Min ₹${minVal.toLocaleString('en-IN')})` : ''}`,
-      serviceForm.extras?.length ? `✨ Extras: ${serviceForm.extras.join(', ')}` : '',
+      serviceForm.extras?.length ? `✨ Selected Items: ${serviceForm.extras.join(', ')}` : '',
       serviceForm.notes ? `📝 Notes: ${serviceForm.notes}` : '',
     ]
       .filter(Boolean)
       .join('\n');
 
+    const svcCat = activeService.id;
+    const svcUpi = `${activeService.id}.partner@upi`;
     setActiveService(null);
     createChatThread({
       id: reqId,
@@ -357,10 +386,12 @@ const RentalRequestScreen = () => {
       date: serviceForm.date,
       time: serviceForm.time,
       location: serviceForm.location,
+      vehicleNumber: cleanVehicle,
+      serviceCategory: svcCat,
       maxBudgetNum: maxVal,
       summaryText: summary,
       partnerDefaultName: partnerLabel,
-      partnerDefaultUpi: `${activeService.id}.partner@upi`,
+      partnerDefaultUpi: svcUpi,
     });
   };
 
@@ -1306,7 +1337,9 @@ const RentalRequestScreen = () => {
                 {activeService.multiChecks && (
                   <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px' }}>
                     <div style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', marginBottom: '6px' }}>
-                      Select Celebration Items Needed:
+                      {activeService.id === 'wash'
+                        ? 'Select Washing Items Needed (Body / Interior / Front / Foam / Polish):'
+                        : 'Select Celebration Items Needed:'}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {activeService.multiChecks.map((chk) => {
@@ -1376,6 +1409,21 @@ const RentalRequestScreen = () => {
                   />
                   {gpsStatus && <div style={{ fontSize: '10.5px', color: '#4f46e5', marginTop: '3px', fontWeight: 700 }}>{gpsStatus}</div>}
                 </div>
+
+                {(activeService.hasVehicleField || activeService.id === 'taxi' || activeService.id === 'tyre' || activeService.id === 'autoparts') && (
+                  <div>
+                    <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>
+                      Vehicle / Bus Number (Optional — for instant clarity in chat)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. MP09 AB 4455 (Bus / Car / SUV)"
+                      value={serviceForm.vehicleNumber}
+                      onChange={(e) => setServiceForm({ ...serviceForm, vehicleNumber: e.target.value })}
+                      style={{ width: '100%', padding: '9px 10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '12.5px', textTransform: 'uppercase', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                )}
 
                 {/* Formatted Date & Time Picker Box */}
                 <div style={{ background: '#ecfeff', border: '1.5px solid #a5f3fc', borderRadius: '14px', padding: '11px' }}>

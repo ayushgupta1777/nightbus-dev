@@ -15,7 +15,12 @@ import {
   Car,
   Copy,
   Check,
-  Upload
+  Upload,
+  MapPin,
+  Navigation,
+  Camera,
+  ListChecks,
+  Plus
 } from 'lucide-react';
 
 export const formatPrettyDateTime = (dateStr, timeStr) => {
@@ -44,6 +49,31 @@ export const formatPrettyDateTime = (dateStr, timeStr) => {
   return `${prettyDate} • ${prettyTime}`;
 };
 
+const DEFAULT_PARTNER_RATE_MENU = {
+  wash: [
+    { label: 'Full Bus Exterior Body Wash', price: '600' },
+    { label: 'Deep Interior & Seat Vacuum/Clean', price: '450' },
+    { label: 'Front Windshield & Cabin Wash', price: '200' },
+    { label: 'Foam & Shampoo Pressure Wash', price: '350' },
+    { label: 'Underbody Water Jet Wash', price: '300' },
+    { label: 'Body Wax & Tyre Polish', price: '250' },
+  ],
+  tyre: [
+    { label: 'On-Spot Highway Dispatch Fee', price: '300' },
+    { label: 'Heavy Tubeless / Tube Puncture Repair', price: '450' },
+    { label: 'Nitrogen (N₂) Air Filling & Check', price: '150' },
+  ],
+  taxi: [
+    { label: 'Base Trip / Pickup Charge', price: '800' },
+    { label: 'Driver Allowance', price: '300' },
+    { label: 'Toll / Parking Estimate', price: '200' },
+  ],
+  default: [
+    { label: 'Base Service Package', price: '1200' },
+    { label: 'Additional / Custom Requirement', price: '400' },
+  ],
+};
+
 const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
   const [roleView, setRoleView] = useState('customer'); // 'customer' | 'partner'
   const [messageText, setMessageText] = useState('');
@@ -51,12 +81,24 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
   const [utrInput, setUtrInput] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
 
-  // Driver / Company QR & Payment Setup state
+  // Quick In-Chat Location + Vehicle Info Share state
+  const [showSpotPanel, setShowSpotPanel] = useState(false);
+  const [vehicleNumberInput, setVehicleNumberInput] = useState(thread?.vehicleNumber || '');
+  const [spotNoteInput, setSpotNoteInput] = useState('');
+  const [spotGpsStatus, setSpotGpsStatus] = useState('');
+
+  // Driver / Company / Washing Center QR & Itemized Price Setup state
   const [partnerName, setPartnerName] = useState(thread?.partnerProfile?.name || 'Verified Operator / Driver');
   const [partnerUpi, setPartnerUpi] = useState(thread?.partnerProfile?.upiId || 'nightbus.partner@upi');
-  const partnerGatewayLabel = thread?.partnerProfile?.gatewayLabel || 'NightBus Instant UPI / Razorpay';
   const [customQrImage, setCustomQrImage] = useState(thread?.partnerProfile?.customQrImage || '');
   const [showQrSetup, setShowQrSetup] = useState(false);
+  const [showRateSetup, setShowRateSetup] = useState(false);
+
+  const initialMenu =
+    DEFAULT_PARTNER_RATE_MENU[thread?.serviceCategory] || DEFAULT_PARTNER_RATE_MENU.default;
+  const [rateItems, setRateItems] = useState(() =>
+    thread?.partnerRateMenu?.length ? thread.partnerRateMenu : initialMenu.map((x) => ({ ...x, enabled: true }))
+  );
 
   const messagesEndRef = useRef(null);
 
@@ -96,6 +138,87 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
       },
     ]);
     setMessageText('');
+  };
+
+  const handleSendLiveGpsInChat = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setSpotGpsStatus('Browser GPS unavailable — type landmark in chat.');
+      return;
+    }
+    setSpotGpsStatus('Fetching live GPS...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(5);
+        const lng = pos.coords.longitude.toFixed(5);
+        setSpotGpsStatus('Live location shared in chat!');
+        appendMessages(
+          [
+            {
+              id: `msg-${Date.now()}`,
+              sender: roleView,
+              senderName: roleView === 'customer' ? 'You (Customer)' : partnerName,
+              type: 'location_card',
+              lat,
+              lng,
+              text: `📍 Live GPS Location Shared: ${lat}, ${lng}${vehicleNumberInput.trim() ? ` • Vehicle: ${vehicleNumberInput.trim().toUpperCase()}` : ''}`,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+          { location: `GPS (${lat}, ${lng})` }
+        );
+      },
+      () => {
+        setSpotGpsStatus('GPS permission denied — enter landmark below.');
+      },
+      { timeout: 3500 }
+    );
+  };
+
+  const handleSendVehicleDetailsInChat = () => {
+    const vNo = vehicleNumberInput.trim().toUpperCase();
+    const note = spotNoteInput.trim();
+    if (!vNo && !note) return;
+
+    appendMessages(
+      [
+        {
+          id: `msg-${Date.now()}`,
+          sender: roleView,
+          senderName: roleView === 'customer' ? 'You (Customer)' : partnerName,
+          type: 'vehicle_card',
+          vehicleNumber: vNo || 'Not Specified',
+          spotNote: note || 'Vehicle & spot clarity update',
+          text: `🚌 Vehicle Number: ${vNo || 'N/A'}\n📝 Spot Detail: ${note || 'Ready for pickup / service'}`,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      vNo ? { vehicleNumber: vNo } : {}
+    );
+    setSpotNoteInput('');
+    setShowSpotPanel(false);
+  };
+
+  const handleSendChatPhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        appendMessages([
+          {
+            id: `msg-${Date.now()}`,
+            sender: roleView,
+            senderName: roleView === 'customer' ? 'You (Customer)' : partnerName,
+            type: 'photo_card',
+            image: reader.result,
+            text: `📷 Shared spot / vehicle photo (${file.name})`,
+            timestamp: new Date().toISOString(),
+          },
+        ]);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleSendBudgetOffer = () => {
@@ -147,11 +270,41 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
     );
   };
 
+  const activeRateTotal = rateItems
+    .filter((i) => i.enabled)
+    .reduce((sum, i) => sum + (Number(String(i.price).replace(/[^\d]/g, '')) || 0), 0);
+
+  const handleSendItemizedRateCard = () => {
+    const selected = rateItems.filter((i) => i.enabled && i.label.trim());
+    if (selected.length === 0) return;
+    const total = selected.reduce((sum, i) => sum + (Number(String(i.price).replace(/[^\d]/g, '')) || 0), 0);
+
+    appendMessages(
+      [
+        {
+          id: `msg-${Date.now()}`,
+          sender: 'partner',
+          senderName: partnerName,
+          type: 'itemized_quote',
+          items: selected,
+          amount: total,
+          text: `${partnerName} shared itemized price menu (Total: ₹${total.toLocaleString('en-IN')}).`,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      {
+        partnerRateMenu: rateItems,
+        latestQuote: total,
+      }
+    );
+    setShowRateSetup(false);
+  };
+
   const handleSavePartnerQrAndPost = () => {
     const updatedProfile = {
       name: partnerName.trim() || 'Verified Operator / Driver',
       upiId: partnerUpi.trim() || 'nightbus.partner@upi',
-      gatewayLabel: partnerGatewayLabel.trim() || 'NightBus Instant UPI / Razorpay',
+      gatewayLabel: thread?.partnerProfile?.gatewayLabel || 'NightBus Instant UPI / Razorpay',
       customQrImage,
     };
     appendMessages(
@@ -163,7 +316,6 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           type: 'payment_card',
           amount: agreedAmount,
           upiId: updatedProfile.upiId,
-          gatewayLabel: updatedProfile.gatewayLabel,
           customQrImage: updatedProfile.customQrImage,
           text: `${updatedProfile.name} shared Company/Driver Payment QR & Cash/Online options for ₹${agreedAmount.toLocaleString('en-IN')}.`,
           timestamp: new Date().toISOString(),
@@ -288,15 +440,15 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '12px',
+        padding: '10px',
       }}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: '540px',
-          height: '90vh',
-          maxHeight: '780px',
+          maxWidth: '550px',
+          height: '92vh',
+          maxHeight: '800px',
           backgroundColor: '#ffffff',
           borderRadius: '24px',
           overflow: 'hidden',
@@ -310,7 +462,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           style={{
             background: 'linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #db2777 100%)',
             color: '#ffffff',
-            padding: '14px 16px',
+            padding: '13px 16px',
             flexShrink: 0,
           }}
         >
@@ -324,7 +476,6 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     background: 'rgba(255,255,255,0.2)',
                     padding: '2px 8px',
                     borderRadius: '99px',
-                    letterSpacing: '0.03em',
                   }}
                 >
                   {thread.id}
@@ -344,11 +495,25 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 >
                   <ShieldCheck size={11} /> Private Chat (Phone Hidden)
                 </span>
+                {thread.vehicleNumber && (
+                  <span
+                    style={{
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      background: '#fef3c7',
+                      color: '#92400e',
+                      padding: '2px 8px',
+                      borderRadius: '99px',
+                    }}
+                  >
+                    🚌 {thread.vehicleNumber}
+                  </span>
+                )}
               </div>
-              <h3 style={{ margin: '6px 0 2px', fontSize: '16px', fontWeight: 900, color: '#ffffff' }}>
+              <h3 style={{ margin: '5px 0 2px', fontSize: '15.5px', fontWeight: 900, color: '#ffffff' }}>
                 {thread.title}
               </h3>
-              <div style={{ fontSize: '11.5px', color: 'rgba(255,255,255,0.9)', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.9)', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                   <Calendar size={12} /> {formatPrettyDateTime(thread.date, thread.time)}
                 </span>
@@ -379,14 +544,14 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           {/* Role Toggle & Budget Strip */}
           <div
             style={{
-              marginTop: '10px',
+              marginTop: '9px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               gap: '8px',
               flexWrap: 'wrap',
               background: 'rgba(15, 23, 42, 0.25)',
-              padding: '8px 10px',
+              padding: '7px 10px',
               borderRadius: '12px',
             }}
           >
@@ -436,43 +601,145 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                   color: roleView === 'partner' ? '#4338ca' : '#ffffff',
                 }}
               >
-                🚕 Driver / Co.
+                🚕 Vendor / Driver
               </button>
             </div>
           </div>
         </div>
 
-        {/* Driver / Company QR & Payment Setup Bar (when in Driver/Co. View or toggled) */}
+        {/* Partner / Vendor Rate Menu + QR Setup Controls */}
         {roleView === 'partner' && (
-          <div style={{ background: '#fffbeb', borderBottom: '1px solid #fde68a', padding: '10px 14px', flexShrink: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#92400e', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <Car size={14} /> Partner Payment & QR Controls
+          <div style={{ background: '#fffbeb', borderBottom: '1px solid #fde68a', padding: '9px 12px', flexShrink: 0, maxHeight: '240px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                <Car size={13} /> Vendor Rate Menu & Payment QR
               </span>
-              <button
-                type="button"
-                onClick={() => setShowQrSetup((v) => !v)}
-                style={{
-                  background: '#f59e0b',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '4px 10px',
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                }}
-              >
-                {showQrSetup ? 'Hide QR Setup' : 'Set / Push Company QR to Chat'}
-              </button>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRateSetup((v) => !v);
+                    setShowQrSetup(false);
+                  }}
+                  style={{
+                    background: '#059669',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '4px 9px',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                  }}
+                >
+                  <ListChecks size={12} /> {showRateSetup ? 'Hide Rates' : 'Set Itemized Rates'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowQrSetup((v) => !v);
+                    setShowRateSetup(false);
+                  }}
+                  style={{
+                    background: '#f59e0b',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '4px 9px',
+                    fontSize: '10.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {showQrSetup ? 'Hide QR' : 'Company / Driver QR'}
+                </button>
+              </div>
             </div>
+
+            {/* Partner Itemized Service Rate Builder (e.g. Wash Body / Interior / Front / Foam / Polish) */}
+            {showRateSetup && (
+              <div style={{ marginTop: '8px', background: '#ffffff', border: '1px solid #d1fae5', borderRadius: '10px', padding: '8px' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#065f46', marginBottom: '6px' }}>
+                  Configure Per-Item Rates (Bus Body, Interior, Front, Water/Foam, Polish):
+                </div>
+                <div style={{ display: 'grid', gap: '5px' }}>
+                  {rateItems.map((item, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={item.enabled}
+                        onChange={(e) =>
+                          setRateItems((prev) => prev.map((it, i) => (i === idx ? { ...it, enabled: e.target.checked } : it)))
+                        }
+                      />
+                      <input
+                        type="text"
+                        value={item.label}
+                        onChange={(e) =>
+                          setRateItems((prev) => prev.map((it, i) => (i === idx ? { ...it, label: e.target.value } : it)))
+                        }
+                        style={{ flex: 1, padding: '4px 7px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '11px' }}
+                      />
+                      <input
+                        type="number"
+                        value={item.price}
+                        onChange={(e) =>
+                          setRateItems((prev) => prev.map((it, i) => (i === idx ? { ...it, price: e.target.value } : it)))
+                        }
+                        style={{ width: '68px', padding: '4px 6px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '11px', fontWeight: 700 }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => setRateItems((prev) => [...prev, { label: 'Custom Service Item', price: '250', enabled: true }])}
+                    style={{
+                      background: '#f1f5f9',
+                      border: 'none',
+                      borderRadius: '7px',
+                      padding: '4px 8px',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      color: '#334155',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                    }}
+                  >
+                    <Plus size={11} /> Add Item
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendItemizedRateCard}
+                    style={{
+                      background: '#059669',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '5px 11px',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Send Itemized Quote (₹{activeRateTotal.toLocaleString('en-IN')})
+                  </button>
+                </div>
+              </div>
+            )}
 
             {showQrSetup && (
               <div style={{ marginTop: '8px', display: 'grid', gap: '7px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                   <input
                     type="text"
-                    placeholder="Driver / Company Name"
+                    placeholder="Driver / Shop Name"
                     value={partnerName}
                     onChange={(e) => setPartnerName(e.target.value)}
                     style={{ padding: '7px 9px', borderRadius: '8px', border: '1px solid #fcd34d', fontSize: '12px' }}
@@ -501,7 +768,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       gap: '5px',
                     }}
                   >
-                    <Upload size={12} /> {customQrImage ? 'QR Image Ready ✓' : 'Upload Own QR Image (Optional)'}
+                    <Upload size={12} /> {customQrImage ? 'QR Image Ready ✓' : 'Upload Own QR (Optional)'}
                     <input type="file" accept="image/*" onChange={handleCustomQrUpload} style={{ display: 'none' }} />
                   </label>
                   <button
@@ -519,7 +786,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       cursor: 'pointer',
                     }}
                   >
-                    Send QR & Pay Card in Chat
+                    Post QR Card in Chat
                   </button>
                 </div>
               </div>
@@ -532,16 +799,68 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           style={{
             flex: 1,
             overflowY: 'auto',
-            padding: '14px',
+            padding: '13px',
             backgroundColor: '#f8fafc',
             display: 'flex',
             flexDirection: 'column',
-            gap: '10px',
+            gap: '9px',
           }}
         >
           {(thread.messages || []).map((msg) => {
             const isCust = msg.sender === 'customer';
             const isSystem = msg.sender === 'system';
+
+            if (msg.type === 'itemized_quote') {
+              return (
+                <div
+                  key={msg.id}
+                  style={{
+                    alignSelf: 'flex-start',
+                    width: '92%',
+                    background: '#ffffff',
+                    border: '2px solid #10b981',
+                    borderRadius: '16px',
+                    padding: '11px',
+                    boxShadow: '0 4px 12px rgba(16, 185, 129, 0.1)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 900, color: '#065f46' }}>
+                      🧾 {msg.senderName} • Itemized Rate Menu
+                    </span>
+                    <span style={{ fontSize: '13px', fontWeight: 900, color: '#059669' }}>
+                      ₹{Number(msg.amount).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gap: '4px', marginBottom: '8px' }}>
+                    {(msg.items || []).map((it, idx) => (
+                      <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', color: '#334155', borderBottom: '1px dashed #e2e8f0', paddingBottom: '3px' }}>
+                        <span>• {it.label}</span>
+                        <strong>₹{it.price}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  {!thread.agreedAmount && (
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptBudget(msg.amount)}
+                      style={{
+                        background: '#059669',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '6px 12px',
+                        fontSize: '11px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ✓ Accept Itemized Total ₹{Number(msg.amount).toLocaleString('en-IN')}
+                    </button>
+                  )}
+                </div>
+              );
+            }
 
             if (msg.type === 'quote') {
               return (
@@ -584,6 +903,47 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
               );
             }
 
+            if (msg.type === 'location_card' || msg.type === 'vehicle_card') {
+              return (
+                <div
+                  key={msg.id}
+                  style={{
+                    alignSelf: isCust ? 'flex-end' : 'flex-start',
+                    maxWidth: '88%',
+                    background: msg.type === 'location_card' ? '#ecfeff' : '#fef3c7',
+                    border: msg.type === 'location_card' ? '1.5px solid #22d3ee' : '1.5px solid #f59e0b',
+                    borderRadius: '14px',
+                    padding: '9px 12px',
+                  }}
+                >
+                  <div style={{ fontSize: '10.5px', fontWeight: 900, color: msg.type === 'location_card' ? '#0e7490' : '#92400e', marginBottom: '3px' }}>
+                    {msg.senderName} • {msg.type === 'location_card' ? 'Live GPS Location' : 'Vehicle & Spot Detail'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#0f172a', whiteSpace: 'pre-wrap' }}>{msg.text}</div>
+                </div>
+              );
+            }
+
+            if (msg.type === 'photo_card') {
+              return (
+                <div
+                  key={msg.id}
+                  style={{
+                    alignSelf: isCust ? 'flex-end' : 'flex-start',
+                    maxWidth: '75%',
+                    background: '#ffffff',
+                    border: '1.5px solid #cbd5e1',
+                    borderRadius: '14px',
+                    padding: '7px',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>{msg.senderName}</div>
+                  <img src={msg.image} alt="Shared spot" style={{ width: '100%', maxHeight: '160px', objectFit: 'cover', borderRadius: '10px' }} />
+                  <div style={{ fontSize: '11px', color: '#334155', marginTop: '4px' }}>{msg.text}</div>
+                </div>
+              );
+            }
+
             if (msg.type === 'deal_locked' || msg.type === 'payment_receipt') {
               return (
                 <div
@@ -617,10 +977,9 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     border: '2px solid #8b5cf6',
                     borderRadius: '16px',
                     padding: '12px',
-                    boxShadow: '0 6px 16px rgba(109, 40, 217, 0.1)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                     <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#5b21b6', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                       <QrCode size={14} /> {msg.senderName} • Pay via QR / Cash
                     </span>
@@ -648,14 +1007,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 }}
               >
                 {!isSystem && (
-                  <div
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      opacity: isCust ? 0.85 : 0.65,
-                      marginBottom: '2px',
-                    }}
-                  >
+                  <div style={{ fontSize: '10px', fontWeight: 800, opacity: isCust ? 0.85 : 0.65, marginBottom: '2px' }}>
                     {msg.senderName}
                   </div>
                 )}
@@ -664,7 +1016,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
             );
           })}
 
-          {/* Embedded Interactive In-Chat Payment Panel (Always accessible right inside chat!) */}
+          {/* Embedded Interactive In-Chat Payment Panel */}
           <div
             style={{
               background: isCompleted
@@ -672,15 +1024,20 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 : 'linear-gradient(135deg, #ffffff 0%, #faf5ff 100%)',
               border: isCompleted ? '2px solid #10b981' : '1.5px solid #c4b5fd',
               borderRadius: '18px',
-              padding: '12px',
+              padding: '11px',
               marginTop: '4px',
             }}
           >
             {isCompleted ? (
-              <div style={{ textAlign: 'center', padding: '6px' }}>
-                <CheckCircle2 size={28} color="#059669" style={{ marginBottom: '4px' }} />
-                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#065f46' }}>
-                  Booking Confirmed • {thread.paymentMethod === 'cash' ? 'Cash on Arrival' : thread.paymentMethod === 'qr_upi' ? 'UPI QR Paid' : 'Online Payment Paid'}
+              <div style={{ textAlign: 'center', padding: '4px' }}>
+                <CheckCircle2 size={26} color="#059669" style={{ marginBottom: '3px' }} />
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#065f46' }}>
+                  Booking Confirmed •{' '}
+                  {thread.paymentMethod === 'cash'
+                    ? 'Cash on Spot'
+                    : thread.paymentMethod === 'qr_upi'
+                    ? 'UPI QR Paid'
+                    : 'Online Payment Paid'}
                 </div>
                 <div style={{ fontSize: '11.5px', color: '#047857', marginTop: '2px' }}>
                   Amount: ₹{agreedAmount.toLocaleString('en-IN')} • Ref: {thread.paymentRef}
@@ -689,39 +1046,36 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
             ) : (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 900, color: '#4c1d95', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Sparkles size={14} color="#7c3aed" /> In-Chat Payment System (Company / Driver QR, Online or Cash)
+                  <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#4c1d95', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Sparkles size={13} color="#7c3aed" /> In-Chat Payment System (Company / Driver QR, Online or Cash)
                   </span>
                   <span style={{ fontSize: '11px', fontWeight: 900, color: '#059669', background: '#d1fae5', padding: '2px 8px', borderRadius: '99px' }}>
                     Payable: ₹{agreedAmount.toLocaleString('en-IN')}
                   </span>
                 </div>
 
-                {/* Live Company / Driver QR Block */}
                 <div
                   style={{
                     display: 'flex',
-                    gap: '12px',
+                    gap: '10px',
                     alignItems: 'center',
                     background: '#ffffff',
                     border: '1px solid #e2e8f0',
                     borderRadius: '14px',
-                    padding: '10px',
-                    marginBottom: '10px',
+                    padding: '9px',
+                    marginBottom: '9px',
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ background: '#ffffff', padding: '6px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                  <div style={{ background: '#ffffff', padding: '5px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
                     {customQrImage ? (
-                      <img src={customQrImage} alt="Partner Payment QR" style={{ width: '88px', height: '88px', objectFit: 'contain' }} />
+                      <img src={customQrImage} alt="Partner Payment QR" style={{ width: '82px', height: '82px', objectFit: 'contain' }} />
                     ) : (
-                      <QRCodeSVG value={upiUri} size={88} includeMargin={false} />
+                      <QRCodeSVG value={upiUri} size={82} includeMargin={false} />
                     )}
                   </div>
-                  <div style={{ flex: 1, minWidth: '180px' }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>
-                      {partnerName} • Scan QR to Pay
-                    </div>
+                  <div style={{ flex: 1, minWidth: '175px' }}>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>{partnerName} • Scan QR</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
                       <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '6px', color: '#334155' }}>
                         {partnerUpi}
@@ -729,18 +1083,30 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       <button
                         type="button"
                         onClick={handleCopyUpi}
-                        style={{ background: '#eef2ff', border: 'none', borderRadius: '6px', padding: '2px 7px', fontSize: '10.5px', fontWeight: 800, color: '#4338ca', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                        style={{
+                          background: '#eef2ff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          color: '#4338ca',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                        }}
                       >
                         {copiedUpi ? <Check size={11} /> : <Copy size={11} />} {copiedUpi ? 'Copied' : 'Copy UPI'}
                       </button>
                     </div>
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '7px' }}>
                       <input
                         type="text"
                         placeholder="Optional UTR / Ref #"
                         value={utrInput}
                         onChange={(e) => setUtrInput(e.target.value)}
-                        style={{ flex: 1, minWidth: '90px', padding: '6px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
+                        style={{ flex: 1, minWidth: '85px', padding: '6px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
                       />
                       <button
                         type="button"
@@ -763,7 +1129,6 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                   </div>
                 </div>
 
-                {/* Online Gateway + Cash Buttons */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <button
                     type="button"
@@ -773,7 +1138,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '11px',
-                      padding: '9px 10px',
+                      padding: '8px 10px',
                       fontSize: '11.5px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -793,7 +1158,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       color: '#065f46',
                       border: '2px solid #10b981',
                       borderRadius: '11px',
-                      padding: '9px 10px',
+                      padding: '8px 10px',
                       fontSize: '11.5px',
                       fontWeight: 800,
                       cursor: 'pointer',
@@ -813,10 +1178,99 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Bottom Negotiation Offer Bar + Chat Input */}
-        <div style={{ borderTop: '1px solid #e2e8f0', background: '#ffffff', padding: '10px 12px', flexShrink: 0 }}>
-          {/* Quick Budget Offer Bar */}
-          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '8px' }}>
+        {/* Bottom Quick Share Bar (GPS + Vehicle No. + Spot Photo) + Budget Offer + Chat Input */}
+        <div style={{ borderTop: '1px solid #e2e8f0', background: '#ffffff', padding: '9px 12px', flexShrink: 0 }}>
+          {/* Quick Share Chips: Live GPS, Vehicle No & Spot Photo */}
+          <div style={{ display: 'flex', gap: '6px', marginBottom: '7px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={handleSendLiveGpsInChat}
+              style={{
+                background: '#ecfeff',
+                color: '#0e7490',
+                border: '1px solid #a5f3fc',
+                borderRadius: '99px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Navigation size={11} /> Share Live GPS
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSpotPanel((v) => !v)}
+              style={{
+                background: '#fef3c7',
+                color: '#92400e',
+                border: '1px solid #fcd34d',
+                borderRadius: '99px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <MapPin size={11} /> {showSpotPanel ? 'Hide Vehicle/Spot' : 'Share Vehicle No. & Spot Detail'}
+            </button>
+            <label
+              style={{
+                background: '#f3e8ff',
+                color: '#6b21a8',
+                border: '1px solid #d8b4fe',
+                borderRadius: '99px',
+                padding: '4px 9px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Camera size={11} /> Send Photo
+              <input type="file" accept="image/*" onChange={handleSendChatPhoto} style={{ display: 'none' }} />
+            </label>
+            {spotGpsStatus && <span style={{ fontSize: '10px', fontWeight: 700, color: '#0e7490' }}>{spotGpsStatus}</span>}
+          </div>
+
+          {showSpotPanel && (
+            <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '8px', marginBottom: '7px', display: 'grid', gap: '6px' }}>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input
+                  type="text"
+                  placeholder="Vehicle No (e.g. MP09 AB 4455)"
+                  value={vehicleNumberInput}
+                  onChange={(e) => setVehicleNumberInput(e.target.value)}
+                  style={{ flex: 1, padding: '6px 8px', borderRadius: '8px', border: '1px solid #fcd34d', fontSize: '11.5px', textTransform: 'uppercase' }}
+                />
+                <input
+                  type="text"
+                  placeholder="Exact spot / issue (e.g. Near Toll, rear tyre)"
+                  value={spotNoteInput}
+                  onChange={(e) => setSpotNoteInput(e.target.value)}
+                  style={{ flex: 1.3, padding: '6px 8px', borderRadius: '8px', border: '1px solid #fcd34d', fontSize: '11.5px' }}
+                />
+                <button
+                  type="button"
+                  onClick={handleSendVehicleDetailsInChat}
+                  style={{ background: '#d97706', color: '#ffffff', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Send
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Budget Offer Bar */}
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginBottom: '7px' }}>
             <div style={{ position: 'relative', flex: 1 }}>
               <IndianRupee size={13} color="#059669" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
@@ -842,7 +1296,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '7px 12px',
+                padding: '7px 11px',
                 fontSize: '11.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
@@ -878,13 +1332,13 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
               placeholder={
                 roleView === 'customer'
                   ? 'Type message in private chat (no phone needed)...'
-                  : 'Reply as Driver / Operator...'
+                  : 'Reply as Vendor / Washing Center / Driver...'
               }
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               style={{
                 flex: 1,
-                padding: '10px 12px',
+                padding: '9px 12px',
                 borderRadius: '12px',
                 border: '1.5px solid #cbd5e1',
                 fontSize: '13px',
@@ -897,7 +1351,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '12px',
-                padding: '0 16px',
+                padding: '0 15px',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
