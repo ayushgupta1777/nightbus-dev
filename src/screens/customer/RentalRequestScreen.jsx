@@ -2,13 +2,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { 
-  Briefcase, 
-  Bus, 
-  MapPin, 
-  Calendar, 
-  Users, 
-  CheckCircle2, 
+import RentalChatModal, { formatPrettyDateTime } from '../../components/RentalChatModal';
+import {
+  MapPin,
+  Calendar,
+  CheckCircle2,
   Sparkles,
   ArrowRight,
   Snowflake,
@@ -24,8 +22,14 @@ import {
   Flower2,
   X,
   Clock,
-  Navigation
+  Navigation,
+  MessageSquare,
+  ShieldCheck,
+  QrCode,
+  Banknote
 } from 'lucide-react';
+
+const RENTAL_CHATS_STORAGE_KEY = 'nightbus_rental_chats_v1';
 
 const COACH_OPTIONS_BY_AC = {
   AC: ['AC Sleeper (2+1)', 'AC Semi-Sleeper / Seater', 'AC Volvo Multi-Axle', 'AC Mini Luxury Coach'],
@@ -39,6 +43,16 @@ const LUGGAGE_TYPE_OPTIONS = [
   'Corporate / Event Equipment',
   'Light Handbags / Backpacks Only',
 ];
+
+const QUICK_TIME_SLOTS = [
+  { label: '08:00 AM', value: '08:00' },
+  { label: '11:00 AM', value: '11:00' },
+  { label: '03:00 PM', value: '15:00' },
+  { label: '07:30 PM', value: '19:30' },
+];
+
+const CHARTER_BUDGET_PRESETS = ['25000', '40000', '60000', '90000'];
+const SERVICE_BUDGET_PRESETS = ['500', '1500', '3000', '5000', '10000'];
 
 const ADDITIONAL_SERVICES_CATALOG = [
   {
@@ -134,39 +148,140 @@ const ADDITIONAL_SERVICES_CATALOG = [
   },
 ];
 
+const loadStoredChats = () => {
+  try {
+    const raw = localStorage.getItem(RENTAL_CHATS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 const RentalRequestScreen = () => {
   const navigate = useNavigate();
   const { t } = useLanguage();
+
+  const [chatThreads, setChatThreads] = useState(() => loadStoredChats());
+  const [activeChatId, setActiveChatId] = useState(null);
 
   const [activeService, setActiveService] = useState(null);
   const [serviceForm, setServiceForm] = useState({
     location: '',
     date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-    time: '10:00 AM',
+    time: '10:00',
     selectedOption: '',
-    serviceMode: 'on_spot', // 'on_spot' | 'nearest_shop'
+    serviceMode: 'on_spot',
     needNitrogen: false,
     extras: [],
+    minBudget: '',
+    maxBudget: '3000',
     notes: '',
-    phone: '',
   });
-  const [serviceSubmitted, setServiceSubmitted] = useState(null);
+  const [serviceBudgetError, setServiceBudgetError] = useState('');
   const [gpsStatus, setGpsStatus] = useState('');
+
+  // Full Bus Charter State
+  const [purpose, setPurpose] = useState('Wedding / Family Function');
+  const [source, setSource] = useState('Bhopal');
+  const [destination, setDestination] = useState('Pachmarhi Hill Station');
+  const [departureDate, setDepartureDate] = useState(
+    new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
+  );
+  const [departureTime, setDepartureTime] = useState('08:30');
+  const [returnDate, setReturnDate] = useState(
+    new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0]
+  );
+  const [requiredSeats, setRequiredSeats] = useState(40);
+  const [acPreference, setAcPreference] = useState('AC');
+  const [busType, setBusType] = useState(COACH_OPTIONS_BY_AC.AC[0]);
+  const [luggageNeed, setLuggageNeed] = useState('With Luggage');
+  const [luggageType, setLuggageType] = useState(LUGGAGE_TYPE_OPTIONS[0]);
+  const [minBudget, setMinBudget] = useState('');
+  const [maxBudget, setMaxBudget] = useState('45000');
+  const [budgetError, setBudgetError] = useState('');
+  const [submittedRequest, setSubmittedRequest] = useState(null);
+
+  const persistChats = (nextThreads) => {
+    setChatThreads(nextThreads);
+    try {
+      localStorage.setItem(RENTAL_CHATS_STORAGE_KEY, JSON.stringify(nextThreads.slice(0, 25)));
+    } catch {}
+  };
+
+  const handleUpdateChatThread = (updatedThread) => {
+    const exists = chatThreads.some((c) => c.id === updatedThread.id);
+    const nextThreads = exists
+      ? chatThreads.map((c) => (c.id === updatedThread.id ? updatedThread : c))
+      : [updatedThread, ...chatThreads];
+    persistChats(nextThreads);
+  };
+
+  const createChatThread = ({ id, title, date, time, location, maxBudgetNum, summaryText, partnerDefaultName, partnerDefaultUpi }) => {
+    const initialQuote = maxBudgetNum && maxBudgetNum > 500 ? Math.round(maxBudgetNum * 0.92) : 2500;
+    const newThread = {
+      id,
+      title,
+      date,
+      time,
+      location,
+      maxBudgetNum: maxBudgetNum || null,
+      latestQuote: initialQuote,
+      agreedAmount: null,
+      paymentStatus: 'unpaid',
+      paymentMethod: null,
+      paymentRef: null,
+      status: 'negotiating',
+      partnerProfile: {
+        name: partnerDefaultName,
+        upiId: partnerDefaultUpi,
+        gatewayLabel: 'NightBus Instant UPI / Razorpay',
+        customQrImage: '',
+      },
+      messages: [
+        {
+          id: `msg-${Date.now()}-1`,
+          sender: 'customer',
+          senderName: 'You (Customer)',
+          type: 'text',
+          text: summaryText,
+          timestamp: new Date().toISOString(),
+        },
+        {
+          id: `msg-${Date.now()}-2`,
+          sender: 'partner',
+          senderName: partnerDefaultName,
+          type: 'quote',
+          amount: initialQuote,
+          text: `Hi! We checked your date & route. We can confirm this within your budget at ₹${initialQuote.toLocaleString('en-IN')}. Accept below or propose your budget — Company/Driver QR & Cash options are ready right here in chat!`,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    const nextThreads = [newThread, ...chatThreads];
+    persistChats(nextThreads);
+    setActiveChatId(newThread.id);
+    return newThread;
+  };
 
   const handleOpenServiceModal = (srv) => {
     setActiveService(srv);
-    setServiceSubmitted(null);
     setGpsStatus('');
+    setServiceBudgetError('');
     setServiceForm({
       location: '',
       date: new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0],
-      time: '10:00 AM',
+      time: '10:00',
       selectedOption: srv.options?.[0] || '',
       serviceMode: 'on_spot',
       needNitrogen: Boolean(srv.hasNitrogen),
       extras: srv.multiChecks ? [...srv.multiChecks.slice(0, 2)] : [],
+      minBudget: '',
+      maxBudget: srv.id === 'hotel' || srv.id === 'dhol_dj' || srv.id === 'events_decor' ? '15000' : '3000',
       notes: '',
-      phone: '',
     });
   };
 
@@ -192,39 +307,62 @@ const RentalRequestScreen = () => {
   const handleSubmitMarketplaceService = (e) => {
     e.preventDefault();
     if (!activeService) return;
+
+    const minVal = serviceForm.minBudget.trim() ? Number(serviceForm.minBudget.replace(/[^\d]/g, '')) : null;
+    const maxVal = serviceForm.maxBudget.trim() ? Number(serviceForm.maxBudget.replace(/[^\d]/g, '')) : null;
+    if (minVal && maxVal && minVal > maxVal) {
+      setServiceBudgetError('Minimum budget cannot exceed maximum budget.');
+      return;
+    }
+    setServiceBudgetError('');
+
+    const reqId = `CHAT-${Date.now().toString().slice(-5)}`;
+    const serviceTitle = t(activeService.titleKey, activeService.defaultTitle);
     const reqRecord = {
-      id: `MKT-${Date.now().toString().slice(-6)}`,
+      id: reqId,
       serviceId: activeService.id,
-      serviceName: t(activeService.titleKey, activeService.defaultTitle),
+      serviceName: serviceTitle,
       ...serviceForm,
       createdAt: new Date().toISOString(),
     };
     try {
       const raw = localStorage.getItem('nightbus_marketplace_service_requests');
       const prev = raw ? JSON.parse(raw) : [];
-      localStorage.setItem('nightbus_marketplace_service_requests', JSON.stringify([reqRecord, ...(Array.isArray(prev) ? prev : [])].slice(0, 30)));
+      localStorage.setItem(
+        'nightbus_marketplace_service_requests',
+        JSON.stringify([reqRecord, ...(Array.isArray(prev) ? prev : [])].slice(0, 30))
+      );
     } catch {}
-    setServiceSubmitted(reqRecord);
-  };
 
-  const [purpose, setPurpose] = useState('Wedding / Family Function');
-  const [source, setSource] = useState('Bhopal');
-  const [destination, setDestination] = useState('Pachmarhi Hill Station');
-  const [departureDate, setDepartureDate] = useState(
-    new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
-  );
-  const [returnDate, setReturnDate] = useState(
-    new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0]
-  );
-  const [requiredSeats, setRequiredSeats] = useState(40);
-  const [acPreference, setAcPreference] = useState('AC'); // 'AC' | 'Non-AC'
-  const [busType, setBusType] = useState(COACH_OPTIONS_BY_AC.AC[0]);
-  const [luggageNeed, setLuggageNeed] = useState('With Luggage'); // 'With Luggage' | 'No Extra Luggage'
-  const [luggageType, setLuggageType] = useState(LUGGAGE_TYPE_OPTIONS[0]);
-  const [minBudget, setMinBudget] = useState('');
-  const [maxBudget, setMaxBudget] = useState('');
-  const [budgetError, setBudgetError] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+    const partnerLabel =
+      activeService.id === 'taxi'
+        ? 'Verified Taxi Driver Partner'
+        : `${activeService.badge} Partner`;
+
+    const summary = [
+      `📌 Service: ${serviceTitle} (${serviceForm.selectedOption})`,
+      `📅 Schedule: ${formatPrettyDateTime(serviceForm.date, serviceForm.time)}`,
+      `📍 Location: ${serviceForm.location || 'Pinned Location'}`,
+      `💰 Max Budget: ${maxVal ? `₹${maxVal.toLocaleString('en-IN')}` : 'Open for quote'}${minVal ? ` (Min ₹${minVal.toLocaleString('en-IN')})` : ''}`,
+      serviceForm.extras?.length ? `✨ Extras: ${serviceForm.extras.join(', ')}` : '',
+      serviceForm.notes ? `📝 Notes: ${serviceForm.notes}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    setActiveService(null);
+    createChatThread({
+      id: reqId,
+      title: serviceTitle,
+      date: serviceForm.date,
+      time: serviceForm.time,
+      location: serviceForm.location,
+      maxBudgetNum: maxVal,
+      summaryText: summary,
+      partnerDefaultName: partnerLabel,
+      partnerDefaultUpi: `${activeService.id}.partner@upi`,
+    });
+  };
 
   const handleAcSelect = (mode) => {
     setAcPreference(mode);
@@ -250,295 +388,517 @@ const RentalRequestScreen = () => {
     }
     setBudgetError('');
 
+    const reqId = `RENT-${Date.now().toString().slice(-5)}`;
+    const newReq = {
+      id: reqId,
+      purpose,
+      source: source.trim(),
+      destination: destination.trim(),
+      departureDate,
+      departureTime,
+      returnDate,
+      requiredSeats,
+      acPreference,
+      busType,
+      luggageNeed,
+      luggageType,
+      minBudget: minBudget.trim(),
+      maxBudget: maxBudget.trim(),
+      createdAt: new Date().toISOString(),
+    };
+
     try {
       const existingRaw = localStorage.getItem('nightbus_customer_rental_requests');
       const existing = existingRaw ? JSON.parse(existingRaw) : [];
-      const newReq = {
-        id: `RENT-${Date.now().toString().slice(-6)}`,
-        purpose,
-        source: source.trim(),
-        destination: destination.trim(),
-        departureDate,
-        returnDate,
-        requiredSeats,
-        acPreference,
-        busType,
-        luggageNeed,
-        luggageType,
-        minBudget: minBudget.trim(),
-        maxBudget: maxBudget.trim(),
-        createdAt: new Date().toISOString(),
-      };
       const updated = Array.isArray(existing) ? [newReq, ...existing] : [newReq];
       localStorage.setItem('nightbus_customer_rental_requests', JSON.stringify(updated));
     } catch {}
 
-    setSubmitted(true);
+    const summary = [
+      `🚌 Full Bus Charter: ${source.trim()} → ${destination.trim()} (${purpose})`,
+      `📅 Departure: ${formatPrettyDateTime(departureDate, departureTime)} | Return: ${formatPrettyDateTime(returnDate, '')}`,
+      `💺 Coach: ${requiredSeats} Seats • ${acPreference} (${busType})`,
+      `🧳 Luggage: ${luggageNeed} (${luggageType})`,
+      `💰 Budget Range: ${minVal ? `₹${minVal.toLocaleString('en-IN')}` : 'Any'} – ${maxVal ? `₹${maxVal.toLocaleString('en-IN')} Max` : 'Open'}`,
+    ].join('\n');
+
+    setSubmittedRequest(newReq);
+    createChatThread({
+      id: reqId,
+      title: `Bus Charter: ${source.trim()} → ${destination.trim()}`,
+      date: departureDate,
+      time: departureTime,
+      location: `${source.trim()} to ${destination.trim()}`,
+      maxBudgetNum: maxVal || minVal || 45000,
+      summaryText: summary,
+      partnerDefaultName: 'NightBus Fleet Operator Desk',
+      partnerDefaultUpi: 'nightbus.fleet@upi',
+    });
   };
 
+  const activeChatThread = chatThreads.find((c) => c.id === activeChatId) || null;
+
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '24px 20px 80px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <h1 style={{ fontSize: '1.45rem', margin: 0 }}>{t('marketplace.title', 'Full Bus Charter & Rental')}</h1>
-          <span className="badge badge-indigo">Primary • Direct Bidding</span>
+    <div style={{ maxWidth: '840px', margin: '0 auto', padding: '18px 16px 90px' }}>
+      {/* Colorful Gradient Hero Header */}
+      <div
+        style={{
+          background: 'linear-gradient(135deg, #4338ca 0%, #7c3aed 55%, #ec4899 100%)',
+          borderRadius: '22px',
+          padding: '20px',
+          color: '#ffffff',
+          marginBottom: '18px',
+          boxShadow: '0 14px 32px rgba(79, 70, 229, 0.25)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 900,
+                  background: 'rgba(255,255,255,0.2)',
+                  padding: '4px 10px',
+                  borderRadius: '99px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                <ShieldCheck size={12} /> 100% Private In-App Chat • Phone Hidden
+              </span>
+              <span
+                style={{
+                  fontSize: '10.5px',
+                  fontWeight: 900,
+                  background: '#fef3c7',
+                  color: '#92400e',
+                  padding: '4px 10px',
+                  borderRadius: '99px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                }}
+              >
+                <QrCode size={12} /> Company QR • Gateway • Cash in Chat
+              </span>
+            </div>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 900, margin: '10px 0 4px', color: '#ffffff' }}>
+              {t('marketplace.title', 'Full Bus Charter & On-Demand Services')}
+            </h1>
+            <p style={{ fontSize: '0.84rem', color: 'rgba(255,255,255,0.9)', margin: 0, lineHeight: 1.45 }}>
+              {t(
+                'marketplace.sub',
+                'Set your schedule & max budget, negotiate directly in private chat without sharing phone numbers, and pay via Company/Driver QR, Online Gateway, or Cash.'
+              )}
+            </p>
+          </div>
+
+          {chatThreads.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveChatId(chatThreads[0].id)}
+              style={{
+                background: '#ffffff',
+                color: '#4338ca',
+                border: 'none',
+                borderRadius: '14px',
+                padding: '10px 14px',
+                fontSize: '12px',
+                fontWeight: 900,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 6px 14px rgba(15, 23, 42, 0.2)',
+              }}
+            >
+              <MessageSquare size={15} /> Open Latest Chat ({chatThreads.length})
+            </button>
+          )}
         </div>
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-          {t('marketplace.sub', 'Rent entire buses directly from verified fleet owners for weddings, family tours, and corporate events.')}
-        </p>
       </div>
 
-      {submitted ? (
-        <div className="glass-panel animate-fade-in" style={{ padding: '32px 24px', textAlign: 'center' }}>
-          <div style={{
-            width: '60px',
-            height: '60px',
-            borderRadius: '50%',
-            background: 'rgba(16, 185, 129, 0.2)',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: '16px',
-          }}>
+      {/* Active Negotiation & Payment Chats Strip */}
+      {chatThreads.length > 0 && (
+        <div
+          style={{
+            background: '#ffffff',
+            border: '1.5px solid #c7d2fe',
+            borderRadius: '18px',
+            padding: '14px',
+            marginBottom: '20px',
+            boxShadow: '0 6px 18px rgba(79, 70, 229, 0.08)',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 900, color: '#312e81', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <MessageSquare size={16} color="#4f46e5" />
+              <span>Your Negotiation & Payment Chats</span>
+            </div>
+            <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748b' }}>
+              {chatThreads.length} active {chatThreads.length === 1 ? 'thread' : 'threads'}
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: '10px' }}>
+            {chatThreads.slice(0, 6).map((c) => {
+              const isDone = c.paymentStatus === 'paid' || c.paymentStatus === 'cash_confirmed';
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => setActiveChatId(c.id)}
+                  style={{
+                    background: isDone ? '#ecfdf5' : '#f8fafc',
+                    border: isDone ? '1.5px solid #34d399' : '1.5px solid #e2e8f0',
+                    borderRadius: '14px',
+                    padding: '11px',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '5px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 900, color: '#4f46e5' }}>{c.id}</span>
+                    <span
+                      style={{
+                        fontSize: '9.5px',
+                        fontWeight: 900,
+                        padding: '2px 7px',
+                        borderRadius: '99px',
+                        background: isDone ? '#10b981' : '#fef3c7',
+                        color: isDone ? '#ffffff' : '#92400e',
+                      }}
+                    >
+                      {c.paymentMethod === 'cash'
+                        ? '💵 Cash Confirmed'
+                        : c.paymentStatus === 'paid'
+                        ? '✅ Paid in Chat'
+                        : c.agreedAmount
+                        ? `🤝 ₹${c.agreedAmount}`
+                        : '💬 Negotiating'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>{c.title}</div>
+                  <div style={{ fontSize: '11px', color: '#475569' }}>{formatPrettyDateTime(c.date, c.time)}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '11px', fontWeight: 800 }}>
+                    <span style={{ color: '#059669' }}>
+                      Max: {c.maxBudgetNum ? `₹${c.maxBudgetNum.toLocaleString('en-IN')}` : 'Open'}
+                    </span>
+                    <span style={{ color: '#4338ca' }}>Open Chat →</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {submittedRequest ? (
+        <div
+          className="animate-fade-in"
+          style={{
+            padding: '28px 20px',
+            textAlign: 'center',
+            background: 'linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%)',
+            border: '2px solid #86efac',
+            borderRadius: '22px',
+            boxShadow: '0 12px 30px rgba(16, 185, 129, 0.12)',
+          }}
+        >
+          <div
+            style={{
+              width: '58px',
+              height: '58px',
+              borderRadius: '50%',
+              background: '#dcfce7',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: '12px',
+            }}
+          >
             <CheckCircle2 size={32} color="#10b981" />
           </div>
-          <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Charter Request Broadcasted!</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '18px' }}>
-            Verified bus owners operating in the {source} - {destination} corridor have received your request and will submit their lowest quotes shortly.
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#065f46', marginBottom: '6px' }}>
+            Charter Request & Private Chat Created!
+          </h2>
+          <p style={{ color: '#475569', fontSize: '0.88rem', marginBottom: '16px' }}>
+            Operators for <strong>{submittedRequest.source} → {submittedRequest.destination}</strong> are ready in your Private Chat. Negotiate final budget & pay via QR, Gateway, or Cash without sharing your phone number.
           </p>
 
-          <div style={{
-            textAlign: 'left',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '14px',
-            padding: '14px 16px',
-            marginBottom: '22px',
-            fontSize: '0.85rem',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '10px',
-          }}>
+          <div
+            style={{
+              textAlign: 'left',
+              background: '#ffffff',
+              border: '1px solid #bbf7d0',
+              borderRadius: '14px',
+              padding: '14px',
+              marginBottom: '18px',
+              fontSize: '0.83rem',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+              gap: '10px',
+            }}
+          >
             <div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Coach Preference</div>
-              <div style={{ fontWeight: 800, color: '#0f172a' }}>{acPreference} • {busType}</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Schedule</div>
+              <div style={{ fontWeight: 800, color: '#0f172a' }}>
+                {formatPrettyDateTime(submittedRequest.departureDate, submittedRequest.departureTime)}
+              </div>
             </div>
             <div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Luggage Requirement</div>
-              <div style={{ fontWeight: 800, color: '#0f172a' }}>{luggageNeed} ({luggageType})</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Coach Preference</div>
+              <div style={{ fontWeight: 800, color: '#0f172a' }}>
+                {submittedRequest.acPreference} • {submittedRequest.busType}
+              </div>
             </div>
             <div>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>Target Budget Range</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Budget Range</div>
               <div style={{ fontWeight: 800, color: '#059669' }}>
-                {minBudget || maxBudget
-                  ? `₹${minBudget || 'Any'} – ₹${maxBudget || 'Open'}`
-                  : 'Open for Owner Quotes'}
+                {submittedRequest.minBudget || submittedRequest.maxBudget
+                  ? `₹${submittedRequest.minBudget || 'Any'} – ₹${submittedRequest.maxBudget || 'Open'}`
+                  : 'Open for Quotes'}
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button onClick={() => setSubmitted(false)} className="btn btn-outline">
-              Edit / New Request
+            <button
+              type="button"
+              onClick={() => setActiveChatId(submittedRequest.id)}
+              style={{
+                background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '11px 18px',
+                fontSize: '13px',
+                fontWeight: 900,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <MessageSquare size={16} /> Open Negotiation & QR Chat
             </button>
-            <button onClick={() => navigate('/')} className="btn btn-primary">
-              Back to Home
+            <button type="button" onClick={() => setSubmittedRequest(null)} className="btn btn-outline">
+              New Charter Request
+            </button>
+            <button type="button" onClick={() => navigate('/')} className="btn btn-outline">
+              Home
             </button>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="glass-panel" style={{ padding: '24px' }}>
-          {/* Trip Purpose */}
-          <div className="form-group">
-            <label className="form-label">Rental Event / Purpose</label>
-            <select
-              className="form-input"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-            >
-              <option value="Wedding / Family Function">Wedding / Family Function</option>
-              <option value="Pilgrimage & Religious Tour">Pilgrimage & Religious Tour</option>
-              <option value="Corporate Retreat / Event">Corporate Retreat / Event</option>
-              <option value="College / School Educational Tour">College / School Educational Tour</option>
-              <option value="Private Group Holiday">Private Group Holiday</option>
-            </select>
-          </div>
-
-          {/* AC vs Non-AC Selective Option Box + Bus Coach Type */}
-          <div style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '14px',
-            padding: '14px',
-            marginBottom: '16px',
-          }}>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-              <Snowflake size={15} color="#4f46e5" />
-              <span>Coach Cooling Type (Select AC or Non-AC)</span>
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
-              {[
-                { key: 'AC', title: 'AC Coach Request', sub: 'Climate Controlled Comfort' },
-                { key: 'Non-AC', title: 'Non-AC Coach Request', sub: 'Budget Friendly Ventilated' },
-              ].map((opt) => {
-                const active = acPreference === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => handleAcSelect(opt.key)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '10px 12px',
-                      borderRadius: '12px',
-                      border: active ? '2px solid #4f46e5' : '1px solid #cbd5e1',
-                      background: active ? '#eef2ff' : '#ffffff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: active ? '#3730a3' : '#0f172a' }}>
-                      {active ? '✓ ' : ''}{opt.title}
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{opt.sub}</div>
-                  </button>
-                );
-              })}
+        <form
+          onSubmit={handleSubmit}
+          style={{
+            background: '#ffffff',
+            borderRadius: '22px',
+            padding: '20px',
+            border: '1.5px solid #e2e8f0',
+            boxShadow: '0 10px 28px rgba(15, 23, 42, 0.06)',
+          }}
+        >
+          {/* Section 1: Event & Route */}
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)',
+              border: '1.5px solid #c7d2fe',
+              borderRadius: '16px',
+              padding: '14px',
+              marginBottom: '14px',
+            }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#3730a3', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <MapPin size={15} /> 1. Event Type & Route
             </div>
 
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Select Bus Coach Category ({acPreference})</label>
-              <select
-                className="form-input"
-                value={busType}
-                onChange={(e) => setBusType(e.target.value)}
-              >
+            <div className="form-group" style={{ marginBottom: '12px' }}>
+              <label className="form-label">Rental Event / Purpose</label>
+              <select className="form-input" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+                <option value="Wedding / Family Function">Wedding / Family Function</option>
+                <option value="Pilgrimage & Religious Tour">Pilgrimage & Religious Tour</option>
+                <option value="Corporate Retreat / Event">Corporate Retreat / Event</option>
+                <option value="College / School Educational Tour">College / School Educational Tour</option>
+                <option value="Private Group Holiday">Private Group Holiday</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Pickup City</label>
+                <input
+                  type="text"
+                  required
+                  className="form-input"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Destination City</label>
+                <input
+                  type="text"
+                  required
+                  className="form-input"
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Clean Formatted Date, Time & Seats */}
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #ecfeff 0%, #eff6ff 100%)',
+              border: '1.5px solid #a5f3fc',
+              borderRadius: '16px',
+              padding: '14px',
+              marginBottom: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 900, color: '#0e7490', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Calendar size={15} /> 2. Date, Pickup Time & Seats
+              </span>
+              <span style={{ fontSize: '11px', fontWeight: 800, background: '#ffffff', color: '#0369a1', padding: '3px 9px', borderRadius: '99px', border: '1px solid #bae6fd' }}>
+                {formatPrettyDateTime(departureDate, departureTime)}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Departure Date</label>
+                <input
+                  type="date"
+                  required
+                  className="form-input"
+                  value={departureDate}
+                  onChange={(e) => setDepartureDate(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Pickup Time</label>
+                <input
+                  type="time"
+                  required
+                  className="form-input"
+                  value={departureTime}
+                  onChange={(e) => setDepartureTime(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Return Date</label>
+                <input
+                  type="date"
+                  required
+                  className="form-input"
+                  value={returnDate}
+                  onChange={(e) => setReturnDate(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Passenger Capacity</label>
+                <select
+                  className="form-input"
+                  value={requiredSeats}
+                  onChange={(e) => setRequiredSeats(Number(e.target.value))}
+                >
+                  <option value={30}>30 Seater Mini Luxury</option>
+                  <option value={36}>36 Berth Sleeper (2+1)</option>
+                  <option value={40}>40 Berth Multi-Axle</option>
+                  <option value={50}>50 Seater Push-Back Coach</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Coach & Luggage */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginBottom: '14px' }}>
+            <div style={{ background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '16px', padding: '14px' }}>
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', color: '#3730a3' }}>
+                <Snowflake size={15} color="#4f46e5" />
+                <span>3A. Coach Cooling & Category</span>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                {[
+                  { key: 'AC', title: 'AC Coach', sub: 'Climate Control' },
+                  { key: 'Non-AC', title: 'Non-AC', sub: 'Budget Friendly' },
+                ].map((opt) => {
+                  const active = acPreference === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleAcSelect(opt.key)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '9px 10px',
+                        borderRadius: '11px',
+                        border: active ? '2px solid #4f46e5' : '1px solid #cbd5e1',
+                        background: active ? '#eef2ff' : '#ffffff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: active ? '#3730a3' : '#0f172a' }}>
+                        {active ? '✓ ' : ''}{opt.title}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#64748b' }}>{opt.sub}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <select className="form-input" value={busType} onChange={(e) => setBusType(e.target.value)}>
                 {COACH_OPTIONS_BY_AC[acPreference].map((opt) => (
                   <option key={opt} value={opt}>{opt}</option>
                 ))}
               </select>
             </div>
-          </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: '16px',
-            marginBottom: '16px',
-          }}>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Pickup City</label>
-              <input
-                type="text"
-                required
-                className="form-input"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Destination City</label>
-              <input
-                type="text"
-                required
-                className="form-input"
-                value={destination}
-                onChange={(e) => setDestination(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '16px',
-            marginBottom: '16px',
-          }}>
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Departure Date</label>
-              <input
-                type="date"
-                required
-                className="form-input"
-                value={departureDate}
-                onChange={(e) => setDepartureDate(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Return Date</label>
-              <input
-                type="date"
-                required
-                className="form-input"
-                value={returnDate}
-                onChange={(e) => setReturnDate(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Passenger Capacity</label>
-              <select
-                className="form-input"
-                value={requiredSeats}
-                onChange={(e) => setRequiredSeats(Number(e.target.value))}
-              >
-                <option value={30}>30 Seater Mini Luxury</option>
-                <option value={36}>36 Berth Sleeper (2+1)</option>
-                <option value={40}>40 Berth Multi-Axle</option>
-                <option value={50}>50 Seater Push-Back Coach</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Luggage Selective Requirement & Type of Luggage */}
-          <div style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: '14px',
-            padding: '14px',
-            marginBottom: '16px',
-          }}>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px' }}>
-              <Luggage size={15} color="#059669" />
-              <span>Luggage & Type of Luggage (Selective Options)</span>
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
-              {[
-                { key: 'With Luggage', sub: 'Dedicated Belly / Roof Carrier' },
-                { key: 'No Extra Luggage', sub: 'Light Cabin Handbags Only' },
-              ].map((opt) => {
-                const active = luggageNeed === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    onClick={() => handleLuggageNeedSelect(opt.key)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '10px 12px',
-                      borderRadius: '12px',
-                      border: active ? '2px solid #059669' : '1px solid #cbd5e1',
-                      background: active ? '#ecfdf5' : '#ffffff',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <div style={{ fontSize: '13px', fontWeight: 800, color: active ? '#065f46' : '#0f172a' }}>
-                      {active ? '✓ ' : ''}{opt.key}
-                    </div>
-                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>{opt.sub}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Select Type of Luggage</label>
-              <select
-                className="form-input"
-                value={luggageType}
-                onChange={(e) => setLuggageType(e.target.value)}
-              >
+            <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', borderRadius: '16px', padding: '14px' }}>
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', color: '#065f46' }}>
+                <Luggage size={15} color="#059669" />
+                <span>3B. Luggage Requirement</span>
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+                {[
+                  { key: 'With Luggage', sub: 'Belly / Roof Carrier' },
+                  { key: 'No Extra Luggage', sub: 'Handbags Only' },
+                ].map((opt) => {
+                  const active = luggageNeed === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleLuggageNeedSelect(opt.key)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '9px 10px',
+                        borderRadius: '11px',
+                        border: active ? '2px solid #059669' : '1px solid #cbd5e1',
+                        background: active ? '#dcfce7' : '#ffffff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontSize: '12.5px', fontWeight: 800, color: active ? '#065f46' : '#0f172a' }}>
+                        {active ? '✓ ' : ''}{opt.key}
+                      </div>
+                      <div style={{ fontSize: '10.5px', color: '#64748b' }}>{opt.sub}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              <select className="form-input" value={luggageType} onChange={(e) => setLuggageType(e.target.value)}>
                 {LUGGAGE_TYPE_OPTIONS.map((opt) => (
                   <option key={opt} value={opt}>{opt}</option>
                 ))}
@@ -546,30 +906,55 @@ const RentalRequestScreen = () => {
             </div>
           </div>
 
-          {/* Blank Minimum Budget & Maximum Budget Manual Input Boxes */}
-          <div style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '14px',
-            padding: '14px',
-            marginBottom: '16px',
-          }}>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', color: '#92400e' }}>
-              <IndianRupee size={15} color="#d97706" />
-              <span>Your Budget Range (Enter Manually)</span>
-            </label>
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-              gap: '12px',
-            }}>
+          {/* Section 4: Budget Range & Max Budget */}
+          <div
+            style={{
+              background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+              border: '1.5px solid #fcd34d',
+              borderRadius: '16px',
+              padding: '14px',
+              marginBottom: '14px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0, color: '#92400e' }}>
+                <IndianRupee size={15} color="#d97706" />
+                <span>4. Budget Amount & Maximum Limit (₹)</span>
+              </label>
+              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                {CHARTER_BUDGET_PRESETS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => {
+                      setMaxBudget(amt);
+                      if (budgetError) setBudgetError('');
+                    }}
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: '99px',
+                      border: maxBudget === amt ? '1.5px solid #b45309' : '1px solid #f59e0b',
+                      background: maxBudget === amt ? '#d97706' : '#ffffff',
+                      color: maxBudget === amt ? '#ffffff' : '#92400e',
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Max ₹{Number(amt).toLocaleString('en-IN')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Minimum Budget (₹)</label>
+                <label className="form-label">Minimum Budget (₹ Optional)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   className="form-input"
-                  placeholder="Enter min budget (e.g. 25000)"
+                  placeholder="e.g. 25000"
                   value={minBudget}
                   onChange={(e) => {
                     setMinBudget(e.target.value);
@@ -579,12 +964,12 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Maximum Budget (₹)</label>
+                <label className="form-label">Maximum Budget (₹ Target Cap)</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   className="form-input"
-                  placeholder="Enter max budget (e.g. 45000)"
+                  placeholder="e.g. 45000"
                   value={maxBudget}
                   onChange={(e) => {
                     setMaxBudget(e.target.value);
@@ -600,49 +985,82 @@ const RentalRequestScreen = () => {
             )}
           </div>
 
+          {/* Privacy Guarantee instead of Contact Phone */}
+          <div
+            style={{
+              background: '#f5f3ff',
+              border: '1px dashed #a78bfa',
+              borderRadius: '14px',
+              padding: '10px 14px',
+              marginBottom: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '12px',
+              color: '#4c1d95',
+              fontWeight: 700,
+            }}
+          >
+            <ShieldCheck size={18} color="#7c3aed" style={{ flexShrink: 0 }} />
+            <span>
+              No contact phone number needed! All quotes, final budget lock, Company/Driver QR payment, and Cash option happen safely inside Private Chat.
+            </span>
+          </div>
+
           <button
             type="submit"
-            className="btn btn-primary btn-lg"
-            style={{ width: '100%', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+            style={{
+              width: '100%',
+              background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 60%, #db2777 100%)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '14px',
+              padding: '14px 18px',
+              fontSize: '14.5px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: '0 10px 22px rgba(79, 70, 229, 0.25)',
+            }}
           >
             <Sparkles size={18} />
-            <span>Request Owner Quotations</span>
+            <span>Start Request & Open Private Chat</span>
           </button>
         </form>
       )}
 
       {/* ── ADDITIONAL MARKETPLACE & ROAD SERVICES SUPER-HUB ────────────────────────────────── */}
-      <div style={{
-        marginTop: '32px',
-        paddingTop: '24px',
-        borderTop: '2px dashed #cbd5e1',
-      }}>
+      <div style={{ marginTop: '32px', paddingTop: '24px', borderTop: '2px dashed #cbd5e1' }}>
         <div style={{ marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>
               {t('marketplace.additionalTitle', 'Additional Marketplace & Road Services')}
             </h2>
-            <span style={{
-              fontSize: '10px',
-              fontWeight: 900,
-              color: '#b45309',
-              backgroundColor: '#fef3c7',
-              padding: '3px 9px',
-              borderRadius: '99px',
-            }}>
-              All Shops • On-Demand
+            <span
+              style={{
+                fontSize: '10px',
+                fontWeight: 900,
+                color: '#7c2d12',
+                backgroundColor: '#ffedd5',
+                padding: '3px 9px',
+                borderRadius: '99px',
+              }}
+            >
+              Chat Quote • QR or Cash
             </span>
           </div>
           <p style={{ fontSize: '0.8rem', color: '#475569', marginTop: '5px', lineHeight: 1.45 }}>
-            {t('marketplace.additionalSub', 'Request local taxis, tyre puncture & nitrogen air, vehicle wash, auto parts, hotels, photographers & wedding celebrations.')}
+            {t(
+              'marketplace.additionalSub',
+              'Book taxis, tyre puncture & nitrogen air, vehicle wash, auto parts, hotels, photographers & wedding celebrations with in-chat budget & QR/Cash pay.'
+            )}
           </p>
         </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-          gap: '12px',
-        }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px' }}>
           {ADDITIONAL_SERVICES_CATALOG.map((srv) => {
             const SrvIcon = srv.icon;
             return (
@@ -652,10 +1070,11 @@ const RentalRequestScreen = () => {
                 style={{
                   backgroundColor: '#ffffff',
                   borderRadius: '18px',
-                  border: '1.5px solid #e2e8f0',
+                  border: `1.5px solid ${srv.bg}`,
+                  borderTop: `4px solid ${srv.accent}`,
                   overflow: 'hidden',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)',
+                  boxShadow: '0 6px 16px rgba(15, 23, 42, 0.06)',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
@@ -670,26 +1089,30 @@ const RentalRequestScreen = () => {
                 )}
                 <div style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                    <div style={{
-                      width: '38px',
-                      height: '38px',
-                      borderRadius: '12px',
-                      backgroundColor: srv.bg,
-                      color: srv.accent,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}>
+                    <div
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '12px',
+                        backgroundColor: srv.bg,
+                        color: srv.accent,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
                       <SrvIcon size={20} />
                     </div>
-                    <span style={{
-                      fontSize: '9.5px',
-                      fontWeight: 900,
-                      color: srv.accent,
-                      backgroundColor: srv.bg,
-                      padding: '3px 8px',
-                      borderRadius: '99px',
-                    }}>
+                    <span
+                      style={{
+                        fontSize: '9.5px',
+                        fontWeight: 900,
+                        color: srv.accent,
+                        backgroundColor: srv.bg,
+                        padding: '3px 8px',
+                        borderRadius: '99px',
+                      }}
+                    >
                       {srv.badge}
                     </span>
                   </div>
@@ -703,18 +1126,20 @@ const RentalRequestScreen = () => {
                     </div>
                   </div>
 
-                  <div style={{
-                    marginTop: 'auto',
-                    paddingTop: '8px',
-                    borderTop: '1px solid #f1f5f9',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    color: srv.accent,
-                    fontSize: '11.5px',
-                    fontWeight: 800,
-                  }}>
-                    <span>Open Requirement Form</span>
+                  <div
+                    style={{
+                      marginTop: 'auto',
+                      paddingTop: '8px',
+                      borderTop: '1px solid #f1f5f9',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      color: srv.accent,
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                    }}
+                  >
+                    <span>Set Budget & Open Chat</span>
                     <ArrowRight size={14} />
                   </div>
                 </div>
@@ -724,94 +1149,97 @@ const RentalRequestScreen = () => {
         </div>
       </div>
 
-      {/* ── INTERACTIVE MARKETPLACE SERVICE REQUIREMENT MODAL ── */}
+      {/* ── CLEAN COLORFUL SERVICE MODAL (DATE/TIME + MAX BUDGET + PRIVATE CHAT, NO PHONE FIELD) ── */}
       {activeService && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          backgroundColor: 'rgba(15, 23, 42, 0.72)',
-          zIndex: 1005,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '16px',
-          backdropFilter: 'blur(4px)',
-        }}>
-          <div style={{
-            backgroundColor: '#ffffff',
-            borderRadius: '22px',
-            width: '100%',
-            maxWidth: '460px',
-            maxHeight: '88vh',
-            overflowY: 'auto',
-            padding: '20px',
-            boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.74)',
+            zIndex: 1005,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '14px',
+            backdropFilter: 'blur(5px)',
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '24px',
+              width: '100%',
+              maxWidth: '480px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              boxShadow: '0 24px 48px rgba(0,0,0,0.32)',
+              overflowX: 'hidden',
+            }}
+          >
+            {/* Modal Gradient Banner */}
+            <div
+              style={{
+                background: `linear-gradient(135deg, ${activeService.accent} 0%, #4f46e5 100%)`,
+                color: '#ffffff',
+                padding: '16px 18px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '12px',
-                  backgroundColor: activeService.bg,
-                  color: activeService.accent,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  {React.createElement(activeService.icon, { size: 20 })}
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '12px',
+                    backgroundColor: 'rgba(255,255,255,0.2)',
+                    color: '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {React.createElement(activeService.icon, { size: 21 })}
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#ffffff' }}>
                     {t(activeService.titleKey, activeService.defaultTitle)}
                   </h3>
-                  <div style={{ fontSize: '11px', color: '#64748b' }}>Fill requirement • Share location & timing</div>
+                  <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.88)' }}>
+                    Set date/time & max budget → Discuss & pay in Private Chat
+                  </div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveService(null)}
-                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{
+                  background: 'rgba(255,255,255,0.2)',
+                  border: 'none',
+                  borderRadius: '50%',
+                  width: '32px',
+                  height: '32px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ffffff',
+                }}
               >
-                <X size={16} color="#475569" />
+                <X size={16} />
               </button>
             </div>
 
-            {activeService.photo && (
-              <img
-                src={activeService.photo}
-                alt={activeService.defaultTitle}
-                style={{ width: '100%', height: '130px', objectFit: 'cover', borderRadius: '14px', marginBottom: '12px' }}
-              />
-            )}
+            <div style={{ padding: '18px' }}>
+              {activeService.photo && (
+                <img
+                  src={activeService.photo}
+                  alt={activeService.defaultTitle}
+                  style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '14px', marginBottom: '12px' }}
+                />
+              )}
 
-            {serviceSubmitted ? (
-              <div style={{ textAlign: 'center', padding: '16px 8px' }}>
-                <CheckCircle2 size={42} color="#10b981" style={{ marginBottom: '8px' }} />
-                <div style={{ fontSize: '16px', fontWeight: 900, color: '#065f46' }}>
-                  Service Request Dispatched ({serviceSubmitted.id})
-                </div>
-                <p style={{ fontSize: '12.5px', color: '#475569', lineHeight: 1.5 }}>
-                  Local <strong>{serviceSubmitted.serviceName}</strong> partners near <strong>{serviceSubmitted.location || 'your pinned location'}</strong> for <strong>{serviceSubmitted.date}</strong> ({serviceSubmitted.time}) have received your requirement.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveService(null)}
-                  style={{
-                    backgroundColor: '#4f46e5',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '12px',
-                    padding: '10px 20px',
-                    fontSize: '13px',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Done
-                </button>
-              </div>
-            ) : (
               <form onSubmit={handleSubmitMarketplaceService} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>
@@ -820,7 +1248,7 @@ const RentalRequestScreen = () => {
                   <select
                     value={serviceForm.selectedOption}
                     onChange={(e) => setServiceForm({ ...serviceForm, selectedOption: e.target.value })}
-                    style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontWeight: 600 }}
+                    style={{ width: '100%', padding: '10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontWeight: 600 }}
                   >
                     {(activeService.options || []).map((opt) => (
                       <option key={opt} value={opt}>{opt}</option>
@@ -920,7 +1348,19 @@ const RentalRequestScreen = () => {
                     <button
                       type="button"
                       onClick={handleDetectGpsLocation}
-                      style={{ background: '#eef2ff', border: 'none', color: '#4338ca', borderRadius: '6px', padding: '3px 8px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      style={{
+                        background: '#eef2ff',
+                        border: 'none',
+                        color: '#4338ca',
+                        borderRadius: '6px',
+                        padding: '3px 8px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                      }}
                     >
                       <Navigation size={11} />
                       <span>Use GPS</span>
@@ -929,50 +1369,143 @@ const RentalRequestScreen = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. NH-30 Sihora Bypass / Hotel Palace / Venue City"
+                    placeholder="e.g. NH-30 Sihora Bypass / Hotel Palace / Airport"
                     value={serviceForm.location}
                     onChange={(e) => setServiceForm({ ...serviceForm, location: e.target.value })}
-                    style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                    style={{ width: '100%', padding: '10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
                   />
                   {gpsStatus && <div style={{ fontSize: '10.5px', color: '#4f46e5', marginTop: '3px', fontWeight: 700 }}>{gpsStatus}</div>}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  <div>
-                    <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>Date</label>
+                {/* Formatted Date & Time Picker Box */}
+                <div style={{ background: '#ecfeff', border: '1.5px solid #a5f3fc', borderRadius: '14px', padding: '11px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '7px', flexWrap: 'wrap', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', fontWeight: 900, color: '#0e7490', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Clock size={12} /> Date & Time Needed *
+                    </span>
+                    <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#0369a1', background: '#ffffff', padding: '2px 8px', borderRadius: '99px' }}>
+                      {formatPrettyDateTime(serviceForm.date, serviceForm.time)}
+                    </span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '7px' }}>
                     <input
                       type="date"
+                      required
                       value={serviceForm.date}
                       onChange={(e) => setServiceForm({ ...serviceForm, date: e.target.value })}
-                      style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid #67e8f9', fontSize: '12.5px', boxSizing: 'border-box', background: '#ffffff' }}
                     />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>Preferred Time</label>
                     <input
-                      type="text"
-                      placeholder="10:00 AM"
+                      type="time"
+                      required
                       value={serviceForm.time}
                       onChange={(e) => setServiceForm({ ...serviceForm, time: e.target.value })}
-                      style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '8px', borderRadius: '10px', border: '1px solid #67e8f9', fontSize: '12.5px', boxSizing: 'border-box', background: '#ffffff' }}
                     />
+                  </div>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {QUICK_TIME_SLOTS.map((slot) => (
+                      <button
+                        key={slot.value}
+                        type="button"
+                        onClick={() => setServiceForm({ ...serviceForm, time: slot.value })}
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '99px',
+                          border: serviceForm.time === slot.value ? '1.5px solid #0284c7' : '1px solid #bae6fd',
+                          background: serviceForm.time === slot.value ? '#0284c7' : '#ffffff',
+                          color: serviceForm.time === slot.value ? '#ffffff' : '#0369a1',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {slot.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <input
-                  type="tel"
-                  placeholder="Contact Mobile Number"
-                  value={serviceForm.phone}
-                  onChange={(e) => setServiceForm({ ...serviceForm, phone: e.target.value })}
-                  style={{ width: '100%', padding: '10px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
-                />
+                {/* Maximum Budget Box */}
+                <div style={{ background: '#fffbeb', border: '1.5px solid #fcd34d', borderRadius: '14px', padding: '11px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 900, color: '#92400e', marginBottom: '7px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <IndianRupee size={13} color="#d97706" /> Your Budget (Min & Maximum Cap)
+                  </div>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                    {SERVICE_BUDGET_PRESETS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => {
+                          setServiceForm({ ...serviceForm, maxBudget: amt });
+                          if (serviceBudgetError) setServiceBudgetError('');
+                        }}
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '99px',
+                          border: serviceForm.maxBudget === amt ? '1.5px solid #b45309' : '1px solid #fcd34d',
+                          background: serviceForm.maxBudget === amt ? '#d97706' : '#ffffff',
+                          color: serviceForm.maxBudget === amt ? '#ffffff' : '#92400e',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Max ₹{Number(amt).toLocaleString('en-IN')}
+                      </button>
+                    ))}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <input
+                      type="number"
+                      placeholder="Min ₹ (Optional)"
+                      value={serviceForm.minBudget}
+                      onChange={(e) => setServiceForm({ ...serviceForm, minBudget: e.target.value })}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1px solid #fcd34d', fontSize: '12.5px', boxSizing: 'border-box', background: '#ffffff' }}
+                    />
+                    <input
+                      type="number"
+                      required
+                      placeholder="Max Budget ₹ *"
+                      value={serviceForm.maxBudget}
+                      onChange={(e) => setServiceForm({ ...serviceForm, maxBudget: e.target.value })}
+                      style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1.5px solid #f59e0b', fontSize: '12.5px', fontWeight: 700, boxSizing: 'border-box', background: '#ffffff' }}
+                    />
+                  </div>
+                  {serviceBudgetError && (
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: '#dc2626', marginTop: '5px' }}>
+                      {serviceBudgetError}
+                    </div>
+                  )}
+                </div>
+
+                {/* Private Chat Replacement for Contact Number */}
+                <div
+                  style={{
+                    background: '#f5f3ff',
+                    border: '1px dashed #a78bfa',
+                    borderRadius: '12px',
+                    padding: '9px 11px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '11.5px',
+                    color: '#4c1d95',
+                    fontWeight: 700,
+                  }}
+                >
+                  <Banknote size={16} color="#7c3aed" style={{ flexShrink: 0 }} />
+                  <span>
+                    Contact number hidden! Submitting opens In-App Chat with budget negotiation, Company/Driver UPI QR code & Cash option.
+                  </span>
+                </div>
 
                 <textarea
                   rows={2}
-                  placeholder="What exactly needs to be fulfilled? (e.g. Tyre size, guests count, decor colors...)"
+                  placeholder="Extra notes (e.g. luggage count, passenger pickup note, vehicle preference...)"
                   value={serviceForm.notes}
                   onChange={(e) => setServiceForm({ ...serviceForm, notes: e.target.value })}
-                  style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '12px', fontFamily: 'inherit', boxSizing: 'border-box' }}
+                  style={{ width: '100%', padding: '9px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '12px', fontFamily: 'inherit', boxSizing: 'border-box' }}
                 />
 
                 <button
@@ -981,19 +1514,33 @@ const RentalRequestScreen = () => {
                     background: `linear-gradient(135deg, ${activeService.accent} 0%, #4f46e5 100%)`,
                     color: '#ffffff',
                     border: 'none',
-                    borderRadius: '12px',
+                    borderRadius: '13px',
                     padding: '12px',
                     fontSize: '13.5px',
                     fontWeight: 900,
                     cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '7px',
                   }}
                 >
-                  {t('marketplace.requestQuote', 'Submit Service Request')}
+                  <MessageSquare size={16} />
+                  <span>Start Private Chat & Get Quotes</span>
                 </button>
               </form>
-            )}
+            </div>
           </div>
         </div>
+      )}
+
+      {/* ── LIVE IN-APP RENTAL CHAT + QR/GATEWAY/CASH PAYMENT MODAL ── */}
+      {activeChatThread && (
+        <RentalChatModal
+          thread={activeChatThread}
+          onClose={() => setActiveChatId(null)}
+          onUpdateThread={handleUpdateChatThread}
+        />
       )}
     </div>
   );
