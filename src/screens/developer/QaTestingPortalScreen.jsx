@@ -66,6 +66,9 @@ const QaTestingPortalScreen = () => {
   const [testDescription, setTestDescription] = useState('');
   const [attachedImages, setAttachedImages] = useState([]);
   const [lightboxImage, setLightboxImage] = useState('');
+  const [revertTarget, setRevertTarget] = useState(null);
+  const [revertReason, setRevertReason] = useState('');
+  const [reverting, setReverting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handlePortalAddImages = async (fileList) => {
@@ -248,9 +251,44 @@ const QaTestingPortalScreen = () => {
     );
   };
 
+  const handleConfirmRevert = async () => {
+    if (!revertTarget) return;
+    setReverting(true);
+    const reasonText = revertReason.trim() || 'Disturbed other features/layout — QA requested full code revert';
+    const nextPatch = {
+      status: 'revert_requested',
+      testerVerified: 'reverted',
+      revertReason: reasonText,
+      testerVerifyNote: `REVERT REQUESTED: ${reasonText}`,
+    };
+
+    try {
+      const prev = loadLocalVerifyOverrides();
+      prev[revertTarget._id] = nextPatch;
+      localStorage.setItem(LOCAL_VERIFY_CACHE_KEY, JSON.stringify(prev));
+    } catch {}
+
+    setTickets((prev) => prev.map((t) => (t._id === revertTarget._id ? { ...t, ...nextPatch } : t)));
+
+    try {
+      await qaFeedbackService.revertFeedback(revertTarget._id, {
+        reason: reasonText,
+        targetTicket: revertTarget,
+      });
+      showToast('↩️ Revert request sent! Auto-Watcher will revoke these file changes & redeploy.');
+      setRevertTarget(null);
+      setRevertReason('');
+      loadAllQaTickets();
+    } catch (err) {
+      showToast('❌ Could not queue revert: ' + (err?.message || 'Network error'));
+    } finally {
+      setReverting(false);
+    }
+  };
+
   const filteredTickets = tickets.filter((item) => {
-    if (statusFilter === 'pending' && item.status !== 'pending' && item.status !== 'in_progress') return false;
-    if (statusFilter === 'resolved' && item.status !== 'resolved' && item.status !== 'closed') return false;
+    if (statusFilter === 'pending' && item.status !== 'pending' && item.status !== 'in_progress' && item.status !== 'revert_requested') return false;
+    if (statusFilter === 'resolved' && item.status !== 'resolved' && item.status !== 'closed' && item.status !== 'reverted') return false;
     if (statusFilter === 'verified' && item.testerVerified !== 'verified') return false;
 
     if (searchQuery.trim()) {
@@ -486,7 +524,9 @@ const QaTestingPortalScreen = () => {
             </div>
           ) : (
             filteredTickets.map((item) => {
-              const isResolved = item.status === 'resolved' || item.status === 'closed';
+              const isRevertQueued = item.status === 'revert_requested' || item.metadata?.actionType === 'revert';
+              const isReverted = item.status === 'reverted' || (item.aiResultSummary || '').includes('REVERTED & REVOKED');
+              const isResolved = !isRevertQueued && (item.status === 'resolved' || item.status === 'closed' || item.status === 'reverted');
               const targetRoute = (item.route || '/').startsWith('/') ? item.route || '/' : `/${item.route}`;
               const fullVerifyUrl = item.screenUrl || `${STAGING_BASE}${targetRoute}`;
               const understandingText =
@@ -505,7 +545,13 @@ const QaTestingPortalScreen = () => {
                   style={{
                     backgroundColor: '#ffffff',
                     borderRadius: '18px',
-                    border: isResolved ? '1.5px solid #a7f3d0' : '1.5px solid #fde68a',
+                    border: isRevertQueued
+                      ? '1.5px solid #fca5a5'
+                      : isReverted
+                      ? '1.5px solid #cbd5e1'
+                      : isResolved
+                      ? '1.5px solid #a7f3d0'
+                      : '1.5px solid #fde68a',
                     padding: '14px',
                     boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)',
                     display: 'flex',
@@ -522,10 +568,16 @@ const QaTestingPortalScreen = () => {
                           fontWeight: 900,
                           padding: '2px 8px',
                           borderRadius: '99px',
-                          backgroundColor: isResolved ? '#ecfdf5' : '#fffbeb',
-                          color: isResolved ? '#059669' : '#b45309',
+                          backgroundColor: isRevertQueued ? '#fee2e2' : isReverted ? '#f1f5f9' : isResolved ? '#ecfdf5' : '#fffbeb',
+                          color: isRevertQueued ? '#b91c1c' : isReverted ? '#475569' : isResolved ? '#059669' : '#b45309',
                         }}>
-                          {isResolved ? '✅ COMPLETE & FIXED' : '⏳ PENDING AI FIX'}
+                          {isRevertQueued
+                            ? '↩️ REVERT QUEUED'
+                            : isReverted
+                            ? '⛔ CHANGES REVERTED'
+                            : isResolved
+                            ? '✅ COMPLETE & FIXED'
+                            : '⏳ PENDING AI FIX'}
                         </span>
                         <span style={{ fontSize: '10px', fontWeight: 800, color: '#4338ca', background: '#eef2ff', padding: '2px 7px', borderRadius: '6px' }}>
                           {item.screenName || 'Screen'} • {targetRoute}
@@ -668,7 +720,7 @@ const QaTestingPortalScreen = () => {
                     </div>
 
                     {isResolved && (
-                      <div style={{ display: 'flex', gap: '6px' }}>
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           onClick={() => handleTesterVerification(item, 'verified')}
@@ -709,6 +761,32 @@ const QaTestingPortalScreen = () => {
                           <RotateCcw size={12} />
                           <span>Re-check</span>
                         </button>
+                        {!isReverted && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRevertTarget(item);
+                              setRevertReason('');
+                            }}
+                            title="Cancel & revoke the code changes AI made for this ticket"
+                            style={{
+                              backgroundColor: '#fef2f2',
+                              color: '#991b1b',
+                              border: '1.5px solid #f87171',
+                              borderRadius: '9px',
+                              padding: '6px 10px',
+                              fontSize: '11px',
+                              fontWeight: 900,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            <X size={12} />
+                            <span>Revert Changes</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -977,6 +1055,113 @@ const QaTestingPortalScreen = () => {
               <span>{submitting ? 'Submitting to AI Queue...' : 'Send Test / Requirement to AI'}</span>
             </button>
           </form>
+        </div>
+      )}
+
+      {/* Confirm Revert / Revoke AI Changes Modal */}
+      {revertTarget && (
+        <div
+          onClick={() => !reverting && setRevertTarget(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.78)',
+            zIndex: 100001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '450px',
+              backgroundColor: '#ffffff',
+              borderRadius: '22px',
+              padding: '20px',
+              boxShadow: '0 24px 48px rgba(15, 23, 42, 0.35)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 900, color: '#991b1b' }}>
+                ↩️ Revert & Revoke AI Changes?
+              </h3>
+              <button
+                type="button"
+                disabled={reverting}
+                onClick={() => setRevertTarget(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={15} color="#475569" />
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '12.5px', color: '#334155', lineHeight: 1.45 }}>
+              Did this AI change disturb other screens or break something? Confirming will queue an immediate code revert to restore the modified files back to their previous state.
+            </p>
+
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '11px', padding: '10px', fontSize: '11.5px' }}>
+              <div style={{ fontWeight: 800, color: '#7f1d1d' }}>{revertTarget.title || revertTarget.screenName}</div>
+              {(revertTarget.commitHash || revertTarget.metadata?.commitHash) && (
+                <div style={{ color: '#991b1b', fontFamily: 'monospace', marginTop: '3px' }}>
+                  Commit: {revertTarget.commitHash || revertTarget.metadata?.commitHash}
+                </div>
+              )}
+              {Array.isArray(revertTarget.filesModified) && revertTarget.filesModified.length > 0 && (
+                <div style={{ color: '#7f1d1d', marginTop: '4px', fontSize: '11px' }}>
+                  Files: {revertTarget.filesModified.join(', ')}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>
+                What got disturbed? (Optional note for AI)
+              </label>
+              <textarea
+                rows={2}
+                placeholder="e.g. Layout broke on Tablet mode / button stopped working..."
+                value={revertReason}
+                onChange={(e) => setRevertReason(e.target.value)}
+                style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1.5px solid #cbd5e1', fontSize: '12.5px', fontFamily: 'inherit', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                disabled={reverting}
+                onClick={() => setRevertTarget(null)}
+                style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={reverting}
+                onClick={handleConfirmRevert}
+                style={{
+                  flex: 1.4,
+                  background: '#dc2626',
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '10px',
+                  padding: '10px',
+                  fontSize: '12.5px',
+                  fontWeight: 900,
+                  cursor: reverting ? 'wait' : 'pointer',
+                }}
+              >
+                {reverting ? 'Queueing Revert...' : 'Confirm & Revoke Code'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

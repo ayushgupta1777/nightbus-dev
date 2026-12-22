@@ -99,6 +99,66 @@ export const qaFeedbackService = {
   },
 
   /**
+   * Request reverting/revoking AI changes made for a resolved QA ticket
+   */
+  revertFeedback: async (id, { reason = '', targetTicket = {} } = {}) => {
+    const cleanReason = (reason || 'QA requested reverting AI changes that disturbed other screens/features').trim();
+    const isMongoId = /^[0-9a-fA-F]{24}$/.test(String(id || ''));
+
+    // Try dedicated endpoint first (available when backend has updated routes)
+    if (isMongoId) {
+      try {
+        return await api.post(`/qa-feedback/${id}/revert`, { revertReason: cleanReason });
+      } catch (err) {
+        if (err.status !== 404 && !err.isNetworkError && err.status) {
+          throw err;
+        }
+      }
+    }
+
+    // Backwards-compatible fallback: create a CRITICAL revert task in live queue + flag original ticket
+    const filesList = Array.isArray(targetTicket.filesModified) ? targetTicket.filesModified : [];
+    const targetCommit = targetTicket.commitHash || targetTicket.metadata?.commitHash || '';
+    const revertTaskPayload = {
+      title: `[REVERT REQUEST] Cancel changes for: ${(targetTicket.title || id).slice(0, 65)}`,
+      description: [
+        `QA clicked REVERT CHANGES in QA Portal.`,
+        `Revoke/cancel the AI file changes made for ticket ${id}${targetCommit ? ` (commit ${targetCommit})` : ''}.`,
+        filesList.length > 0 ? `Files to restore: ${filesList.join(', ')}` : '',
+        `Reason: ${cleanReason}`
+      ].filter(Boolean).join('\n'),
+      type: 'bug',
+      severity: 'critical',
+      route: targetTicket.route || '/',
+      screenName: targetTicket.screenName || 'UnknownScreen',
+      userRole: targetTicket.userRole || 'customer',
+      testerName: targetTicket.testerName || 'QA Tester',
+      metadata: {
+        actionType: 'revert',
+        targetTicketId: String(id || ''),
+        targetCommitHash: targetCommit,
+        filesToRevert: filesList,
+        revertReason: cleanReason,
+        requestedAt: new Date().toISOString()
+      }
+    };
+
+    const createdRes = await qaFeedbackService.submitFeedback(revertTaskPayload);
+
+    if (isMongoId) {
+      try {
+        await qaFeedbackService.updateFeedback(id, {
+          testerVerified: 'reopened',
+          testerVerifyNote: `REVERT REQUESTED: ${cleanReason}`,
+          sendEmail: false
+        });
+      } catch {}
+    }
+
+    return createdRes;
+  },
+
+  /**
    * Delete feedback ticket
    */
   deleteFeedback: async (id) => {
