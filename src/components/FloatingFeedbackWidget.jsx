@@ -63,6 +63,8 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
   const { user, activeRole } = useSelector((state) => state.auth || {});
 
   const [isOpen, setIsOpen] = useState(false);
+  const [fabSide, setFabSide] = useState('right'); // 'right' | 'left'
+  const [fabCompact, setFabCompact] = useState(false);
   const [description, setDescription] = useState('');
   const [issueType, setIssueType] = useState('bug');
   const [severity, setSeverity] = useState('medium');
@@ -181,20 +183,44 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
 
   return (
     <>
-      {/* ── Floating Action Trigger ───────────────────────────── */}
+      {/* ── Floating Action Trigger (Shiftable & Minimizable) ──────────────── */}
       <div 
         className="qa-floating-fab-container"
         style={{
           position: 'fixed',
           bottom: '24px',
-          right: '24px',
+          right: fabSide === 'right' ? '20px' : 'auto',
+          left: fabSide === 'left' ? '20px' : 'auto',
           zIndex: 99999,
           display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '8px'
+          alignItems: 'center',
+          gap: '6px'
         }}
       >
+        {!isOpen && !fabCompact && (
+          <button
+            type="button"
+            onClick={() => setFabSide((s) => (s === 'right' ? 'left' : 'right'))}
+            title="Shift QA button to other side"
+            style={{
+              background: 'rgba(15, 23, 42, 0.82)',
+              color: '#e2e8f0',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: '9999px',
+              width: '30px',
+              height: '30px',
+              fontSize: '12px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {fabSide === 'right' ? '⇄' : '⇄'}
+          </button>
+        )}
+
         <button
           id="qa-feedback-fab-btn"
           onClick={() => setIsOpen(prev => !prev)}
@@ -205,11 +231,11 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
             color: '#ffffff',
             border: 'none',
             borderRadius: '9999px',
-            padding: '10px 16px',
+            padding: fabCompact && !isOpen ? '10px 11px' : '10px 15px',
             boxShadow: '0 10px 25px -3px rgba(99, 102, 241, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3)',
             display: 'flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: '7px',
             fontSize: '13px',
             fontWeight: 700,
             cursor: 'pointer',
@@ -241,10 +267,34 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                   }} 
                 />
               </div>
-              <span>Report Issue for AI</span>
+              {!fabCompact && <span>Report Issue for AI</span>}
             </>
           )}
         </button>
+
+        {!isOpen && (
+          <button
+            type="button"
+            onClick={() => setFabCompact((c) => !c)}
+            title={fabCompact ? 'Expand Report Button' : 'Minimize to small icon'}
+            style={{
+              background: 'rgba(15, 23, 42, 0.82)',
+              color: '#e2e8f0',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: '9999px',
+              width: '26px',
+              height: '26px',
+              fontSize: '11px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {fabCompact ? '+' : '−'}
+          </button>
+        )}
       </div>
 
       {/* ── QA Feedback Modal Overlay ───────────────────────── */}

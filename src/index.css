@@ -272,7 +272,7 @@ body {
     display: none;
   }
   .mobile-role-floating-pill {
-    display: block;
+    display: flex;
   }
 }
 
