@@ -1,6 +1,6 @@
 // ==================== src/screens/customer/YatraDetailsScreen.jsx (100% AUTHENTIC MOBILE APP REPLICA) ====================
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
 import { hasLiveBackendToken } from '../../services/api';
@@ -9,6 +9,7 @@ import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import YatraShareModal from '../../components/YatraShareModal';
 import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import confetti from 'canvas-confetti';
@@ -153,6 +154,7 @@ const buildYatraSeatMap = (pkg) => {
 const YatraDetailsScreen = () => {
   const { packageId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
   const { t } = useLanguage();
 
@@ -163,6 +165,19 @@ const YatraDetailsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'itinerary' | 'meals'
   const [showBookingModal, setShowBookingModal] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [appliedReferral, setAppliedReferral] = useState(() => {
+    try {
+      const fromUrl = new URLSearchParams(location.search).get('ref');
+      if (fromUrl) {
+        localStorage.setItem('nightbus_applied_referral', fromUrl);
+        return fromUrl;
+      }
+      return localStorage.getItem('nightbus_applied_referral') || '';
+    } catch {
+      return '';
+    }
+  });
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(null);
   const [selectedDeck, setSelectedDeck] = useState('lower');
@@ -340,6 +355,7 @@ const YatraDetailsScreen = () => {
       cancellationPolicyId: activePolicy.id,
       cancellationPolicy: activePolicy,
       confirmationMode,
+      referredByCode: appliedReferral || undefined,
       status: initialStatus,
       createdAt: new Date().toISOString(),
     };
@@ -629,21 +645,25 @@ const YatraDetailsScreen = () => {
         </div>
 
         <button
-          onClick={() => alert(`Link copied: Share ${pkg.title} with your spiritual group!`)}
+          type="button"
+          onClick={() => setShowShareModal(true)}
           style={{
-            width: '36px',
-            height: '36px',
+            backgroundColor: 'rgba(255, 255, 255, 0.18)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
             borderRadius: '12px',
-            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-            border: 'none',
+            padding: '8px 11px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            gap: '5px',
             color: '#ffffff',
+            fontSize: '12px',
+            fontWeight: 800,
             cursor: 'pointer',
           }}
         >
-          <Share2 size={16} />
+          <Share2 size={15} />
+          <span>Share</span>
         </button>
       </div>
 
@@ -725,6 +745,33 @@ const YatraDetailsScreen = () => {
         {/* OVERVIEW TAB */}
         {activeTab === 'overview' && (
           <>
+            {appliedReferral && (
+              <div style={{
+                background: 'linear-gradient(135deg, #ecfdf5 0%, #eef2ff 100%)',
+                border: '1.5px solid #6ee7b7',
+                borderRadius: '14px',
+                padding: '10px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+              }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#065f46' }}>
+                  🎁 Referral Link Applied: <code>{appliedReferral}</code> • Direct group booking & ₹200 referrer cashback active!
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedReferral('');
+                    try { localStorage.removeItem('nightbus_applied_referral'); } catch {}
+                  }}
+                  style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Clear
+                </button>
+              </div>
+            )}
+
             {/* Quick Summary Card */}
             <div style={{
               backgroundColor: '#ffffff',
@@ -1394,6 +1441,10 @@ const YatraDetailsScreen = () => {
 
           </div>
         </div>
+      )}
+
+      {showShareModal && (
+        <YatraShareModal pkg={pkg} user={user} onClose={() => setShowShareModal(false)} />
       )}
 
     </div>

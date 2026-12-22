@@ -1,9 +1,11 @@
 // ==================== src/screens/customer/YatraListScreen.jsx (100% AUTHENTIC MOBILE APP REPLICA) ====================
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { getYatraPackages } from '../../services/yatraService';
 import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
 import { useLanguage } from '../../context/LanguageContext';
+import YatraShareModal from '../../components/YatraShareModal';
 import { 
   Compass, 
   Calendar, 
@@ -18,7 +20,8 @@ import {
   ArrowLeft,
   ChevronRight,
   ShieldCheck,
-  CheckCircle2
+  CheckCircle2,
+  Share2
 } from 'lucide-react';
 
 const FILTERS = [
@@ -169,6 +172,17 @@ const YatraListScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
+  const user = useSelector((state) => state.auth.user);
+  const [sharePkg, setSharePkg] = useState(null);
+
+  useEffect(() => {
+    try {
+      const refParam = new URLSearchParams(location.search).get('ref');
+      if (refParam) {
+        localStorage.setItem('nightbus_applied_referral', refParam);
+      }
+    } catch {}
+  }, [location.search]);
 
   const [packages, setPackages] = useState(() =>
     mergeYatraPackages(loadOwnerGeneratedYatras(), DEFAULT_YATRAS)
@@ -576,29 +590,56 @@ const YatraListScreen = () => {
                       </div>
                     </div>
 
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/yatra/${item._id}`);
-                      }}
-                      style={{
-                        backgroundColor: windowInfo.isBookingClosed ? '#e2e8f0' : '#4f46e5',
-                        color: windowInfo.isBookingClosed ? '#64748b' : '#ffffff',
-                        border: 'none',
-                        borderRadius: '12px',
-                        padding: '10px 18px',
-                        fontSize: '13px',
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        cursor: 'pointer',
-                        boxShadow: windowInfo.isBookingClosed ? 'none' : '0 2px 8px rgba(79, 70, 229, 0.3)',
-                      }}
-                    >
-                      <span>{windowInfo.isBookingClosed ? t('yatra.bookingClosed', windowInfo.statusLabel) : t('yatra.bookNow', 'View & Book')}</span>
-                      {!windowInfo.isBookingClosed && <ArrowRight size={14} />}
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSharePkg(item);
+                        }}
+                        title="Share Yatra with Referral Link"
+                        style={{
+                          backgroundColor: '#eef2ff',
+                          color: '#4338ca',
+                          border: '1px solid #c7d2fe',
+                          borderRadius: '12px',
+                          padding: '10px 12px',
+                          fontSize: '12.5px',
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Share2 size={14} />
+                        <span>Share</span>
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/yatra/${item._id}`);
+                        }}
+                        style={{
+                          backgroundColor: windowInfo.isBookingClosed ? '#e2e8f0' : '#4f46e5',
+                          color: windowInfo.isBookingClosed ? '#64748b' : '#ffffff',
+                          border: 'none',
+                          borderRadius: '12px',
+                          padding: '10px 16px',
+                          fontSize: '13px',
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          cursor: 'pointer',
+                          boxShadow: windowInfo.isBookingClosed ? 'none' : '0 2px 8px rgba(79, 70, 229, 0.3)',
+                        }}
+                      >
+                        <span>{windowInfo.isBookingClosed ? t('yatra.bookingClosed', windowInfo.statusLabel) : t('yatra.bookNow', 'View & Book')}</span>
+                        {!windowInfo.isBookingClosed && <ArrowRight size={14} />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -606,6 +647,10 @@ const YatraListScreen = () => {
           })
         )}
       </div>
+
+      {sharePkg && (
+        <YatraShareModal pkg={sharePkg} user={user} onClose={() => setSharePkg(null)} />
+      )}
     </div>
   );
 };

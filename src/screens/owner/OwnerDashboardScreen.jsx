@@ -33,7 +33,9 @@ import {
   XCircle,
   Search,
   Eye,
-  Trash2
+  Trash2,
+  Settings,
+  X
 } from 'lucide-react';
 
 const SEEDED_COMPANIES_BUSES = [
@@ -73,6 +75,15 @@ const OwnerDashboardScreen = () => {
     }
   });
   const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles());
+  const [ownerCompanyName, setOwnerCompanyName] = useState(() => {
+    try {
+      return localStorage.getItem('nightbus_owner_company_name') || user?.companyName || '';
+    } catch {
+      return '';
+    }
+  });
+  const [companyDraft, setCompanyDraft] = useState('');
+  const [showFleetSettingsModal, setShowFleetSettingsModal] = useState(false);
   const [previewPolicy, setPreviewPolicy] = useState(null);
   const [showCreatePolicy, setShowCreatePolicy] = useState(false);
   const [newPolicyForm, setNewPolicyForm] = useState({
@@ -1140,36 +1151,67 @@ const OwnerDashboardScreen = () => {
         borderBottomRightRadius: '26px',
         boxShadow: '0 8px 22px rgba(234, 88, 12, 0.3)',
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '8px' }}>
           <div>
             <div style={{ fontSize: '11px', color: '#ffedd5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Saffron Fleet Operations Cockpit
+              {ownerCompanyName ? `${ownerCompanyName} • Fleet Cockpit` : 'Saffron Fleet Operations Cockpit'}
             </div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
-              {user?.name || 'Bus Operator'} 👋
+              {ownerCompanyName || user?.name || 'Bus Operator'} 👋
             </div>
           </div>
 
-          <div style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.22)',
-            border: '1px solid rgba(255, 255, 255, 0.35)',
-            padding: '4px 10px',
-            borderRadius: '20px',
-            fontSize: '11px',
-            fontWeight: 800,
-            color: '#ffffff',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px',
-          }}>
-            <ShieldCheck size={13} />
-            <span>Verified Owner</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setCompanyDraft(ownerCompanyName);
+                setShowFleetSettingsModal(true);
+              }}
+              title="Company & Fleet Branding Settings"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                border: '1px solid rgba(255, 255, 255, 0.35)',
+                padding: '5px 9px',
+                borderRadius: '20px',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                cursor: 'pointer',
+              }}
+            >
+              <Settings size={13} />
+              <span>Settings</span>
+            </button>
+
+            <div style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.22)',
+              border: '1px solid rgba(255, 255, 255, 0.35)',
+              padding: '4px 10px',
+              borderRadius: '20px',
+              fontSize: '11px',
+              fontWeight: 800,
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}>
+              <ShieldCheck size={13} />
+              <span>Verified</span>
+            </div>
           </div>
         </div>
 
         {/* Animated Saffron Highway Bus Banner */}
         <div style={{ marginBottom: '12px' }}>
-          <NightBusHighwayStrip variant="saffron" durationSec={1.8} label="NIGHT BUS OWNER • EXPRESS FLEET" />
+          <NightBusHighwayStrip
+            variant="saffron"
+            durationSec={1.8}
+            label={ownerCompanyName ? `${ownerCompanyName.toUpperCase()} • BUS FLEET` : 'NIGHT BUS OWNER • EXPRESS FLEET'}
+          />
         </div>
 
         {/* Top Earnings Overview Card */}
@@ -1461,6 +1503,118 @@ const OwnerDashboardScreen = () => {
           ))}
         </div>
       </div>
+
+      {/* ── Owner Company & Fleet Settings Modal ───────────────────────── */}
+      {showFleetSettingsModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+          zIndex: 99999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px',
+          backdropFilter: 'blur(4px)',
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '22px',
+            width: '100%',
+            maxWidth: '420px',
+            padding: '20px',
+            boxShadow: '0 20px 44px rgba(15, 23, 42, 0.3)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16.5px', fontWeight: 900, color: '#9a3412' }}>
+                  Fleet & Company Settings ⚙️
+                </h3>
+                <div style={{ fontSize: '11.5px', color: '#64748b' }}>
+                  Personalize your animated Fleet Header banner
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFleetSettingsModal(false)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} color="#475569" />
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '5px' }}>
+                  Your Company Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Shakti Travels"
+                  value={companyDraft}
+                  onChange={(e) => setCompanyDraft(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '11px 12px',
+                    borderRadius: '11px',
+                    border: '1.5px solid #fdba74',
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+
+              <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px 12px' }}>
+                <div style={{ fontSize: '10px', fontWeight: 800, color: '#c2410c', textTransform: 'uppercase' }}>
+                  Live Animation Banner Preview
+                </div>
+                <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#7c2d12', marginTop: '4px' }}>
+                  {companyDraft.trim() ? `${companyDraft.trim().toUpperCase()} • BUS FLEET` : 'NIGHT BUS OWNER • EXPRESS FLEET'}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowFleetSettingsModal(false)}
+                  style={{ flex: 1, background: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '11px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cleanName = companyDraft.trim();
+                    setOwnerCompanyName(cleanName);
+                    try {
+                      if (cleanName) {
+                        localStorage.setItem('nightbus_owner_company_name', cleanName);
+                      } else {
+                        localStorage.removeItem('nightbus_owner_company_name');
+                      }
+                    } catch {}
+                    setShowFleetSettingsModal(false);
+                  }}
+                  style={{
+                    flex: 1.5,
+                    background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '11px',
+                    padding: '10px',
+                    fontSize: '12.5px',
+                    fontWeight: 900,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Save Company Name
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

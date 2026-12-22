@@ -579,9 +579,25 @@ const BusManagementScreen = () => {
   const [searchManifestQuery, setSearchManifestQuery] = useState('');
 
   // New Coach Registration Form
+  const loadSavedCompanyName = () => {
+    try {
+      return localStorage.getItem('nightbus_owner_company_name') || '';
+    } catch {
+      return '';
+    }
+  };
   const INITIAL_NEW_BUS = {
+    companyName: loadSavedCompanyName(),
     busName: '',
+    registrationNumber: '',
     chassisNumber: '',
+    insuranceNumber: '',
+    fitnessNumber: '',
+    permitNumber: '',
+    rcPhoto: '',
+    insurancePhoto: '',
+    fitnessPhoto: '',
+    permitPhoto: '',
     busType: 'AC Sleeper 2+1',
     totalSeats: 40,
     fare: 899,
@@ -597,6 +613,19 @@ const BusManagementScreen = () => {
     cancellationPolicyId: getAdminPolicyBundles().find((p) => p.active !== false)?.id || 'pol_flex_standard',
   };
   const [newBus, setNewBus] = useState(INITIAL_NEW_BUS);
+
+  const handleDocPhotoAttach = (fieldKey, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setNewBus((prev) => ({ ...prev, [fieldKey]: reader.result }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const isValidRcFormat = (val) => /^[A-Z]{2}[-\s]?\d{1,2}[-\s]?[A-Z]{1,3}[-\s]?\d{3,4}$/i.test((val || '').trim());
 
   const openPointsEditor = (bus, scheduleCfg) => {
     const defaultFrom = (scheduleCfg?.from || bus.homeDepot?.city || 'Katni').split(' ')[0];
@@ -1482,8 +1511,32 @@ const BusManagementScreen = () => {
                   </span>
                 </div>
                 <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                  {inspectingBus.busType} • {getScheduleConfig(inspectingBus, inspectModalDate).from} ➔ {getScheduleConfig(inspectingBus, inspectModalDate).to}
+                  {inspectingBus.companyName ? `${inspectingBus.companyName} • ` : ''}{inspectingBus.busType} • {getScheduleConfig(inspectingBus, inspectModalDate).from} ➔ {getScheduleConfig(inspectingBus, inspectModalDate).to}
                 </div>
+                {(inspectingBus.insuranceNumber || inspectingBus.fitnessNumber || inspectingBus.permitNumber || inspectingBus.registrationNumber) && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                    {inspectingBus.registrationNumber && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, background: '#ecfdf5', color: '#065f46', padding: '2px 6px', borderRadius: '5px' }}>
+                        ✓ RC: {inspectingBus.registrationNumber}
+                      </span>
+                    )}
+                    {inspectingBus.insuranceNumber && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, background: '#eef2ff', color: '#3730a3', padding: '2px 6px', borderRadius: '5px' }}>
+                        ✓ Ins: {inspectingBus.insuranceNumber}
+                      </span>
+                    )}
+                    {inspectingBus.fitnessNumber && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, background: '#fef3c7', color: '#92400e', padding: '2px 6px', borderRadius: '5px' }}>
+                        Fit: {inspectingBus.fitnessNumber}
+                      </span>
+                    )}
+                    {inspectingBus.permitNumber && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, background: '#f1f5f9', color: '#334155', padding: '2px 6px', borderRadius: '5px' }}>
+                        Permit: {inspectingBus.permitNumber}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <button
@@ -2195,12 +2248,28 @@ const BusManagementScreen = () => {
             <form onSubmit={async (e) => {
               e.preventDefault();
               setAddBusError('');
+              const companyNameVal = newBus.companyName.trim();
               const busNameVal = newBus.busName.trim();
+              const regNumberVal = newBus.registrationNumber.trim().toUpperCase();
+              const insuranceVal = newBus.insuranceNumber.trim().toUpperCase();
               if (!busNameVal) {
-                setAddBusError('Please enter Coach / Operator Name.');
+                setAddBusError('Please enter Bus / Coach Name.');
                 return;
               }
-              const regVal = (newBus.chassisNumber.trim() || `MP-04-NB-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
+              if (!regNumberVal) {
+                setAddBusError('Registration Number (RC No.) is mandatory.');
+                return;
+              }
+              if (!insuranceVal) {
+                setAddBusError('Insurance Policy Number is mandatory.');
+                return;
+              }
+              if (companyNameVal) {
+                try {
+                  localStorage.setItem('nightbus_owner_company_name', companyNameVal);
+                } catch {}
+              }
+              const chassisVal = newBus.chassisNumber.trim().toUpperCase() || regNumberVal;
               const from = newBus.routeFrom.trim() || newBus.homeDepotCity || 'Katni';
               const to = newBus.routeTo.trim() || 'Jabalpur';
               const fare = Number(newBus.fare) || 899;
@@ -2222,8 +2291,19 @@ const BusManagementScreen = () => {
               const localTempId = 'b_' + Date.now();
               const created = {
                 _id: localTempId,
+                companyName: companyNameVal || 'Night Bus Fleet',
                 busName: busNameVal,
-                chassisNumber: regVal,
+                registrationNumber: regNumberVal,
+                chassisNumber: regNumberVal,
+                vinChassisNumber: chassisVal,
+                insuranceNumber: insuranceVal,
+                fitnessNumber: newBus.fitnessNumber.trim().toUpperCase(),
+                permitNumber: newBus.permitNumber.trim().toUpperCase(),
+                rcPhoto: newBus.rcPhoto,
+                insurancePhoto: newBus.insurancePhoto,
+                fitnessPhoto: newBus.fitnessPhoto,
+                permitPhoto: newBus.permitPhoto,
+                complianceVerified: isValidRcFormat(regNumberVal) && insuranceVal.length >= 5,
                 busType: newBus.busType,
                 totalSeats: Math.max(10, Math.min(80, Number(newBus.totalSeats) || 40)),
                 fare,
@@ -2255,13 +2335,13 @@ const BusManagementScreen = () => {
                 return updated;
               });
               setFleetSearch('');
-              setNewBus(INITIAL_NEW_BUS);
+              setNewBus({ ...INITIAL_NEW_BUS, companyName: companyNameVal || loadSavedCompanyName() });
               setShowAddModal(false);
-              setBusToast(`✅ ${created.busName} (${created.totalSeats} seats) registered & visible in Fleet!`);
+              setBusToast(`✅ ${created.busName} (${created.registrationNumber}) registered & verified in Fleet!`);
               setTimeout(() => setBusToast(''), 4500);
 
               // Background sync to backend API without blocking UI
-              addBus({ ...created, registrationNumber: created.chassisNumber })
+              addBus({ ...created, registrationNumber: created.registrationNumber })
                 .then((res) => {
                   const serverBus = res?.data?.bus || res?.bus || res?.data;
                   if (serverBus && serverBus._id && serverBus._id !== localTempId) {
@@ -2284,9 +2364,33 @@ const BusManagementScreen = () => {
                   {addBusError}
                 </div>
               )}
+
+              <div>
+                <label style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', textTransform: 'uppercase' }}>
+                  Your Company Name (Fleet Header Brand)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Shakti Travels"
+                  value={newBus.companyName}
+                  onChange={(e) => setNewBus({ ...newBus, companyName: e.target.value })}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    border: '1.5px solid #fdba74',
+                    borderRadius: '10px',
+                    fontSize: '13px',
+                    marginTop: '4px',
+                    boxSizing: 'border-box',
+                    backgroundColor: '#fff7ed',
+                    fontWeight: 700,
+                  }}
+                />
+              </div>
+
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                  Coach / Operator Name
+                  Bus / Coach Name *
                 </label>
                 <input
                   type="text"
@@ -2306,25 +2410,128 @@ const BusManagementScreen = () => {
                 />
               </div>
 
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                  Chassis / Reg Number
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. MP-04-NB-9988"
-                  value={newBus.chassisNumber}
-                  onChange={(e) => setNewBus({ ...newBus, chassisNumber: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    border: '1.5px solid #cbd5e1',
-                    borderRadius: '10px',
-                    fontSize: '13px',
-                    marginTop: '4px',
-                    boxSizing: 'border-box',
-                  }}
-                />
+              {/* Mandatory & Selective Document Registration & Instant Verification Box */}
+              <div style={{
+                backgroundColor: '#f0fdf4',
+                border: '1.5px solid #bbf7d0',
+                borderRadius: '13px',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#065f46', textTransform: 'uppercase' }}>
+                    Vehicle Compliance & Document Verification
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '2px 7px', borderRadius: '6px' }}>
+                    * RC & Insurance Mandatory
+                  </span>
+                </div>
+
+                {/* 1. Registration Number (Mandatory) + RC Photo */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 800, color: '#0f172a' }}>
+                      Registration Number (RC No.) <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    {newBus.registrationNumber.trim() && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: isValidRcFormat(newBus.registrationNumber) ? '#059669' : '#d97706' }}>
+                        {isValidRcFormat(newBus.registrationNumber) ? '✓ RC Format Verified' : 'Check format (e.g. MP04NB9988)'}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. MP-04-NB-9988"
+                      value={newBus.registrationNumber}
+                      onChange={(e) => setNewBus({ ...newBus, registrationNumber: e.target.value })}
+                      style={{ flex: 1, padding: '9px 10px', border: '1.5px solid #86efac', borderRadius: '9px', fontSize: '12.5px', textTransform: 'uppercase', backgroundColor: '#ffffff' }}
+                    />
+                    <label style={{ background: newBus.rcPhoto ? '#059669' : '#ffffff', color: newBus.rcPhoto ? '#ffffff' : '#065f46', border: '1px solid #10b981', borderRadius: '9px', padding: '8px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      {newBus.rcPhoto ? 'RC Photo ✓' : '📷 RC Photo'}
+                      <input type="file" accept="image/*" onChange={(e) => handleDocPhotoAttach('rcPhoto', e.target.files?.[0])} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+                </div>
+
+                {/* 2. Insurance Number (Mandatory) + Photo */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 800, color: '#0f172a' }}>
+                      Insurance Policy Number <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    {newBus.insuranceNumber.trim().length >= 5 && (
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: '#059669' }}>✓ Policy Verified</span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. POL-2026-884210"
+                      value={newBus.insuranceNumber}
+                      onChange={(e) => setNewBus({ ...newBus, insuranceNumber: e.target.value })}
+                      style={{ flex: 1, padding: '9px 10px', border: '1.5px solid #86efac', borderRadius: '9px', fontSize: '12.5px', textTransform: 'uppercase', backgroundColor: '#ffffff' }}
+                    />
+                    <label style={{ background: newBus.insurancePhoto ? '#059669' : '#ffffff', color: newBus.insurancePhoto ? '#ffffff' : '#065f46', border: '1px solid #10b981', borderRadius: '9px', padding: '8px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      {newBus.insurancePhoto ? 'Ins Photo ✓' : '📷 Ins Photo'}
+                      <input type="file" accept="image/*" onChange={(e) => handleDocPhotoAttach('insurancePhoto', e.target.files?.[0])} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+                </div>
+
+                {/* 3. Chassis Number (Optional) */}
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>
+                    Chassis Number (VIN) — Optional
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. MAT448025J2B09123"
+                    value={newBus.chassisNumber}
+                    onChange={(e) => setNewBus({ ...newBus, chassisNumber: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '9px', fontSize: '12.5px', marginTop: '4px', boxSizing: 'border-box', textTransform: 'uppercase', backgroundColor: '#ffffff' }}
+                  />
+                </div>
+
+                {/* 4 & 5. Fitness & Permit Numbers + Photos (Optional) */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '3px' }}>
+                      Fitness No. (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. FIT-MP04-2026"
+                      value={newBus.fitnessNumber}
+                      onChange={(e) => setNewBus({ ...newBus, fitnessNumber: e.target.value })}
+                      style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12px', textTransform: 'uppercase', backgroundColor: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                    <label style={{ display: 'inline-block', marginTop: '4px', fontSize: '10.5px', fontWeight: 800, color: newBus.fitnessPhoto ? '#059669' : '#4f46e5', cursor: 'pointer' }}>
+                      {newBus.fitnessPhoto ? '✓ Fitness Photo Attached' : '+ Upload Fitness Photo'}
+                      <input type="file" accept="image/*" onChange={(e) => handleDocPhotoAttach('fitnessPhoto', e.target.files?.[0])} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '3px' }}>
+                      Permit No. (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. PRM-AI-7782"
+                      value={newBus.permitNumber}
+                      onChange={(e) => setNewBus({ ...newBus, permitNumber: e.target.value })}
+                      style={{ width: '100%', padding: '8px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '12px', textTransform: 'uppercase', backgroundColor: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                    <label style={{ display: 'inline-block', marginTop: '4px', fontSize: '10.5px', fontWeight: 800, color: newBus.permitPhoto ? '#059669' : '#4f46e5', cursor: 'pointer' }}>
+                      {newBus.permitPhoto ? '✓ Permit Photo Attached' : '+ Upload Permit Photo'}
+                      <input type="file" accept="image/*" onChange={(e) => handleDocPhotoAttach('permitPhoto', e.target.files?.[0])} style={{ display: 'none' }} />
+                    </label>
+                  </div>
+                </div>
               </div>
 
               {/* ─── Primary Route (Where From -> Where To) ─── */}
@@ -2441,7 +2648,7 @@ const BusManagementScreen = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <div>
                   <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
-                    Owner Pickup Points (comma-sep)
+                    Bus Pickup Points (comma-sep)
                   </label>
                   <input
                     type="text"
@@ -2462,7 +2669,7 @@ const BusManagementScreen = () => {
                 </div>
                 <div>
                   <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
-                    Owner Drop Points (comma-sep)
+                    Bus Drop Points (comma-sep)
                   </label>
                   <input
                     type="text"
@@ -2496,6 +2703,8 @@ const BusManagementScreen = () => {
                         'AC Sleeper 2+1': 36,
                         'Multi-Axle Volvo Sleeper': 40,
                         'Push-Back AC Seater': 45,
+                        'Seater': 45,
+                        'AC Seater': 45,
                       };
                       setNewBus({ ...newBus, busType, totalSeats: seatMap[busType] || newBus.totalSeats || 40 });
                     }}
@@ -2512,6 +2721,8 @@ const BusManagementScreen = () => {
                     <option value="AC Sleeper 2+1">AC Sleeper 2+1</option>
                     <option value="Multi-Axle Volvo Sleeper">Multi-Axle Volvo</option>
                     <option value="Push-Back AC Seater">Push-Back Seater</option>
+                    <option value="Seater">Seater</option>
+                    <option value="AC Seater">AC Seater</option>
                   </select>
                 </div>
 

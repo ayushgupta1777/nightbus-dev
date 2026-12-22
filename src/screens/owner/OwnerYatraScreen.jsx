@@ -8,6 +8,8 @@ import {
   setOwnerEntityPolicyId,
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
+import YatraShareModal from '../../components/YatraShareModal';
+import { compressImageFileToDataUrl } from '../../utils/qaImageHelper';
 import { 
   getOwnerYatraPackages, 
   createYatraPackage,
@@ -43,7 +45,9 @@ import {
   Check,
   AlertCircle,
   Wallet,
-  ArrowRight
+  ArrowRight,
+  Share2,
+  ImagePlus
 } from 'lucide-react';
 
 const YATRA_STORAGE_KEY = 'nightbus_owner_yatra_packages';
@@ -96,6 +100,8 @@ const OwnerYatraScreen = () => {
   const [previewPolicy, setPreviewPolicy] = useState(null);
   const [yatraToast, setYatraToast] = useState('');
   const [createTourError, setCreateTourError] = useState('');
+  const [sharePkgModal, setSharePkgModal] = useState(null);
+  const [bannerInfoNote, setBannerInfoNote] = useState('');
   const [ownerYatraTab, setOwnerYatraTab] = useState('approvals'); // 'approvals' | 'tours'
   const [approvalFilter, setApprovalFilter] = useState('pending'); // 'pending' | 'confirmed' | 'rejected'
   const adminPolicies = getAdminPolicyBundles().filter((p) => p.isActive !== false);
@@ -203,11 +209,39 @@ const OwnerYatraScreen = () => {
     totalSeats: 40,
     contactPhone: '8765432109',
     description: '',
-    pickupPointsText: '',
-    dropPointsText: '',
+    bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
+    routeStops: [
+      { pickupPoint: '', pickupTime: '06:00', dropPoint: '', dropTime: '18:00' },
+    ],
     cancellationPolicyId: 'pol_pilgrim_easy',
     confirmationMode: 'auto', // 'auto' | 'manual'
   });
+
+  const handleBannerFilePick = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const sizeKb = Math.round(file.size / 1024);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, 1200, 0.82);
+      setNewTour((prev) => ({ ...prev, bannerImage: dataUrl }));
+      setBannerInfoNote(
+        sizeKb > 1500
+          ? `Original ${sizeKb} KB compressed for fast WhatsApp/Social sharing.`
+          : `Ready (${sizeKb} KB) • Optimized for 1200×630 share cards.`
+      );
+    } catch {
+      setBannerInfoNote('Could not read banner image — using default.');
+    }
+    e.target.value = '';
+  };
+
+  const format24To12 = (time24) => {
+    if (!time24 || !/^\d{2}:\d{2}$/.test(time24)) return time24 || '';
+    const [hh, mm] = time24.split(':').map(Number);
+    const suffix = hh >= 12 ? 'PM' : 'AM';
+    const h12 = hh % 12 === 0 ? 12 : hh % 12;
+    return `${String(h12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${suffix}`;
+  };
 
   const handleToggleConfirmationMode = async (pkg) => {
     const nextMode = pkg.confirmationMode === 'manual' ? 'auto' : 'manual';
@@ -564,15 +598,17 @@ const OwnerYatraScreen = () => {
 
     setActionLoading(true);
     try {
-      const pickupPoints = (newTour.pickupPointsText || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const dropPoints = (newTour.dropPointsText || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const validStops = (newTour.routeStops || []).filter(
+        (s) => s.pickupPoint?.trim() || s.dropPoint?.trim()
+      );
+      const pickupPoints = validStops
+        .filter((s) => s.pickupPoint?.trim())
+        .map((s) => `${s.pickupPoint.trim()}${s.pickupTime ? ` (${format24To12(s.pickupTime)})` : ''}`);
+      const dropPoints = validStops
+        .filter((s) => s.dropPoint?.trim())
+        .map((s) => `${s.dropPoint.trim()}${s.dropTime ? ` (${format24To12(s.dropTime)})` : ''}`);
 
+      const firstPickupTime = validStops[0]?.pickupTime ? format24To12(validStops[0].pickupTime) : (newTour.departureTime || '06:00 AM');
       const chosenPolicy = adminPolicies.find((p) => p.id === newTour.cancellationPolicyId) || adminPolicies[0];
       const safeBusId = newTour.busId || buses[0]?._id || '6a94801a81b7ce23c04f40a4';
       const created = {
@@ -584,9 +620,10 @@ const OwnerYatraScreen = () => {
         destinationCity: newTour.destinationCity.trim(),
         departurePoint: {
           city: (newTour.departureCity || 'Indore').trim(),
-          time: newTour.departureTime || '06:00 AM',
+          time: firstPickupTime,
           address: `${(newTour.departureCity || 'Indore').trim()} Central Bus Depot`,
         },
+        routeStops: validStops,
         pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${newTour.departureCity || 'Origin'} Main Bus Stand`, `${newTour.departureCity || 'Origin'} Railway Gate`],
         dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.destinationCity} Central Stand`],
         cancellationPolicyId: chosenPolicy?.id || 'pol_pilgrim_easy',
@@ -605,7 +642,7 @@ const OwnerYatraScreen = () => {
         _id: localTempId,
         ...created,
         bookedSeats: 0,
-        images: ['https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=600&auto=format&fit=crop&q=80'],
+        images: [newTour.bannerImage || 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80'],
       };
 
       // Optimistically save immediately so tour publishes cleanly to Owner + Customer Yatra list
@@ -618,6 +655,7 @@ const OwnerYatraScreen = () => {
 
       setShowCreateModal(false);
       setOwnerYatraTab('tours');
+      setBannerInfoNote('');
       setNewTour({
         busId: buses[0]?._id || '6a94801a81b7ce23c04f40a4',
         title: '',
@@ -631,8 +669,10 @@ const OwnerYatraScreen = () => {
         totalSeats: 40,
         contactPhone: '8765432109',
         description: '',
-        pickupPointsText: '',
-        dropPointsText: '',
+        bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
+        routeStops: [
+          { pickupPoint: '', pickupTime: '06:00', dropPoint: '', dropTime: '18:00' },
+        ],
         cancellationPolicyId: 'pol_pilgrim_easy',
         confirmationMode: 'auto',
       });
@@ -1269,6 +1309,28 @@ const OwnerYatraScreen = () => {
                   </button>
 
                   <button
+                    type="button"
+                    onClick={() => setSharePkgModal(pkg)}
+                    style={{
+                      backgroundColor: '#eef2ff',
+                      color: '#4338ca',
+                      border: '1px solid #c7d2fe',
+                      borderRadius: '10px',
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '5px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <Share2 size={13} />
+                    <span>Share</span>
+                  </button>
+
+                  <button
                     onClick={() => handleOpenManifest(pkg)}
                     style={{
                       flex: 1,
@@ -1632,46 +1694,206 @@ const OwnerYatraScreen = () => {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#059669', textTransform: 'uppercase' }}>
-                    Pickup Points (comma-sep)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. ISBT Gate 1, Station"
-                    value={newTour.pickupPointsText}
-                    onChange={(e) => setNewTour({ ...newTour, pickupPointsText: e.target.value })}
-                    style={{
-                      width: '100%',
-                      padding: '10px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #e2e8f0',
-                      fontSize: '12.5px',
-                      marginTop: '4px',
-                      boxSizing: 'border-box',
-                    }}
-                  />
+              {/* Repeatable Pickup & Drop Stop Boxes with Departure/Arrival Times */}
+              <div style={{
+                backgroundColor: '#f8fafc',
+                border: '1.5px solid #e2e8f0',
+                borderRadius: '14px',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase' }}>
+                    📍 Route Pickup & Drop Points + Timings
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 700, color: '#4f46e5' }}>
+                    Add each boarding & drop stop with exact time
+                  </span>
                 </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', textTransform: 'uppercase' }}>
-                    Drop Points (comma-sep)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Temple Gate, Stand"
-                    value={newTour.dropPointsText}
-                    onChange={(e) => setNewTour({ ...newTour, dropPointsText: e.target.value })}
+
+                {(newTour.routeStops || []).map((stop, idx) => (
+                  <div
+                    key={idx}
                     style={{
-                      width: '100%',
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '12px',
                       padding: '10px',
-                      borderRadius: '10px',
-                      border: '1.5px solid #e2e8f0',
-                      fontSize: '12.5px',
-                      marginTop: '4px',
-                      boxSizing: 'border-box',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
                     }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#4338ca' }}>
+                        Stop #{idx + 1} Schedule
+                      </span>
+                      {(newTour.routeStops || []).length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              routeStops: prev.routeStops.filter((_, sIdx) => sIdx !== idx),
+                            }))
+                          }
+                          style={{ background: '#fef2f2', color: '#dc2626', border: 'none', borderRadius: '6px', padding: '3px 7px', fontSize: '10px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
+                        >
+                          <Trash2 size={11} /> Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '8px' }}>
+                      <div>
+                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#059669' }}>
+                          Pickup Point
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Indore Vijay Nagar"
+                          value={stop.pickupPoint}
+                          onChange={(e) =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, pickupPoint: e.target.value } : s)),
+                            }))
+                          }
+                          style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #a7f3d0', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#059669' }}>
+                          Pickup Time
+                        </label>
+                        <input
+                          type="time"
+                          value={stop.pickupTime}
+                          onChange={(e) =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, pickupTime: e.target.value } : s)),
+                            }))
+                          }
+                          style={{ width: '100%', padding: '7px 8px', borderRadius: '8px', border: '1px solid #a7f3d0', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '8px' }}>
+                      <div>
+                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
+                          Drop Point
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. Mahakal Corridor Gate"
+                          value={stop.dropPoint}
+                          onChange={(e) =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropPoint: e.target.value } : s)),
+                            }))
+                          }
+                          style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
+                          Arrival / Drop Time
+                        </label>
+                        <input
+                          type="time"
+                          value={stop.dropTime}
+                          onChange={(e) =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropTime: e.target.value } : s)),
+                            }))
+                          }
+                          style={{ width: '100%', padding: '7px 8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNewTour((prev) => ({
+                      ...prev,
+                      routeStops: [
+                        ...(prev.routeStops || []),
+                        { pickupPoint: '', pickupTime: '08:00', dropPoint: '', dropTime: '20:00' },
+                      ],
+                    }))
+                  }
+                  style={{
+                    backgroundColor: '#eef2ff',
+                    color: '#4338ca',
+                    border: '1.5px dashed #818cf8',
+                    borderRadius: '10px',
+                    padding: '9px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <Plus size={14} /> Add Pickup & Drop Point
+                </button>
+              </div>
+
+              {/* Banner Image Upload & Social Media Dimension Guidelines */}
+              <div style={{
+                backgroundColor: '#faf5ff',
+                border: '1.5px solid #d8b4fe',
+                borderRadius: '14px',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#6b21a8', textTransform: 'uppercase' }}>
+                    🖼️ Yatra Share Banner (WhatsApp / Insta / FB)
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#7e22ce', background: '#f3e8ff', padding: '2px 7px', borderRadius: '6px' }}>
+                    Best: 1200×630px • 150KB–500KB (Max 2MB)
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                  <img
+                    src={newTour.bannerImage}
+                    alt="Banner preview"
+                    style={{ width: '96px', height: '54px', objectFit: 'cover', borderRadius: '9px', border: '1px solid #cbd5e1', flexShrink: 0 }}
                   />
+                  <div style={{ flex: 1 }}>
+                    <label style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: '#7c3aed',
+                      color: '#ffffff',
+                      borderRadius: '9px',
+                      padding: '7px 12px',
+                      fontSize: '11.5px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}>
+                      <ImagePlus size={14} /> Upload Proper Banner
+                      <input type="file" accept="image/*" onChange={handleBannerFilePick} style={{ display: 'none' }} />
+                    </label>
+                    <div style={{ fontSize: '10px', color: '#6b7280', marginTop: '4px' }}>
+                      {bannerInfoNote || 'JPG/WebP 16:9 banner ensures crisp WhatsApp & Instagram preview cards.'}
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2296,6 +2518,10 @@ const OwnerYatraScreen = () => {
 
       {previewPolicy && (
         <PolicyDetailsModal policy={previewPolicy} onClose={() => setPreviewPolicy(null)} titlePrefix="Admin Preset Policy" />
+      )}
+
+      {sharePkgModal && (
+        <YatraShareModal pkg={sharePkgModal} onClose={() => setSharePkgModal(null)} />
       )}
     </div>
   );
