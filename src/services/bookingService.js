@@ -33,7 +33,23 @@ export const createRazorpayOrder = async (orderData) => {
 };
 
 export const verifyRazorpayPayment = async (verificationData) => {
-  return await api.post('/payment/verify-payment', verificationData);
+  return await api.post('/payment/verify', verificationData);
+};
+
+export const getPaymentCapabilities = async () => {
+  return await api.get('/payment/capabilities');
+};
+
+export const getMyRefunds = async () => {
+  return await api.get('/payment/refunds/my');
+};
+
+export const getRefundStatus = async (refundId) => {
+  return await api.get(`/payment/refund/${refundId}/status`);
+};
+
+export const syncBookingRefundStatus = async (bookingType, bookingId) => {
+  return await api.post(`/payment/refund/sync/${bookingType}/${bookingId}`, {});
 };
 
 export const applyCoupon = async (code, amount) => {

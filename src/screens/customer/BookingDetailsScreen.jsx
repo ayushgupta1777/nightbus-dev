@@ -5,6 +5,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { cancelBooking } from '../../services/bookingService';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import RefundTrackerBadge from '../../components/RefundTrackerBadge';
 import { 
   ArrowLeft, 
   QrCode, 
@@ -235,9 +236,21 @@ const BookingDetailsScreen = () => {
             </div>
           </div>
 
-          {/* Highlighted Cancellation Policy */}
-          <div style={{ marginBottom: '16px' }}>
+          {/* Highlighted Cancellation Policy / Live Refund Tracker */}
+          <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <CancellationPolicyHighlightCard policy={activePolicy} compact />
+            {(status === 'cancelled' || status === 'cancellation_requested') && (
+              <RefundTrackerBadge
+                dark
+                booking={{
+                  ...ticketData,
+                  status,
+                  refundAmount: ticketData.refundAmount ?? refundBreakdown.refundAmount,
+                  refundPercent: ticketData.refundPercent ?? refundBreakdown.refundPercent,
+                }}
+                bookingType="bus"
+              />
+            )}
           </div>
 
           {/* Actions */}

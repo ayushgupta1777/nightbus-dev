@@ -14,6 +14,7 @@ import { hasLiveBackendToken } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import RefundTrackerBadge from '../../components/RefundTrackerBadge';
 import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
 import { 
   Bus, 
@@ -199,6 +200,12 @@ const normalizeBusBooking = (b) => {
     refundPercent: b.refundPercent,
     cancellationReason: b.cancellationReason,
     cancelledPolicyName: b.cancelledPolicyName,
+    refundStatus: b.refundStatus,
+    refundMethod: b.refundMethod,
+    razorpayRefundId: b.razorpayRefundId,
+    refundSpeed: b.refundSpeed,
+    bankReferenceNumber: b.bankReferenceNumber,
+    paymentMethod: b.paymentMethod,
     raw: b,
   };
 };
@@ -462,6 +469,11 @@ const MyBookingsScreen = () => {
           if (cancelRes.policyName) {
             refundPayload.cancelledPolicyName = cancelRes.policyName;
           }
+          if (cancelRes.refundStatus) refundPayload.refundStatus = cancelRes.refundStatus;
+          if (cancelRes.refundMethod) refundPayload.refundMethod = cancelRes.refundMethod;
+          if (cancelRes.razorpayRefundId) refundPayload.razorpayRefundId = cancelRes.razorpayRefundId;
+          if (cancelRes.bankTransactionId) refundPayload.bankReferenceNumber = cancelRes.bankTransactionId;
+          if (cancelRes.estimatedSettlementText) refundPayload.estimatedSettlementText = cancelRes.estimatedSettlementText;
         }
         dispatch(cancelLocalYatraBooking(refundPayload));
         dispatch(cancelLocalBusBooking(refundPayload));
@@ -547,9 +559,11 @@ const MyBookingsScreen = () => {
       }
 
       setCancelToast(
-        isFullCancel
-          ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.displayPnr || targetPnr || ''} cancelled. Refund ₹${breakdown.refundAmount.toLocaleString()} (${breakdown.refundPercent}%) initiated.`
-          : `Cancelled ${cancelCount} of ${totalMembers} member(s) on ${item.displayPnr || targetPnr || ''}. Refund ₹${breakdown.refundAmount.toLocaleString()} initiated.`
+        refundPayload.estimatedSettlementText
+          ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.displayPnr || targetPnr || ''} cancelled. Refund ₹${refundPayload.refundAmount.toLocaleString()} (${refundPayload.refundPercent}%) • ${refundPayload.estimatedSettlementText}`
+          : isFullCancel
+            ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.displayPnr || targetPnr || ''} cancelled. Refund ₹${refundPayload.refundAmount.toLocaleString()} (${refundPayload.refundPercent}%) initiated.`
+            : `Cancelled ${cancelCount} of ${totalMembers} member(s) on ${item.displayPnr || targetPnr || ''}. Refund ₹${refundPayload.refundAmount.toLocaleString()} initiated.`
       );
       setTimeout(() => setCancelToast(''), 4500);
     } finally {
@@ -1128,25 +1142,19 @@ const MyBookingsScreen = () => {
                       </button>
                     </>
                   ) : (
-                    <div style={{
-                      width: '100%',
-                      backgroundColor: '#fef2f2',
-                      border: '1px solid #fecaca',
-                      borderRadius: '10px',
-                      padding: '8px 12px',
-                      fontSize: '11px',
-                      color: '#991b1b',
-                      fontWeight: 700,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                    }}>
-                      <span>
-                        Cancelled • {booking.refundAmount !== undefined ? `Refund ₹${Number(booking.refundAmount).toLocaleString()} (${booking.refundPercent ?? 0}%)` : 'Refund Initiated'}
-                      </span>
-                      <span style={{ fontWeight: 800 }}>Fare ₹{booking.amount}</span>
-                    </div>
+                    <RefundTrackerBadge
+                      booking={booking}
+                      bookingType="bus"
+                      onRefundUpdated={(updated) => {
+                        setRawBookings((prev) =>
+                          prev.map((row) =>
+                            String(row._id) === String(booking._id)
+                              ? { ...row, refundStatus: updated.status, bankReferenceNumber: updated.bankTransactionId }
+                              : row
+                          )
+                        );
+                      }}
+                    />
                   )}
                 </div>
               </div>
@@ -1389,26 +1397,20 @@ const MyBookingsScreen = () => {
                   )}
 
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
-                    {status === 'cancelled' ? (
-                      <div style={{
-                        width: '100%',
-                        backgroundColor: '#fef2f2',
-                        border: '1px solid #fecaca',
-                        borderRadius: '10px',
-                        padding: '8px 12px',
-                        fontSize: '11px',
-                        color: '#991b1b',
-                        fontWeight: 700,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                      }}>
-                        <span>
-                          Cancelled • {yatra.refundAmount !== undefined ? `Refund ₹${Number(yatra.refundAmount).toLocaleString()} (${yatra.refundPercent ?? 0}%)` : 'Refund Initiated'}
-                        </span>
-                        <span style={{ fontWeight: 800 }}>Paid ₹{amount.toLocaleString()}</span>
-                      </div>
+                    {status === 'cancelled' || status === 'rejected' ? (
+                      <RefundTrackerBadge
+                        booking={yatra}
+                        bookingType="yatra"
+                        onRefundUpdated={(updated) => {
+                          setBackendYatraBookings((prev) =>
+                            prev.map((row) =>
+                              String(row._id) === String(yatra._id)
+                                ? { ...row, refundStatus: updated.status, bankReferenceNumber: updated.bankTransactionId }
+                                : row
+                            )
+                          );
+                        }}
+                      />
                     ) : (
                       <>
                         <button

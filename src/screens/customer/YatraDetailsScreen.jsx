@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getYatraPackageDetails, bookYatraPackage } from '../../services/yatraService';
+import { createRazorpayOrder } from '../../services/bookingService';
 import { hasLiveBackendToken } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { RAZORPAY_KEY_ID } from '../../config';
@@ -365,13 +366,36 @@ const YatraDetailsScreen = () => {
     // If online Razorpay selected
     if (paymentMethod === 'online' && typeof window !== 'undefined' && window.Razorpay) {
       try {
+        let orderData = null;
+        if (isLivePkg) {
+          try {
+            const orderRes = await createRazorpayOrder({
+              amount: totalAmount,
+              bookingData: {
+                packageId: pkg._id,
+                title: pkg.title,
+                seatsRequested: passengers.length,
+                totalAmount,
+                paymentMethod: 'razorpay',
+              },
+            });
+            if (orderRes?.success && (orderRes.order_id || orderRes.order?.id)) {
+              orderData = orderRes;
+            }
+          } catch (orderErr) {
+            console.warn('Yatra Razorpay order creation note:', orderErr?.message);
+          }
+        }
+
+        const orderId = orderData?.order_id || orderData?.order?.id;
         const options = {
-          key: RAZORPAY_KEY_ID,
-          amount: totalAmount * 100,
-          currency: 'INR',
+          key: orderData?.razorpayKeyId || RAZORPAY_KEY_ID,
+          amount: orderData?.amount || (totalAmount * 100),
+          currency: orderData?.currency || 'INR',
           name: 'Night Bus',
           description: `${pkg.title} (${passengers.length} Pilgrims)`,
           image: 'https://cdn-icons-png.flaticon.com/512/3448/3448339.png',
+          ...(orderId && { order_id: orderId }),
           prefill: {
             name: passengers[0].name,
             contact: contactPhone,
@@ -379,13 +403,15 @@ const YatraDetailsScreen = () => {
           theme: { color: '#4f46e5' },
           handler: async function (response) {
             bookingPayload.paymentId = response.razorpay_payment_id;
+            bookingPayload.razorpayPaymentId = response.razorpay_payment_id;
+            bookingPayload.razorpayOrderId = response.razorpay_order_id || orderId;
             let finalBooking = bookingPayload;
             if (isLivePkg) {
               try {
                 const res = await bookYatraPackage({
                   ...bookingPayload,
                   paymentMethod: 'razorpay',
-                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_order_id: response.razorpay_order_id || orderId,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
                 });
