@@ -1,6 +1,7 @@
 // ==================== src/screens/customer/RentalRequestScreen.jsx ====================
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { useLanguage } from '../../context/LanguageContext';
 import RentalChatModal, { formatPrettyDateTime } from '../../components/RentalChatModal';
 import {
@@ -32,8 +33,8 @@ import {
 const RENTAL_CHATS_STORAGE_KEY = 'nightbus_rental_chats_v1';
 
 const COACH_OPTIONS_BY_AC = {
-  AC: ['AC Sleeper (2+1)', 'AC Semi-Sleeper / Seater', 'AC Volvo Multi-Axle', 'AC Mini Luxury Coach'],
-  'Non-AC': ['Non-AC Sleeper (2+1)', 'Non-AC Push-Back Seater', 'Non-AC Express Bus', 'Non-AC Mini Bus'],
+  AC: ['AC Sleeper (2+1)', 'AC Seater (2+2)', 'AC Semi-Sleeper / Seater', 'AC Volvo Multi-Axle', 'AC Mini Luxury Coach'],
+  'Non-AC': ['Non-AC Seater (Push-Back)', 'Non-AC Standard Seater', 'Non-AC Sleeper (2+1)', 'Non-AC Express Bus', 'Non-AC Mini Bus'],
 };
 
 const LUGGAGE_TYPE_OPTIONS = [
@@ -61,9 +62,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#0284c7',
     bg: '#e0f2fe',
     badge: 'Cab & Chauffeur',
+    companyName: 'NightBus City & Highway Cabs',
     titleKey: 'marketplace.taxiTitle',
     defaultTitle: 'Taxi & Driver Service',
     desc: 'City cabs, airport drops, hill-station SUVs & experienced highway drivers.',
+    photo: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=600&auto=format&fit=crop&q=80',
     options: ['Sedan / Dzire Cab', 'Innova / Ertiga 7-Seater', 'Hire Personal Driver Only', 'Outstation Hill Cab'],
   },
   {
@@ -72,9 +75,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#dc2626',
     bg: '#fee2e2',
     badge: '24x7 Flat Tyre + N₂',
+    companyName: 'Highway Tyre & N₂ Workshop',
     titleKey: 'marketplace.tyreTitle',
     defaultTitle: 'Flat Tyre Workshop & 24x7 Assistance',
     desc: 'टायर पंचर एवं नाइट्रोजन एयर सहायता • On-spot puncture repair van or nearest shop with Nitrogen (N₂) air.',
+    photo: 'https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=600&auto=format&fit=crop&q=80',
     hasVehicleField: true,
     hasNitrogen: true,
     options: ['Heavy Bus / Coach Tyre', 'SUV / Car Tubeless Puncture', 'Stepney Swap & Jack Assist', 'Nitrogen Air Filling & Balance'],
@@ -85,9 +90,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#0d9488',
     bg: '#ccfbf1',
     badge: 'Nearest Bay',
+    companyName: 'Express Foam & Wash Hub',
     titleKey: 'marketplace.washTitle',
     defaultTitle: 'Bus & Vehicle Washing Center',
     desc: 'Select exterior body, interior, front glass, foam/water wash or polish items with vendor rate menu.',
+    photo: 'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?w=600&auto=format&fit=crop&q=80',
     hasVehicleField: true,
     multiChecks: [
       'Exterior Body Wash (₹600)',
@@ -105,9 +112,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#d97706',
     bg: '#fef3c7',
     badge: 'Spare Parts',
+    companyName: 'Bharat Auto Spares & Mechanic',
     titleKey: 'marketplace.partsTitle',
     defaultTitle: 'Auto Parts & Breakdown Help',
     desc: 'Genuine bus/car belts, filters, coolant, battery jump-start & mechanic support.',
+    photo: 'https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=600&auto=format&fit=crop&q=80',
     options: ['Battery / Alternator Support', 'AC Belt / Coolant / Hose', 'Brake Pad / Air Pipe', 'Full Mechanic Dispatch'],
   },
   {
@@ -116,6 +125,7 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#7c3aed',
     bg: '#ede9fe',
     badge: 'Photos & Rooms',
+    companyName: 'Royal Yatri Stay & Banquet',
     titleKey: 'marketplace.hotelTitle',
     defaultTitle: 'Hotel & Banquet / Venue',
     desc: 'Verified family rooms, dharamshalas & marriage banquet halls with real photos.',
@@ -128,9 +138,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#db2777',
     bg: '#fce7f3',
     badge: 'Candid & Drone',
+    companyName: 'Candid Lens & Drone Studio',
     titleKey: 'marketplace.photoTitle',
     defaultTitle: 'Photographer & Video',
     desc: 'Wedding shoots, pre-wedding, yatra group reel & drone coverage by date & venue.',
+    photo: 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=600&auto=format&fit=crop&q=80',
     options: ['Candid Photo + 4K Video', 'Drone Aerial Coverage', '1-Day Family Tour Photographer'],
   },
   {
@@ -139,9 +151,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#ea580c',
     bg: '#ffedd5',
     badge: 'Baraat Combo',
+    companyName: 'Dhol Dhamal Party & DJ Events',
     titleKey: 'marketplace.dholTitle',
     defaultTitle: 'Dhol • DJ • Band Baaja • Ghodi',
     desc: 'Complete Baraat & festive sound package: DJ truck, Punjabi Dhol, Band & Ghodi.',
+    photo: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&auto=format&fit=crop&q=80',
     multiChecks: ['Dhol Party', 'DJ Sound & Lighting', 'Brass Band Baaja', 'Decorated Ghodi & Baggi'],
     options: ['Full Baraat Mega Combo', 'Dhol + Ghodi Only', 'DJ Night Setup'],
   },
@@ -151,9 +165,11 @@ const ADDITIONAL_SERVICES_CATALOG = [
     accent: '#059669',
     bg: '#d1fae5',
     badge: 'Wedding & Events',
+    companyName: 'Shubh Floral & Wedding Planners',
     titleKey: 'marketplace.eventTitle',
     defaultTitle: 'Event Organizer & Flower Decor',
     desc: 'Stage floral decor, car decoration, catering coordination & full event management.',
+    photo: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=600&auto=format&fit=crop&q=80',
     options: ['Fresh Marigold & Rose Stage Decor', 'Wedding Car Floral Setup', 'End-to-End Event Management'],
   },
 ];
@@ -170,7 +186,10 @@ const loadStoredChats = () => {
 
 const RentalRequestScreen = () => {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { user, activeRole } = useSelector((state) => state.auth);
+  const [isCharterExpanded, setIsCharterExpanded] = useState(true);
+  const [needSeparateLoader, setNeedSeparateLoader] = useState(false);
 
   const [chatThreads, setChatThreads] = useState(() => loadStoredChats());
   const [activeChatId, setActiveChatId] = useState(null);
@@ -361,9 +380,9 @@ const RentalRequestScreen = () => {
     } catch {}
 
     const partnerLabel =
-      activeService.id === 'taxi'
-        ? 'Verified Taxi Driver Partner'
-        : `${activeService.badge} Partner`;
+      activeRole === 'provider' && user?.companyName
+        ? user.companyName
+        : activeService.companyName || `${activeService.badge} Partner`;
 
     const cleanVehicle = serviceForm.vehicleNumber.trim().toUpperCase();
     const summary = [
@@ -450,7 +469,7 @@ const RentalRequestScreen = () => {
       `🚌 Full Bus Charter: ${source.trim()} → ${destination.trim()} (${purpose})`,
       `📅 Departure: ${formatPrettyDateTime(departureDate, departureTime)} | Return: ${formatPrettyDateTime(returnDate, '')}`,
       `💺 Coach: ${requiredSeats} Seats • ${acPreference} (${busType})`,
-      `🧳 Luggage: ${luggageNeed} (${luggageType})`,
+      `🧳 Luggage: ${luggageNeed} (${luggageType})${needSeparateLoader ? ' + SEPARATE LUGGAGE LOADER NEEDED' : ''}`,
       `💰 Budget Range: ${minVal ? `₹${minVal.toLocaleString('en-IN')}` : 'Any'} – ${maxVal ? `₹${maxVal.toLocaleString('en-IN')} Max` : 'Open'}`,
     ].join('\n');
 
@@ -628,7 +647,48 @@ const RentalRequestScreen = () => {
         </div>
       )}
 
-      {submittedRequest ? (
+      {/* Minimize / Maximize Bus Registration Form Bar */}
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        background: '#ffffff',
+        border: '1.5px solid #cbd5e1',
+        borderRadius: '16px',
+        padding: '10px 14px',
+        marginBottom: '12px',
+        gap: '10px',
+      }}>
+        <div>
+          <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
+            🚌 Bus Charter Registration Form
+          </div>
+          <div style={{ fontSize: '11px', color: '#64748b' }}>
+            {isCharterExpanded
+              ? 'Fill charter details or minimize to jump directly to Marketplace services'
+              : 'Minimized — click Maximize to fill or edit your bus charter form'}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsCharterExpanded((v) => !v)}
+          style={{
+            background: isCharterExpanded ? '#f1f5f9' : '#4f46e5',
+            color: isCharterExpanded ? '#334155' : '#ffffff',
+            border: '1px solid #cbd5e1',
+            borderRadius: '10px',
+            padding: '7px 12px',
+            fontSize: '11.5px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {isCharterExpanded ? 'Minimize Form ▲' : 'Maximize Form ▼'}
+        </button>
+      </div>
+
+      {isCharterExpanded && (submittedRequest ? (
         <div
           className="animate-fade-in"
           style={{
@@ -935,6 +995,47 @@ const RentalRequestScreen = () => {
                   <option key={opt} value={opt}>{opt}</option>
                 ))}
               </select>
+
+              {/* Separate Loader Vehicle Add-on + Dowry & Luggage Policy Notice */}
+              <label style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                marginTop: '10px',
+                padding: '8px 10px',
+                borderRadius: '10px',
+                background: needSeparateLoader ? '#fef3c7' : '#ffffff',
+                border: '1px solid #a7f3d0',
+                fontSize: '11.5px',
+                fontWeight: 800,
+                color: '#065f46',
+                cursor: 'pointer',
+              }}>
+                <input
+                  type="checkbox"
+                  checked={needSeparateLoader}
+                  onChange={(e) => setNeedSeparateLoader(e.target.checked)}
+                />
+                <span>
+                  🚚 Heavy Wedding Cargo? Need Separate Luggage / Tempo Loader Vehicle (Notifies fleet & loader partners in Chat)
+                </span>
+              </label>
+
+              <div style={{
+                marginTop: '8px',
+                padding: '8px 10px',
+                borderRadius: '10px',
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                fontSize: '10.5px',
+                color: '#991b1b',
+                lineHeight: 1.45,
+                fontWeight: 700,
+              }}>
+                {language === 'hi' || language === 'bho'
+                  ? '⚠️ महत्वपूर्ण सूचना: यात्री बस में केवल छोटा व्यक्तिगत सामान ले जाने की अनुमति है। भारी शादी सामान के लिए ऊपर दिए गए अलग लोडर वाहन का विकल्प चुनें। दहेज का सामान (Dowry items) सरकारी कानून के तहत सख्त वर्जित है और बस में ले जाना वर्जित है।'
+                  : '⚠️ Important Policy Notice: Passenger buses permit small travel luggage only. For heavy wedding cargo, select Separate Loader Vehicle above so nearby loader partners can assist. Note: Dowry items are strictly prohibited by Government Law and not permitted onboard.'}
+              </div>
             </div>
           </div>
 
@@ -1062,7 +1163,7 @@ const RentalRequestScreen = () => {
             <span>Start Request & Open Private Chat</span>
           </button>
         </form>
-      )}
+      ))}
 
       {/* ── ADDITIONAL MARKETPLACE & ROAD SERVICES SUPER-HUB ────────────────────────────────── */}
       <div style={{ marginTop: '32px', paddingTop: '24px', borderTop: '2px dashed #cbd5e1' }}>
@@ -1152,6 +1253,9 @@ const RentalRequestScreen = () => {
                   <div>
                     <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
                       {t(srv.titleKey, srv.defaultTitle)}
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontWeight: 800, color: srv.accent, marginTop: '2px' }}>
+                      {activeRole === 'provider' && user?.companyName ? user.companyName : (srv.companyName || 'Verified Service Partner')}
                     </div>
                     <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px', lineHeight: 1.4 }}>
                       {srv.desc}

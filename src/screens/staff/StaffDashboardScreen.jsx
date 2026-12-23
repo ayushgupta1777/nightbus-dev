@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { getActiveTrip, updateTripStatus } from '../../services/staffService';
 import api from '../../services/api';
+import { StaffHeroAnimation } from '../../components/BusRoadAnimation';
 
 const StaffDashboardScreen = () => {
   const navigate = useNavigate();
@@ -186,6 +187,9 @@ const StaffDashboardScreen = () => {
             </div>
           </div>
         </div>
+
+        {/* Crew Service & Safety 30s Role Animation */}
+        <StaffHeroAnimation crewName={user?.name || 'Crew Member'} staffRole={user?.staffRole || 'Bus Captain'} />
 
         {/* Active Trip Hero Card inside Header */}
         {activeTrip ? (

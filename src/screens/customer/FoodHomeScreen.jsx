@@ -76,6 +76,59 @@ const SEEDED_DEFAULT_BOOKINGS = [
 
 const MENU_CATEGORIES = ['All Items', 'Thalis & Combos', 'Biryani & Rice', 'Hot Chai & Snacks', 'Desserts'];
 
+const FOOD_JUNCTION_SLIDES = {
+  en: [
+    { badge: 'MP SPECIAL • INDORE / BHOPAL', title: 'Hot Indori Poha, Jalebi & Masala Chai', desc: 'Freshly steamed morning poha topped with crunchy sev, crisp jalebi & ginger kulhad chai at highway halts.', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
+    { badge: 'KASHI & NORTH EXPRESS', title: 'Banarasi Kulhad Chai, Samosa & Thali', desc: 'Authentic regional spices prepared fresh in certified dhaba kitchens with zero artificial preservatives.', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
+    { badge: 'SOUTH CORRIDOR FLAVOR', title: 'Filter Coffee, Crispy Dosa & Idli Sambar', desc: 'Aromatic South Indian filter kaapi & light tiffin meals ideal for peaceful overnight sleeper travel.', gradient: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' },
+    { badge: 'WEST EXPRESSWAY DELIGHT', title: 'Mumbai Vada Pav & Kolhapuri Misal', desc: 'Hot garlic chutney vada pav & regional highway platters delivered sealed to your sleeper berth.', gradient: 'linear-gradient(135deg, #7c2d12 0%, #ea580c 100%)' },
+  ],
+  hi: [
+    { badge: 'एमपी स्पेशल • इंदौर / भोपाल', title: 'गरमागरम इंदौरी पोहा, जलेबी और अदरक चाय', desc: 'ताज़ा भाप से बना पोहा, क्रिस्पी सेव, जलेबी और कुल्हड़ मसाला चाय सीधे आपकी सीट पर।', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
+    { badge: 'काशी व नॉर्थ फूड जंक्शन', title: 'बनारसी कुल्हड़ चाय, समोसा और शुद्ध थाली', desc: 'भारत के हर क्षेत्र का असली स्वाद — प्रमाणित हाईवे रसोई से ताज़ा और शुद्ध भोजन।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
+    { badge: 'साउथ कॉरिडोर स्पेशल', title: 'फ़िल्टर कॉफ़ी, मसाला डोसा और इडली सांभर', desc: 'हल्का, सुपाच्य और ताज़ा दक्षिण भारतीय स्वाद जो रात्रि सफ़र को आरामदायक बनाता है।', gradient: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' },
+    { badge: 'वेस्ट एक्सप्रेस स्पेशल', title: 'गरमागरम वड़ा पाव और क्षेत्रीय ढाबा व्यंजन', desc: 'हाईवे फ़ूड जंक्शन से सील्ड पैकेट में सीधे आपके बर्थ तक।', gradient: 'linear-gradient(135deg, #7c2d12 0%, #ea580c 100%)' },
+  ],
+  bho: [
+    { badge: 'फ़ूड जंक्शन स्पेशल', title: 'कुल्हड़ अदरक चाय, समोसा आ गरमागरम थाली', desc: 'देसी स्वाद के असली आनंद — साफ़ हाईवे रसोई से ताज़ा खाना सीधे राउर बर्थ पर।', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
+    { badge: 'सुबह के ताज़ा नाश्ता', title: 'पोहा, जलेबी आ फ़िल्टर कॉफ़ी', desc: 'हल्का आ बढ़िया नाश्ता जेकरा से सफर मजेदार हो जाला।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
+  ],
+};
+
+const BUS_CLEANLINESS_SLIDES = {
+  en: [
+    { badge: 'PASSENGER RESPONSIBILITY • ZERO LITTER', title: 'Keep Our Buses Clean — Use Coach Dustbins', desc: 'Enjoy your meal on board, then kindly place every empty wrapper, cup, and tray into the bus dustbin—never throw waste on the floor or out the window.', accent: '#dc2626', bg: '#fef2f2' },
+    { badge: 'RESPECT FELLOW TRAVELERS', title: 'Do Not Dirt Your Own & Next Pilgrim’s Berth', desc: 'Littering in a shared sleeper bus spoils everyone’s journey. Cleanliness is basic dignity—let us take responsibility instead of waiting to be reminded!', accent: '#b45309', bg: '#fffbeb' },
+    { badge: 'LIQUID & CURRY CARE', title: 'Seal Liquids Carefully While Bus Is Moving', desc: 'Close chai cups and curry lids properly so seats and curtains stay spotless for families and children.', accent: '#059669', bg: '#ecfdf5' },
+    { badge: 'CLEAN BHARAT • CLEAN BUSES', title: 'Leave Your Seat Cleaner Than You Found It', desc: 'Real travelers carry civic pride—keep wrappers bagged until the next dustbin halt.', accent: '#4338ca', bg: '#eef2ff' },
+  ],
+  hi: [
+    { badge: 'यात्री कर्तव्य • स्वच्छ बस मिशन', title: 'चलती बस में गंदगी बिल्कुल न फैलाएं', desc: 'सीट पर खाना ज़रूर खाएं, लेकिन खाली प्लेट, कप और रैपर ज़िम्मेदारी से बस के डस्टबिन में डालें—सीट के नीचे या बाहर न फेंकें।', accent: '#dc2626', bg: '#fef2f2' },
+    { badge: 'अपनी ज़िम्मेदारी समझें', title: 'बस को गंदा करने पर शर्म महसूस होनी चाहिए!', desc: 'यह बस सबकी है—अगले यात्री और परिवारों के लिए बर्थ को साफ़ रखना हमारी बुनियादी ज़िम्मेदारी और संस्कार है।', accent: '#b45309', bg: '#fffbeb' },
+    { badge: 'चाय व ग्रेवी सावधानी', title: 'कप और डिब्बों को ढक्कन लगाकर सुरक्षित रखें', desc: 'ताकि चादरें, पर्दे और बर्थ दाग-धब्बों से बचे रहें और पूरा सफ़र सुखद रहे।', accent: '#059669', bg: '#ecfdf5' },
+    { badge: 'स्वच्छ भारत • स्वच्छ नाइटबस', title: 'कूड़ा डस्टबिन में डालें, सफ़र को सम्मानजनक बनाएं', desc: 'सभ्य यात्री की पहचान है स्वच्छता—चंद सेकंड की सावधानी पूरी बस को साफ़ रखती है।', accent: '#4338ca', bg: '#eef2ff' },
+  ],
+  bho: [
+    { badge: 'सफ़ाई आ ज़िम्मेदारी संदेश', title: 'बस के अंदर कचरा बिल्कुल मत फेंकीं', desc: 'खाना खाए के बाद प्लेट, कप आ कागज सीधे बस के डस्टबिन में डालीं। बस गंदा कइल शर्म के बात बा—सफ़ाई से सफ़र करीं!', accent: '#dc2626', bg: '#fef2f2' },
+    { badge: 'सब यात्री के सम्मान', title: 'सीट आ परदा साफ़ रखीं', desc: 'चाय-सब्जी संभाल के राखीं ताकि आगे वाला यात्री भी साफ़ सीट पा सके।', accent: '#059669', bg: '#ecfdf5' },
+  ],
+};
+
+const VENDOR_HYGIENE_SLIDES = {
+  en: [
+    { badge: 'KITCHEN HYGIENE PRIDE', title: 'Wash Vegetables Thoroughly & Cook Fresh', desc: 'Travelers choose you because they trust your kitchen. Fresh, properly washed ingredients create lifelong repeat customers.', gradient: 'linear-gradient(135deg, #c2410c 0%, #f97316 100%)' },
+    { badge: 'SPOTLESS WORKSPACE', title: 'Keep Cooking Counters, Kettles & Utensils Clean', desc: 'Whether brewing hot chai, filter coffee, or thalis—a neat, clean kitchen guarantees passenger satisfaction and zero complaints.', gradient: 'linear-gradient(135deg, #b45309 0%, #eab308 100%)' },
+    { badge: 'SAFE PACKAGING = TRUST', title: 'Pack Hot Meals in Clean Food-Grade Boxes', desc: 'Leak-proof trays, tissues, and neat sealing assure travelers that their food came from a hygienic, top-class restaurant.', gradient: 'linear-gradient(135deg, #be123c 0%, #f43f5e 100%)' },
+    { badge: '5-STAR SERVICE HONESTY', title: 'Clean Kitchen, Warm Smile, Higher Revenue', desc: 'Honest food quality earns top ratings across NightBus corridors and multiplies your daily berth orders.', gradient: 'linear-gradient(135deg, #047857 0%, #10b981 100%)' },
+  ],
+  hi: [
+    { badge: 'रसोई स्वच्छता सम्मान', title: 'ताज़ी व धुली हुई सब्ज़ियों से ही भोजन बनाएं', desc: 'यात्री आपके भरोसे खाना मंगाते हैं—साफ़ व ताज़ी सामग्री से ग्राहक संतुष्ट रहते हैं और बार-बार ऑर्डर करते हैं।', gradient: 'linear-gradient(135deg, #c2410c 0%, #f97316 100%)' },
+    { badge: 'नीट-एंड-क्लीन किचन', title: 'चाय-कॉफ़ी के बर्तन और रसोई को चमकाकर रखें', desc: 'साफ़-सुथरी रसोई देखकर ग्राहक निश्चिंत रहता है कि उसका भोजन सबसे अच्छी और शुद्ध जगह से आ रहा है।', gradient: 'linear-gradient(135deg, #b45309 0%, #eab308 100%)' },
+    { badge: 'सुरक्षित व साफ़ पैकिंग', title: 'गरम भोजन को लीक-प्रूफ़ स्वच्छ बॉक्स में भेजें', desc: 'सलीकेदार पैकिंग और चम्मच-नैपकिन आपके ढाबे/रेस्टोरेंट की प्रोफेशनल पहचान बनाती है।', gradient: 'linear-gradient(135deg, #be123c 0%, #f43f5e 100%)' },
+    { badge: 'बढ़िया सेवा • ज़्यादा कमाई', title: 'अच्छा स्वाद और स्वच्छता ही असली पूंजी है', desc: 'यात्रियों को श्रेष्ठ सेवा दें—आपकी रेटिंग और दैनिक ऑर्डर अपने आप बढ़ेंगे।', gradient: 'linear-gradient(135deg, #047857 0%, #10b981 100%)' },
+  ],
+};
+
 const HIGHWAY_MENU = [
   { 
     id: 'f1', 
@@ -196,7 +249,19 @@ const FoodHomeScreen = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { activeRole } = useSelector((state) => state.auth);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const [junctionSlideIdx, setJunctionSlideIdx] = useState(0);
+  const [cleanSlideIdx, setCleanSlideIdx] = useState(0);
+  const [vendorSlideIdx, setVendorSlideIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setJunctionSlideIdx((i) => i + 1);
+      setCleanSlideIdx((i) => i + 1);
+      setVendorSlideIdx((i) => i + 1);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, []);
   const isVendorDefault = activeRole === 'vendor';
   const [vendorView, setVendorView] = useState(isVendorDefault);
 
@@ -607,8 +672,153 @@ const FoodHomeScreen = () => {
                 </div>
               </div>
             ))}
+
+            {/* Vendor Kitchen Hygiene & Customer Trust Motivation Slider */}
+            {(() => {
+              const vSlides = VENDOR_HYGIENE_SLIDES[language] || VENDOR_HYGIENE_SLIDES[language === 'bho' || language === 'mr' ? 'hi' : 'en'] || VENDOR_HYGIENE_SLIDES.en;
+              const activeV = vSlides[vendorSlideIdx % vSlides.length];
+              return (
+                <div style={{
+                  background: activeV.gradient,
+                  borderRadius: '16px',
+                  padding: '16px',
+                  color: '#ffffff',
+                  marginTop: '4px',
+                  boxShadow: '0 8px 20px rgba(234, 88, 12, 0.22)',
+                }}>
+                  <span style={{ fontSize: '9.5px', fontWeight: 900, background: 'rgba(255,255,255,0.22)', padding: '3px 9px', borderRadius: '99px' }}>
+                    {activeV.badge}
+                  </span>
+                  <div style={{ fontSize: '15px', fontWeight: 900, margin: '8px 0 4px' }}>{activeV.title}</div>
+                  <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.45 }}>{activeV.desc}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                      {vSlides.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setVendorSlideIdx(idx)}
+                          style={{
+                            width: idx === vendorSlideIdx % vSlides.length ? '18px' : '7px',
+                            height: '7px',
+                            borderRadius: '99px',
+                            border: 'none',
+                            background: idx === vendorSlideIdx % vSlides.length ? '#ffffff' : 'rgba(255,255,255,0.45)',
+                            cursor: 'pointer',
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setVendorSlideIdx((i) => i + 1)}
+                      style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#ffffff', borderRadius: '8px', padding: '4px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      Next →
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
+
+        {/* ── SLIDER 1 & 2 ABOVE DELIVERY & MENU (Indian Food Junction + Clean Bus Pride) ── */}
+        {(() => {
+          const jSlides = FOOD_JUNCTION_SLIDES[language] || FOOD_JUNCTION_SLIDES[language === 'mr' ? 'hi' : 'en'] || FOOD_JUNCTION_SLIDES.en;
+          const activeJ = jSlides[junctionSlideIdx % jSlides.length];
+          const cSlides = BUS_CLEANLINESS_SLIDES[language] || BUS_CLEANLINESS_SLIDES[language === 'mr' ? 'hi' : 'en'] || BUS_CLEANLINESS_SLIDES.en;
+          const activeC = cSlides[cleanSlideIdx % cSlides.length];
+
+          return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {/* Indian Regional Food Junction Slider */}
+              <div style={{
+                background: activeJ.gradient,
+                borderRadius: '18px',
+                padding: '15px 16px',
+                color: '#ffffff',
+                boxShadow: '0 8px 18px rgba(180, 83, 9, 0.22)',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '9.5px', fontWeight: 900, background: 'rgba(255,255,255,0.22)', padding: '3px 8px', borderRadius: '99px' }}>
+                    🍛 {activeJ.badge}
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, opacity: 0.9 }}>NightBus Food Junction</span>
+                </div>
+                <div style={{ fontSize: '15.5px', fontWeight: 900, margin: '8px 0 3px' }}>{activeJ.title}</div>
+                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.4 }}>{activeJ.desc}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    {jSlides.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setJunctionSlideIdx(idx)}
+                        style={{
+                          width: idx === junctionSlideIdx % jSlides.length ? '18px' : '7px',
+                          height: '7px',
+                          borderRadius: '99px',
+                          border: 'none',
+                          background: idx === junctionSlideIdx % jSlides.length ? '#ffffff' : 'rgba(255,255,255,0.4)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setJunctionSlideIdx((i) => i + 1)}
+                    style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#ffffff', borderRadius: '8px', padding: '4px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Next Flavor →
+                  </button>
+                </div>
+              </div>
+
+              {/* Clean Bus / Zero-Littering Motivation Slider */}
+              <div style={{
+                backgroundColor: activeC.bg,
+                border: `1.5px solid ${activeC.accent}`,
+                borderRadius: '16px',
+                padding: '13px 15px',
+                boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)',
+              }}>
+                <span style={{ fontSize: '9.5px', fontWeight: 900, color: '#ffffff', backgroundColor: activeC.accent, padding: '2px 8px', borderRadius: '99px' }}>
+                  🗑️ {activeC.badge}
+                </span>
+                <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#0f172a', margin: '7px 0 3px' }}>{activeC.title}</div>
+                <div style={{ fontSize: '12px', color: '#334155', lineHeight: 1.45, fontWeight: 600 }}>{activeC.desc}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    {cSlides.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setCleanSlideIdx(idx)}
+                        style={{
+                          width: idx === cleanSlideIdx % cSlides.length ? '18px' : '7px',
+                          height: '7px',
+                          borderRadius: '99px',
+                          border: 'none',
+                          background: idx === cleanSlideIdx % cSlides.length ? activeC.accent : '#cbd5e1',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCleanSlideIdx((i) => i + 1)}
+                    style={{ background: '#ffffff', border: `1px solid ${activeC.accent}`, color: activeC.accent, borderRadius: '8px', padding: '3px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Next Pledge →
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ── HIGHWAY HALT REST STOP BANNER (Clean High-Contrast) ────────────── */}
         <div style={{

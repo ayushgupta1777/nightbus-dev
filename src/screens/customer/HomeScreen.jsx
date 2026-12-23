@@ -1158,7 +1158,22 @@ const HomeScreen = () => {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '16px 16px 130px' }}>
 
         {/* Animated NightBus Expressway Strip */}
-        <NightBusHighwayStrip variant="night" durationSec={2.1} label="NIGHT BUS • EXPRESSWAY LIVE" />
+        <NightBusHighwayStrip
+          variant="night"
+          durationSec={3.0}
+          label={
+            firstName && firstName !== t('home.travelerFallback', 'Traveler')
+              ? `${firstName.toUpperCase()} IS TRAVELLING • LIVE MOTION`
+              : 'NIGHT BUS • EXPRESSWAY LIVE'
+          }
+          routeAd={(() => {
+            try {
+              return localStorage.getItem('nightbus_admin_highway_ad') || 'Bhopal ➔ Ujjain • NightBus Food Junction';
+            } catch {
+              return 'NightBus Food Junction • Live Highway';
+            }
+          })()}
+        />
 
         {/* Emergency SOS 3-Second Press & Hold Safety Panel (For Seniors, Women & All Passengers) */}
         <div

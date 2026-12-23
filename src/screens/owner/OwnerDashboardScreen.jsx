@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useLanguage } from '../../context/LanguageContext';
 import api from '../../services/api';
 import { getOwnerDashboard } from '../../services/ownerService';
 import {
@@ -51,9 +52,31 @@ const SEEDED_PAYOUT_REQUESTS = [
   { _id: 'pay_req_03', ownerName: 'Amit Patel', companyName: 'Madhya Bharat Syndicate', amount: 8950, bankDetails: 'SBI A/C •••• 8821', status: 'paid', createdAt: new Date(Date.now() - 86400000).toISOString() },
 ];
 
+const OWNER_SAFETY_SLIDES = {
+  en: [
+    { badge: 'TIMELY INSURANCE • ZERO RISK', title: 'Keep Coach Insurance Renewed On Time', desc: 'Active comprehensive insurance protects every pilgrim, driver, and your fleet business 24×7 without highway halts or legal trouble.', gradient: 'linear-gradient(135deg, #065f46 0%, #059669 100%)' },
+    { badge: 'PERMIT & FITNESS VERIFIED', title: 'Carry Valid Permits & Fitness Certificates', desc: 'Complete RTO documents and valid All-India/State permits ensure zero checkpost delays and earn honest long-term trust.', gradient: 'linear-gradient(135deg, #1e3a8a 0%, #4338ca 100%)' },
+    { badge: 'CLEAN & DUST-FREE COACHES', title: 'Fresh Linen, Sanitized Berths & Clean Floors', desc: 'Passengers remember a spotless, dust-free coach—cleanliness boosts 5-star ratings and repeat family bookings.', gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 100%)' },
+    { badge: 'HONEST SERVICE & RESPECT', title: 'Earn Ethically, Serve Passengers Like Family', desc: 'Transparent fares, polite staff, and zero shortcuts bring sustained blessings, higher occupancy, and proud reputation.', gradient: 'linear-gradient(135deg, #581c87 0%, #9333ea 100%)' },
+  ],
+  hi: [
+    { badge: 'समय पर बीमा • सुरक्षित सफ़र', title: 'बस का बीमा हमेशा समय से रिन्यू करवाएं', desc: 'सक्रिय बीमा हर यात्री, ड्राइवर और आपके व्यवसाय की सुरक्षा करता है ताकि सफ़र में किसी भी यात्री को परेशानी न हो।', gradient: 'linear-gradient(135deg, #065f46 0%, #059669 100%)' },
+    { badge: 'परमिट व फिटनेस प्रमाणित', title: 'वैध परमिट और फिटनेस कागज़ साथ रखें', desc: 'पूर्ण दस्तावेज़ और वैध परमिट होने से रास्ते में कोई रुकावट नहीं आती और ईमानदार व्यापार बढ़ता है।', gradient: 'linear-gradient(135deg, #1e3a8a 0%, #4338ca 100%)' },
+    { badge: 'साफ़-सुथरी और धूल-मुक्त बस', title: 'बस को हमेशा नीट-एंड-क्लीन और स्वच्छ रखें', desc: 'धूल-रहित साफ़ सीटें और ताज़ा माहौल यात्रियों को खुश करता है और आपकी 5-स्टार रेटिंग बढ़ाता है।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 100%)' },
+    { badge: 'ईमानदार कमाई • उत्तम सेवा', title: 'ईमानदारी से कमाएं और यात्रियों को श्रेष्ठ सेवा दें', desc: 'सही बर्ताव और सुरक्षित सफ़र से यात्री बार-बार आपकी ही बस चुनते हैं।', gradient: 'linear-gradient(135deg, #581c87 0%, #9333ea 100%)' },
+  ],
+  bho: [
+    { badge: 'समय पर बीमा • पूरा सुरक्षा', title: 'बस के बीमा हमेशा समय से करा के रखीं', desc: 'सही बीमा से हर यात्री, ड्राइवर आ राउर कारोबार सुरक्षित रहेला आ सफ़र में कवनो परेशानी ना होखेला।', gradient: 'linear-gradient(135deg, #065f46 0%, #059669 100%)' },
+    { badge: 'परमिट आ फिटनेस तैयार रखीं', title: 'परमिट आ फिटनेस कागज़ हमेशा पक्का रखीं', desc: 'सही कागज़ रहे से रास्ता में कवनो दिक्कत ना आवेला आ ईमानदार कमाई बढ़ेला।', gradient: 'linear-gradient(135deg, #1e3a8a 0%, #4338ca 100%)' },
+    { badge: 'साफ़-सुथरा आ चकाचक बस', title: 'बस के धूल-गंदगी से बचा के साफ़ रखीं', desc: 'साफ़ बर्थ आ ताज़ा माहौल से यात्री खुश होके दोबारा राउर बस में सफ़र करेलन।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 100%)' },
+  ],
+};
+
 const OwnerDashboardScreen = () => {
   const navigate = useNavigate();
+  const { t, language, setLanguage, supportedLanguages } = useLanguage();
   const { user, activeRole } = useSelector((state) => state.auth);
+  const [ownerSlideIdx, setOwnerSlideIdx] = useState(0);
   const reduxBookings = useSelector((state) => state.booking.bookings) || [];
   const isAdmin = activeRole === 'admin' || user?.role === 'admin';
 
@@ -1154,14 +1177,36 @@ const OwnerDashboardScreen = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '8px' }}>
           <div>
             <div style={{ fontSize: '11px', color: '#ffedd5', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              {ownerCompanyName ? `${ownerCompanyName} • Fleet Cockpit` : 'Saffron Fleet Operations Cockpit'}
+              {ownerCompanyName ? `${ownerCompanyName} • ${t('owner.cockpit', 'Fleet Operations Cockpit')}` : t('owner.cockpit', 'Saffron Fleet Operations Cockpit')}
             </div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
               {ownerCompanyName || user?.name || 'Bus Operator'} 👋
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <select
+              aria-label="Owner Dashboard Language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                border: '1px solid rgba(255, 255, 255, 0.4)',
+                borderRadius: '18px',
+                padding: '4px 8px',
+                fontSize: '11px',
+                fontWeight: 800,
+                color: '#ffffff',
+                cursor: 'pointer',
+              }}
+            >
+              {supportedLanguages.map((lang) => (
+                <option key={lang.code} value={lang.code} style={{ color: '#0f172a' }}>
+                  🌐 {lang.short}
+                </option>
+              ))}
+            </select>
+
             <button
               type="button"
               onClick={() => {
@@ -1184,7 +1229,7 @@ const OwnerDashboardScreen = () => {
               }}
             >
               <Settings size={13} />
-              <span>Settings</span>
+              <span>{t('owner.settings', 'Settings')}</span>
             </button>
 
             <div style={{
@@ -1200,7 +1245,7 @@ const OwnerDashboardScreen = () => {
               gap: '4px',
             }}>
               <ShieldCheck size={13} />
-              <span>Verified</span>
+              <span>{t('owner.verified', 'Verified')}</span>
             </div>
           </div>
         </div>
@@ -1227,7 +1272,7 @@ const OwnerDashboardScreen = () => {
         }}>
           <div>
             <div style={{ fontSize: '11px', color: '#ffedd5', fontWeight: 700 }}>
-              TODAY'S FLEET REVENUE
+              {t('owner.todayRevenue', "TODAY'S FLEET REVENUE")}
             </div>
             <div style={{ fontSize: '22px', fontWeight: 900, color: '#ffffff', marginTop: '2px' }}>
               ₹{displayTodayEarnings.toLocaleString()}
@@ -1253,7 +1298,7 @@ const OwnerDashboardScreen = () => {
       {/* ── Quick Actions Grid ─────────────────────────────────────────── */}
       <div style={{ padding: '20px 16px 0' }}>
         <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#7c2d12', margin: '0 0 12px' }}>
-          Operations Control Center
+          {t('owner.opsCenter', 'Operations Control Center')}
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           
@@ -1283,9 +1328,9 @@ const OwnerDashboardScreen = () => {
             }}>
               <Bus size={22} />
             </div>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>Manage Fleet</div>
+            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{t('owner.manageFleet', 'Manage Fleet')}</div>
             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-              {stats.totalBuses} Coaches, Berths & Layouts
+              {stats.totalBuses} • {t('owner.manageFleetSub', 'Coaches, Berths & Layouts')}
             </div>
           </div>
 
@@ -1315,9 +1360,9 @@ const OwnerDashboardScreen = () => {
             }}>
               <MapPin size={22} />
             </div>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>Route Builder</div>
+            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{t('owner.routeBuilder', 'Route Builder')}</div>
             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-              Stops, Fares & Night Timetables
+              {t('owner.routeBuilderSub', 'Stops, Fares & Night Timetables')}
             </div>
           </div>
 
@@ -1347,9 +1392,9 @@ const OwnerDashboardScreen = () => {
             }}>
               <Sparkles size={22} />
             </div>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>Yatra Tours 🛕</div>
+            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{t('owner.yatraTours', 'Yatra Tours 🛕')}</div>
             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-              Publish Pilgrimages & Manifests
+              {t('owner.yatraToursSub', 'Publish Pilgrimages & Manifests')}
             </div>
           </div>
 
@@ -1379,9 +1424,9 @@ const OwnerDashboardScreen = () => {
             }}>
               <Wallet size={22} />
             </div>
-            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>Payouts & Wallet</div>
+            <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{t('owner.payoutsWallet', 'Payouts & Wallet')}</div>
             <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-              ₹{stats.monthEarnings.toLocaleString()} Settled
+              ₹{stats.monthEarnings.toLocaleString()} {t('owner.payoutsWalletSub', 'Settled')}
             </div>
           </div>
 
@@ -1399,7 +1444,7 @@ const OwnerDashboardScreen = () => {
             boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
           }}>
             <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>
-              ACTIVE ON ROAD
+              {t('owner.activeOnRoad', 'ACTIVE ON ROAD')}
             </div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
               {stats.activeBuses} <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>/ {stats.totalBuses}</span>
@@ -1417,29 +1462,29 @@ const OwnerDashboardScreen = () => {
             boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
           }}>
             <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>
-              BERTH OCCUPANCY
+              {t('owner.berthOccupancy', 'BERTH OCCUPANCY')}
             </div>
             <div style={{ fontSize: '20px', fontWeight: 900, color: '#0f172a', marginTop: '4px' }}>
               {stats.occupancyRate}
             </div>
             <div style={{ fontSize: '10px', color: '#ea580c', fontWeight: 800, marginTop: '2px' }}>
-              {stats.todayBookings} Berths Reserved
+              {stats.todayBookings} {t('owner.berthsReserved', 'Berths Reserved')}
             </div>
           </div>
         </div>
       </div>
 
       {/* ── Live Fleet Tracking List ────────────────────────────────────── */}
-      <div style={{ padding: '24px 16px 100px' }}>
+      <div style={{ padding: '24px 16px 20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
           <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#7c2d12', margin: 0 }}>
-            Active Fleet Status
+            {t('owner.activeFleetStatus', 'Active Fleet Status')}
           </h2>
           <button
             onClick={() => navigate('/owner/buses')}
             style={{ background: 'none', border: 'none', color: '#ea580c', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
-            All Buses →
+            {t('owner.allBuses', 'All Buses →')}
           </button>
         </div>
 
@@ -1503,6 +1548,87 @@ const OwnerDashboardScreen = () => {
           ))}
         </div>
       </div>
+
+      {/* ── Full-Width Owner Safety, Insurance, Permit & Cleanliness Pride Carousel ── */}
+      {(() => {
+        const slides = OWNER_SAFETY_SLIDES[language] || OWNER_SAFETY_SLIDES[language === 'mr' ? 'hi' : 'en'] || OWNER_SAFETY_SLIDES.en;
+        const activeSlide = slides[ownerSlideIdx % slides.length];
+        return (
+          <div style={{ padding: '4px 16px 105px' }}>
+            <div style={{ marginBottom: '10px' }}>
+              <div style={{ fontSize: '15px', fontWeight: 900, color: '#7c2d12' }}>
+                🛡️ {t('owner.safetyBannerTitle', 'Owner Safety, Legal Compliance & Service Pride')}
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                {t('owner.safetyBannerSub', 'Trusted fleets earn repeat passengers and honest sustainable growth.')}
+              </div>
+            </div>
+
+            <div
+              style={{
+                background: activeSlide.gradient,
+                borderRadius: '22px',
+                padding: '22px 18px',
+                color: '#ffffff',
+                minHeight: '165px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                boxShadow: '0 12px 26px rgba(15, 23, 42, 0.22)',
+              }}
+            >
+              <div>
+                <span style={{ fontSize: '10px', fontWeight: 900, background: 'rgba(255,255,255,0.2)', padding: '4px 10px', borderRadius: '99px', letterSpacing: '0.5px' }}>
+                  {activeSlide.badge}
+                </span>
+                <h3 style={{ margin: '12px 0 6px', fontSize: '18px', fontWeight: 900, color: '#ffffff', lineHeight: 1.25 }}>
+                  {activeSlide.title}
+                </h3>
+                <p style={{ margin: 0, fontSize: '13px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.5 }}>
+                  {activeSlide.desc}
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  {slides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setOwnerSlideIdx(idx)}
+                      style={{
+                        width: idx === ownerSlideIdx % slides.length ? '22px' : '8px',
+                        height: '8px',
+                        borderRadius: '99px',
+                        border: 'none',
+                        background: idx === ownerSlideIdx % slides.length ? '#ffffff' : 'rgba(255,255,255,0.4)',
+                        cursor: 'pointer',
+                        transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOwnerSlideIdx((i) => (i + 1) % slides.length)}
+                  style={{
+                    background: 'rgba(255,255,255,0.2)',
+                    border: '1px solid rgba(255,255,255,0.35)',
+                    color: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '5px 12px',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Next Slide →
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Owner Company & Fleet Settings Modal ───────────────────────── */}
       {showFleetSettingsModal && (

@@ -747,6 +747,42 @@ const DeveloperDashboardScreen = () => {
             </div>
           </div>
 
+          {/* Admin Animated Highway Route Ticker Banner */}
+          <div className="glass-panel" style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+              <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                🛣️ Live Highway Animation Route / Ad Ticker (Customer Home Strip)
+              </span>
+              <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                Shown live inside the 36s moving coach animation
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="form-input"
+                style={{ flex: 1, minWidth: '220px' }}
+                defaultValue={(() => {
+                  try { return localStorage.getItem('nightbus_admin_highway_ad') || 'Bhopal ➔ Ujjain • NightBus Food Junction'; } catch { return ''; }
+                })()}
+                id="admin-highway-ad-input"
+                placeholder="e.g. Katni ➔ Kashi Vishwanath • Ganga Bridge Express"
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  const el = document.getElementById('admin-highway-ad-input');
+                  const val = el?.value?.trim() || 'NightBus Express Corridor';
+                  try { localStorage.setItem('nightbus_admin_highway_ad', val); } catch {}
+                  setCmsBannerMsg(`Highway Animation Route updated to "${val}"!`);
+                }}
+              >
+                Save Live Route Ad
+              </button>
+            </div>
+          </div>
+
           {/* Add New Admin-Controlled Slide Form */}
           <form onSubmit={handleAddCmsSlide} className="glass-panel" style={{ padding: '20px' }}>
             <h3 style={{ fontSize: '1.05rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
