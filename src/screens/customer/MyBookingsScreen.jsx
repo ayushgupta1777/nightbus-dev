@@ -502,7 +502,18 @@ const MyBookingsScreen = () => {
       } else {
         if (isFullCancel) {
           try {
-            await cancelBooking(cancelId, refundPayload.cancellationReason);
+            const cancelRes = await cancelBooking(cancelId, refundPayload.cancellationReason);
+            if (cancelRes?.success) {
+              if (typeof cancelRes.refundAmount === 'number') refundPayload.refundAmount = cancelRes.refundAmount;
+              if (typeof cancelRes.cancellationFee === 'number') refundPayload.cancellationFee = cancelRes.cancellationFee;
+              if (typeof cancelRes.refundPercent === 'number') refundPayload.refundPercent = cancelRes.refundPercent;
+              if (cancelRes.policyName) refundPayload.cancelledPolicyName = cancelRes.policyName;
+              if (cancelRes.refundStatus) refundPayload.refundStatus = cancelRes.refundStatus;
+              if (cancelRes.refundMethod) refundPayload.refundMethod = cancelRes.refundMethod;
+              if (cancelRes.razorpayRefundId) refundPayload.razorpayRefundId = cancelRes.razorpayRefundId;
+              if (cancelRes.bankTransactionId) refundPayload.bankReferenceNumber = cancelRes.bankTransactionId;
+              if (cancelRes.estimatedSettlementText) refundPayload.estimatedSettlementText = cancelRes.estimatedSettlementText;
+            }
           } catch (err) {}
         }
         dispatch(cancelLocalBusBooking(refundPayload));

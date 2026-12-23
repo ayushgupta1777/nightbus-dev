@@ -2,8 +2,9 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { addBooking, clearBooking } from '../../store/slices/bookingSlice';
+import { addBooking } from '../../store/slices/bookingSlice';
 import { createBooking, createRazorpayOrder, verifyRazorpayPayment } from '../../services/bookingService';
+import { hasLiveBackendToken } from '../../services/api';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import { RAZORPAY_KEY_ID } from '../../config';
@@ -78,6 +79,49 @@ const BookingConfirmationScreen = () => {
     } catch (e) {}
   };
 
+  const buildServerBookingData = (activePolicy, method) => {
+    const resolvedBusId = bus?._id;
+    const resolvedRouteId = bus?.routeId?._id || bus?.routeId || details?.routeId;
+    const isValidBusMongo = /^[0-9a-fA-F]{24}$/.test(String(resolvedBusId || '')) && /^[0-9a-fA-F]{24}$/.test(String(resolvedRouteId || ''));
+    if (!isValidBusMongo) return null;
+
+    const seatList = Array.isArray(seats) && seats.length > 0 ? seats : [{ number: 'L1', price: pricing.baseFare || pricing.total }];
+    const perSeatTotal = Math.round((Number(pricing.total || 0)) / seatList.length);
+    const perSeatFee = Math.round((Number(pricing.gst || 0)) / seatList.length);
+
+    return {
+      segments: seatList.map((seat, idx) => {
+        const pax = passengers?.[idx] || passengers?.[0] || {};
+        return {
+          busId: resolvedBusId,
+          routeId: resolvedRouteId,
+          fromStop: { name: from || 'Origin' },
+          toStop: { name: to || 'Destination' },
+          seatNumber: String(seat.number || seat),
+          travelDate: date,
+          departureTime: bus?.departureTime || '21:30',
+          arrivalTime: bus?.arrivalTime || '06:00',
+          price: Number(seat.price || Math.max(0, perSeatTotal - perSeatFee)),
+          platformFee: perSeatFee,
+          totalAmount: perSeatTotal,
+          passengerDetails: {
+            name: pax.name || user?.name || 'Passenger',
+            age: Number(pax.age || 25),
+            gender: ['male', 'female', 'other'].includes(String(pax.gender || '').toLowerCase())
+              ? String(pax.gender).toLowerCase()
+              : 'male',
+            phone: contact?.phone || user?.phone || undefined,
+          },
+        };
+      }),
+      totalAmount: Number(pricing.total || 0),
+      platformFee: Number(pricing.gst || 0),
+      taxes: 0,
+      paymentMethod: method === 'wallet' ? 'wallet' : 'razorpay',
+      cancellationPolicyId: activePolicy?.id || 'pol_flex_standard',
+    };
+  };
+
   const finalizeBooking = async (paymentRefId, method, razorpayResponse = null) => {
     const activePolicy = getPolicyForEntity(bus, false);
     const pnrNumber = 'NB' + Math.floor(10000000 + Math.random() * 90000000);
@@ -99,33 +143,56 @@ const BookingConfirmationScreen = () => {
       contact,
       amount: pricing.total,
       paymentStatus: 'paid',
-      paymentMethod: method,
+      paymentMethod: method === 'wallet' ? 'wallet' : 'razorpay',
       paymentId: paymentRefId,
+      razorpayPaymentId: razorpayResponse?.razorpay_payment_id || (String(paymentRefId || '').startsWith('pay_') ? paymentRefId : undefined),
+      razorpayOrderId: razorpayResponse?.razorpay_order_id,
       cancellationPolicyId: activePolicy.id,
       cancellationPolicy: activePolicy,
       status: 'confirmed',
       createdAt: new Date().toISOString(),
     };
 
+    const serverBookingData = buildServerBookingData(activePolicy, method);
+
     try {
-      // 1. Try to verify signature with backend if Razorpay returned signature
-      if (razorpayResponse && razorpayResponse.razorpay_signature) {
+      let createdJourney = null;
+      // 1. Verify signature with backend (creates Journey + Payment atomically if serverBookingData valid)
+      if (hasLiveBackendToken() && razorpayResponse?.razorpay_signature && serverBookingData) {
         try {
-          await verifyRazorpayPayment({
+          const verifyRes = await verifyRazorpayPayment({
             razorpay_order_id: razorpayResponse.razorpay_order_id,
             razorpay_payment_id: razorpayResponse.razorpay_payment_id,
             razorpay_signature: razorpayResponse.razorpay_signature,
-            bookingData: bookingPayload,
+            bookingData: serverBookingData,
           });
+          if (verifyRes?.journey?._id) {
+            createdJourney = verifyRes.journey;
+          }
         } catch (verifyErr) {
           console.warn('Backend payment verification note:', verifyErr);
         }
       }
 
-      // 2. Call backend createBooking
-      const res = await createBooking(bookingPayload);
-      if (res && res.booking) {
-        bookingPayload._id = res.booking._id;
+      // 2. Otherwise create booking via /api/bookings when backed by real Mongo bus + route
+      if (!createdJourney && hasLiveBackendToken() && serverBookingData) {
+        const res = await createBooking({
+          ...serverBookingData,
+          paymentDetails: razorpayResponse?.razorpay_payment_id
+            ? {
+                razorpay_payment_id: razorpayResponse.razorpay_payment_id,
+                razorpay_order_id: razorpayResponse.razorpay_order_id || 'DIRECT_RZP',
+              }
+            : undefined,
+        });
+        if (res?.journey?._id || res?.booking?._id) {
+          createdJourney = res.journey || res.booking;
+        }
+      }
+
+      if (createdJourney?._id) {
+        bookingPayload._id = createdJourney._id;
+        bookingPayload.pnr = createdJourney.bookingRef || `BK${String(createdJourney._id).slice(-6).toUpperCase()}`;
       }
     } catch (e) {
       console.warn('Backend booking sync saved in state for testing:', e);
@@ -174,12 +241,13 @@ const BookingConfirmationScreen = () => {
     }
 
     let orderData = null;
+    const serverBookingData = buildServerBookingData(getPolicyForEntity(bus, false), 'razorpay');
     try {
       // 2. Call live backend to create a Razorpay Order
       const res = await createRazorpayOrder({
         amount: pricing.total,
         currency: 'INR',
-        bookingData: {
+        bookingData: serverBookingData || {
           busId: bus._id || 'bus_demo_101',
           from,
           to,

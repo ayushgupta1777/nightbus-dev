@@ -1397,7 +1397,7 @@ const YatraDetailsScreen = () => {
                     <CreditCard size={18} color="#4f46e5" />
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>Razorpay Online Gateway</div>
-                      <div style={{ fontSize: '11px', color: '#64748b' }}>UPI, Cards, NetBanking (Test Key Active)</div>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>UPI, Cards, NetBanking • Auto-Refund Protected</div>
                     </div>
                   </div>
                   <input type="radio" checked={paymentMethod === 'online'} readOnly style={{ accentColor: '#4f46e5' }} />

@@ -22,7 +22,7 @@ export const BASE_URL = getActiveBaseUrl();
 export const API_URL = `${BASE_URL}/api`;
 export const SOCKET_URL = BASE_URL;
 
-export const RAZORPAY_KEY_ID = 'rzp_test_T5N8IfOrVbQHGH';
+export const RAZORPAY_KEY_ID = 'rzp_live_UFb6BeIiq6psvx';
 
 export const CONFIG = {
   PROD_URL,

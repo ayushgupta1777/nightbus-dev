@@ -47,6 +47,7 @@ const BookingDetailsScreen = () => {
   };
 
   const [status, setStatus] = useState(ticketData.status || 'confirmed');
+  const [refundMeta, setRefundMeta] = useState({});
   const [cancelling, setCancelling] = useState(false);
   const [msg, setMsg] = useState('');
   const activePolicy = getPolicyForEntity(ticketData, false);
@@ -73,9 +74,22 @@ const BookingDetailsScreen = () => {
 
     setCancelling(true);
     try {
-      await cancelBooking(ticketData.pnr, 'User requested cancellation');
+      const cancelTargetId = ticketData._id || ticketData.pnr;
+      const cancelRes = await cancelBooking(cancelTargetId, 'User requested cancellation');
       setStatus('cancelled');
-      setMsg(`Booking cancelled under ${activePolicy.name}. Refund ₹${refundBreakdown.refundAmount} (${refundBreakdown.refundPercent}%) initiated.`);
+      if (cancelRes?.success) {
+        setRefundMeta({
+          refundAmount: cancelRes.refundAmount ?? refundBreakdown.refundAmount,
+          refundPercent: cancelRes.refundPercent ?? refundBreakdown.refundPercent,
+          refundStatus: cancelRes.refundStatus,
+          refundMethod: cancelRes.refundMethod,
+          razorpayRefundId: cancelRes.razorpayRefundId,
+          bankReferenceNumber: cancelRes.bankTransactionId,
+        });
+        setMsg(cancelRes.message || `Booking cancelled under ${activePolicy.name}. Refund ₹${refundBreakdown.refundAmount} initiated.`);
+      } else {
+        setMsg(`Booking cancelled under ${activePolicy.name}. Refund ₹${refundBreakdown.refundAmount} (${refundBreakdown.refundPercent}%) initiated.`);
+      }
     } catch {
       setStatus('cancelled');
       setMsg(`Booking marked as cancelled under ${activePolicy.name}. Estimated refund ₹${refundBreakdown.refundAmount}.`);
@@ -244,9 +258,10 @@ const BookingDetailsScreen = () => {
                 dark
                 booking={{
                   ...ticketData,
+                  ...refundMeta,
                   status,
-                  refundAmount: ticketData.refundAmount ?? refundBreakdown.refundAmount,
-                  refundPercent: ticketData.refundPercent ?? refundBreakdown.refundPercent,
+                  refundAmount: refundMeta.refundAmount ?? ticketData.refundAmount ?? refundBreakdown.refundAmount,
+                  refundPercent: refundMeta.refundPercent ?? ticketData.refundPercent ?? refundBreakdown.refundPercent,
                 }}
                 bookingType="bus"
               />
