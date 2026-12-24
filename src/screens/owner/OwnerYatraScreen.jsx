@@ -631,7 +631,7 @@ const OwnerYatraScreen = () => {
         confirmationMode: newTour.confirmationMode || 'auto',
         startDate: newTour.startDate,
         endDate: newTour.endDate,
-        pricePerPerson: Math.max(100, Number(newTour.pricePerPerson) || 9500),
+        pricePerPerson: Math.max(1, Number(newTour.pricePerPerson) || 9500),
         totalSeats: Math.max(20, Math.min(48, Number(newTour.totalSeats) || 40)),
         status: 'active',
         contactPhone: newTour.contactPhone || '8765432109',
@@ -1657,6 +1657,7 @@ const OwnerYatraScreen = () => {
                   </label>
                   <input
                     type="number"
+                    min="1"
                     value={newTour.pricePerPerson}
                     onChange={(e) => setNewTour({ ...newTour, pricePerPerson: e.target.value })}
                     style={{
