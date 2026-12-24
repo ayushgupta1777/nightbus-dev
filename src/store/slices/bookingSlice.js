@@ -24,14 +24,24 @@ const saveStoredList = (key, list) => {
   }
 };
 
+const getCanonicalBookingKeys = (item) => {
+  if (!item) return [];
+  const keys = [];
+  if (item._id) keys.push(`id:${item._id}`);
+  if (item.id && item.id !== item._id) keys.push(`id:${item.id}`);
+  if (item.pnr) keys.push(`pnr:${item.pnr}`);
+  if (item.bookingRef) keys.push(`ref:${item.bookingRef}`);
+  return keys;
+};
+
 const dedupeBookings = (list) => {
   const seen = new Set();
   return list.filter((item) => {
     if (!item) return false;
-    const key = item.pnr || item._id || item.bookingRef;
-    if (!key) return true;
-    if (seen.has(key)) return false;
-    seen.add(key);
+    const keys = getCanonicalBookingKeys(item);
+    if (keys.length === 0) return true;
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
     return true;
   });
 };
@@ -194,12 +204,16 @@ const bookingSlice = createSlice({
     },
     setBookings: (state, action) => {
       const incoming = Array.isArray(action.payload) ? action.payload : [];
-      state.bookings = dedupeBookings([...state.bookings, ...incoming]);
+      // Fresh backend records MUST come before cached state so status updates (e.g. approved/cancelled/refunded) take effect
+      const localOnly = state.bookings.filter((b) => !/^[0-9a-fA-F]{24}$/.test(String(b?._id || '')));
+      state.bookings = dedupeBookings([...incoming, ...localOnly]);
       saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
     },
     setYatraBookings: (state, action) => {
       const incoming = Array.isArray(action.payload) ? action.payload : [];
-      state.yatraBookings = dedupeBookings([...state.yatraBookings, ...incoming]);
+      // Fresh backend records MUST come before cached state so owner approvals / refunds reflect immediately
+      const localOnly = state.yatraBookings.filter((y) => !/^[0-9a-fA-F]{24}$/.test(String(y?._id || '')));
+      state.yatraBookings = dedupeBookings([...incoming, ...localOnly]);
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     cancelLocalBusBooking: (state, action) => {

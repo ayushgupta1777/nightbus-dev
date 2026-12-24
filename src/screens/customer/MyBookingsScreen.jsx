@@ -294,9 +294,13 @@ const mergeUniqueBookings = (...lists) => {
     if (!Array.isArray(list)) continue;
     for (const item of list) {
       if (!item) continue;
-      const key = item.pnr || item._id || item.bookingRef;
-      if (key && seen.has(key)) continue;
-      if (key) seen.add(key);
+      const keys = [];
+      if (item._id) keys.push(`id:${item._id}`);
+      if (item.id && item.id !== item._id) keys.push(`id:${item.id}`);
+      if (item.pnr) keys.push(`pnr:${item.pnr}`);
+      if (item.bookingRef) keys.push(`ref:${item.bookingRef}`);
+      if (keys.length > 0 && keys.some((k) => seen.has(k))) continue;
+      keys.forEach((k) => seen.add(k));
       merged.push(item);
     }
   }
@@ -614,7 +618,7 @@ const MyBookingsScreen = () => {
       try {
         const yRes = await getMyYatraBookings();
         const fetchedYatra = Array.isArray(yRes?.data) ? yRes.data : [];
-        if (yRes?.success && fetchedYatra.length > 0) {
+        if (yRes?.success) {
           setBackendYatraBookings(fetchedYatra);
           dispatch(setYatraBookings(fetchedYatra));
         }
@@ -624,10 +628,10 @@ const MyBookingsScreen = () => {
     setLoading(false);
   };
 
-  // Combine local/Redux + backend bookings (keep newly booked tickets visible even if backend sync lagged)
+  // Combine backend + local/Redux bookings (live backend data MUST win over stale Redux/localStorage cache)
   const localBusOnly = reduxBookings.filter((b) => !b?.isYatra);
   const localYatraFromBusSlice = reduxBookings.filter((b) => b?.isYatra);
-  const mergedBusBookings = mergeUniqueBookings(localBusOnly, rawBookings);
+  const mergedBusBookings = mergeUniqueBookings(rawBookings, localBusOnly);
   const combinedList = (mergedBusBookings.length > 0 ? mergedBusBookings : SEEDED_DEFAULT_BOOKINGS).map((b) => {
     const key = b?._id || b?.pnr;
     const ov = (b?.pnr && seededOverrides[b.pnr]) || (key && seededOverrides[key]) || null;
@@ -649,7 +653,7 @@ const MyBookingsScreen = () => {
     return b.status === filter;
   });
 
-  const mergedYatraList = mergeUniqueBookings(reduxYatraBookings, localYatraFromBusSlice, backendYatraBookings);
+  const mergedYatraList = mergeUniqueBookings(backendYatraBookings, reduxYatraBookings, localYatraFromBusSlice);
   const effectiveYatraList = (mergedYatraList.length > 0 ? mergedYatraList : SEEDED_DEFAULT_YATRA).map((y) => {
     const key = y?._id || y?.pnr || y?.bookingRef;
     const ov = (key && seededOverrides[key]) || (y?.pnr && seededOverrides[y.pnr]) || null;
