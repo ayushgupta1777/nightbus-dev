@@ -11,7 +11,7 @@ import { addYatraBooking } from '../../store/slices/bookingSlice';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import YatraShareModal from '../../components/YatraShareModal';
-import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
+import { getYatraBookingWindowInfo, formatTourDate } from '../../utils/tripLifecycle';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import confetti from 'canvas-confetti';
 import { 
@@ -823,7 +823,9 @@ const YatraDetailsScreen = () => {
                   <Calendar size={18} color="#6366f1" />
                   <div>
                     <div style={{ fontSize: '10px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Dates</div>
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{pkg.startDate}</div>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
+                      {formatTourDate(pkg.startDate)}{pkg.endDate ? ` → ${formatTourDate(pkg.endDate)}` : ''}
+                    </div>
                   </div>
                 </div>
 

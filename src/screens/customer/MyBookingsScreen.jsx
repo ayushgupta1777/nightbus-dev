@@ -15,7 +15,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { getPolicyForEntity, calculateRefundBreakdown } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import RefundTrackerBadge from '../../components/RefundTrackerBadge';
-import { resolveBookingLifecycle } from '../../utils/tripLifecycle';
+import { resolveBookingLifecycle, formatTourDate } from '../../utils/tripLifecycle';
 import { 
   Bus, 
   MapPin, 
@@ -1409,7 +1409,9 @@ const MyBookingsScreen = () => {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#475569', fontWeight: 600 }}>
                       <Calendar size={14} color="#6366f1" />
-                      <span>{yatra.startDate || '10 Nov 2026'} → {yatra.endDate || '20 Nov 2026'}</span>
+                      <span>
+                        {formatTourDate(yatra.startDate || pkg.startDate)} → {formatTourDate(yatra.endDate || pkg.endDate)}
+                      </span>
                     </div>
 
                     <span style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 800 }}>

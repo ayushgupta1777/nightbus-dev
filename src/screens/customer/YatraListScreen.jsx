@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { getYatraPackages } from '../../services/yatraService';
-import { getYatraBookingWindowInfo } from '../../utils/tripLifecycle';
+import { getYatraBookingWindowInfo, formatTourDate } from '../../utils/tripLifecycle';
 import { useLanguage } from '../../context/LanguageContext';
 import YatraShareModal from '../../components/YatraShareModal';
 import { 
@@ -481,7 +481,7 @@ const YatraListScreen = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Calendar size={14} color="#6366f1" />
                       <span style={{ fontWeight: 700, color: '#334155' }}>
-                        {item.startDate} → {item.endDate}
+                        {formatTourDate(item.startDate)} → {formatTourDate(item.endDate)}
                       </span>
                     </div>
 

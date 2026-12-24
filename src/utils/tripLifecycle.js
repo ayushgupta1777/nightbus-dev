@@ -54,6 +54,34 @@ export const parseTripDateTime = (dateVal, timeVal = '21:30') => {
 };
 
 /**
+ * Return local calendar YYYY-MM-DD (never off-by-one from UTC at midnight).
+ */
+export const getLocalYmd = (dateObj = new Date()) => {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+/**
+ * Format Yatra/Bus dates cleanly (e.g. "29 Dec 2026") for ISO strings or Date objects.
+ */
+export const formatTourDate = (val, fallback = 'Upcoming') => {
+  if (!val) return fallback;
+  const parsed = parseTripDateTime(val, '12:00');
+  if (parsed && !Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+  return String(val);
+};
+
+/**
  * Evaluate Bus search card departure & booking cutoff window.
  */
 export const getBusDepartureInfo = (travelDateStr, departureTimeStr = '21:30', cutoffMinutesBefore = 15) => {

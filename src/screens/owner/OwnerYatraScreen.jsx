@@ -10,6 +10,7 @@ import {
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import YatraShareModal from '../../components/YatraShareModal';
 import { compressImageFileToDataUrl } from '../../utils/qaImageHelper';
+import { getLocalYmd, formatTourDate } from '../../utils/tripLifecycle';
 import { 
   getOwnerYatraPackages, 
   createYatraPackage,
@@ -596,6 +597,16 @@ const OwnerYatraScreen = () => {
       return;
     }
 
+    const todayYmd = getLocalYmd(new Date());
+    if (!newTour.startDate || newTour.startDate < todayYmd) {
+      setCreateTourError(`Start Date cannot be in the past (minimum allowed: ${todayYmd}).`);
+      return;
+    }
+    if (!newTour.endDate || newTour.endDate <= newTour.startDate) {
+      setCreateTourError('End Date must be after the Start Date.');
+      return;
+    }
+
     setActionLoading(true);
     try {
       const validStops = (newTour.routeStops || []).filter(
@@ -1159,7 +1170,7 @@ const OwnerYatraScreen = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Calendar size={14} color="#6366f1" />
                   <span style={{ fontWeight: 700 }}>
-                    {typeof pkg.startDate === 'string' ? pkg.startDate.split('T')[0] : 'Upcoming'} → {typeof pkg.endDate === 'string' ? pkg.endDate.split('T')[0] : 'Upcoming'}
+                    {formatTourDate(pkg.startDate)} → {formatTourDate(pkg.endDate)}
                   </span>
                 </div>
 
@@ -1613,6 +1624,7 @@ const OwnerYatraScreen = () => {
                   </label>
                   <input
                     type="date"
+                    min={getLocalYmd(new Date())}
                     value={newTour.startDate}
                     onChange={(e) => setNewTour({ ...newTour, startDate: e.target.value })}
                     style={{
@@ -1634,6 +1646,7 @@ const OwnerYatraScreen = () => {
                   </label>
                   <input
                     type="date"
+                    min={newTour.startDate || getLocalYmd(new Date())}
                     value={newTour.endDate}
                     onChange={(e) => setNewTour({ ...newTour, endDate: e.target.value })}
                     style={{
