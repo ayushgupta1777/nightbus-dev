@@ -504,20 +504,25 @@ const MyBookingsScreen = () => {
           })
         );
       } else {
-        if (isFullCancel) {
+        const isLiveMongoBus =
+          hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(cancelId || ''));
+        if (isFullCancel && isLiveMongoBus) {
+          const cancelRes = await cancelBooking(cancelId, refundPayload.cancellationReason);
+          if (!cancelRes?.success) {
+            throw new Error(cancelRes?.message || 'Bus cancellation failed on server');
+          }
+          if (typeof cancelRes.refundAmount === 'number') refundPayload.refundAmount = cancelRes.refundAmount;
+          if (typeof cancelRes.cancellationFee === 'number') refundPayload.cancellationFee = cancelRes.cancellationFee;
+          if (typeof cancelRes.refundPercent === 'number') refundPayload.refundPercent = cancelRes.refundPercent;
+          if (cancelRes.policyName) refundPayload.cancelledPolicyName = cancelRes.policyName;
+          if (cancelRes.refundStatus) refundPayload.refundStatus = cancelRes.refundStatus;
+          if (cancelRes.refundMethod) refundPayload.refundMethod = cancelRes.refundMethod;
+          if (cancelRes.razorpayRefundId) refundPayload.razorpayRefundId = cancelRes.razorpayRefundId;
+          if (cancelRes.bankTransactionId) refundPayload.bankReferenceNumber = cancelRes.bankTransactionId;
+          if (cancelRes.estimatedSettlementText) refundPayload.estimatedSettlementText = cancelRes.estimatedSettlementText;
+        } else if (isFullCancel) {
           try {
-            const cancelRes = await cancelBooking(cancelId, refundPayload.cancellationReason);
-            if (cancelRes?.success) {
-              if (typeof cancelRes.refundAmount === 'number') refundPayload.refundAmount = cancelRes.refundAmount;
-              if (typeof cancelRes.cancellationFee === 'number') refundPayload.cancellationFee = cancelRes.cancellationFee;
-              if (typeof cancelRes.refundPercent === 'number') refundPayload.refundPercent = cancelRes.refundPercent;
-              if (cancelRes.policyName) refundPayload.cancelledPolicyName = cancelRes.policyName;
-              if (cancelRes.refundStatus) refundPayload.refundStatus = cancelRes.refundStatus;
-              if (cancelRes.refundMethod) refundPayload.refundMethod = cancelRes.refundMethod;
-              if (cancelRes.razorpayRefundId) refundPayload.razorpayRefundId = cancelRes.razorpayRefundId;
-              if (cancelRes.bankTransactionId) refundPayload.bankReferenceNumber = cancelRes.bankTransactionId;
-              if (cancelRes.estimatedSettlementText) refundPayload.estimatedSettlementText = cancelRes.estimatedSettlementText;
-            }
+            await cancelBooking(cancelId, refundPayload.cancellationReason);
           } catch (err) {}
         }
         dispatch(cancelLocalBusBooking(refundPayload));
@@ -580,7 +585,11 @@ const MyBookingsScreen = () => {
             ? `${isYatra ? 'Yatra' : 'Bus'} ticket ${item.displayPnr || targetPnr || ''} cancelled. Refund ₹${refundPayload.refundAmount.toLocaleString()} (${refundPayload.refundPercent}%) initiated.`
             : `Cancelled ${cancelCount} of ${totalMembers} member(s) on ${item.displayPnr || targetPnr || ''}. Refund ₹${refundPayload.refundAmount.toLocaleString()} initiated.`
       );
-      setTimeout(() => setCancelToast(''), 4500);
+      setTimeout(() => setCancelToast(''), 5500);
+    } catch (cancelErr) {
+      const errMsg = cancelErr?.message || 'Cancellation failed. Please try again.';
+      setCancelToast(`⚠️ ${errMsg}`);
+      setTimeout(() => setCancelToast(''), 7000);
     } finally {
       setCancelLoading(false);
       setCancelTarget(null);
