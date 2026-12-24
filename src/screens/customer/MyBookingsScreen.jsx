@@ -679,8 +679,38 @@ const MyBookingsScreen = () => {
         color: '#ffffff',
         boxShadow: '0 4px 15px rgba(79, 70, 229, 0.25)',
       }}>
-        <div style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.3px', marginBottom: '14px', lineHeight: 1.2 }}>
-          {t('bookings.title', 'My Bookings & Tickets')}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <div>
+            <div style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+              {t('bookings.title', 'My Bookings & Tickets')}
+            </div>
+            {user && (
+              <div style={{ fontSize: '11px', color: '#e0e7ff', fontWeight: 700, marginTop: '3px' }}>
+                Account: {user.name || 'Traveller'} ({user.phone || user.role || 'customer'})
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={loadAllBookings}
+            disabled={loading}
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.2)',
+              color: '#ffffff',
+              border: '1px solid rgba(255,255,255,0.35)',
+              borderRadius: '10px',
+              padding: '6px 10px',
+              fontSize: '11px',
+              fontWeight: 800,
+              cursor: loading ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <RefreshCw size={12} />
+            <span>{loading ? 'Syncing' : 'Refresh'}</span>
+          </button>
         </div>
 
         {/* Primary Type Toggle: Bus Bookings vs Yatra Tours */}
@@ -711,7 +741,7 @@ const MyBookingsScreen = () => {
             }}
           >
             <Bus size={15} />
-            <span>{t('bookings.busTab', 'Bus Bookings')}</span>
+            <span>{t('bookings.busTab', 'Bus Bookings')} ({normalizedBusBookings.length})</span>
           </button>
 
           <button
@@ -733,7 +763,7 @@ const MyBookingsScreen = () => {
             }}
           >
             <Sparkles size={15} />
-            <span>{t('bookings.yatraTab', 'Yatra Tours')}</span>
+            <span>{t('bookings.yatraTab', 'Yatra Tours')} ({normalizedYatraBookings.length})</span>
           </button>
         </div>
       </div>
