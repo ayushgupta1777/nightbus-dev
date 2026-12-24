@@ -174,7 +174,7 @@ const RefundTrackerBadge = ({
           {syncNote && <span style={{ color: '#4f46e5', fontWeight: 700 }}>{syncNote}</span>}
         </div>
 
-        {isLiveMongoId && !isWallet && !isCompleted && (
+        {isLiveMongoId && !isWallet && (!isCompleted || !bankRef) && (
           <button
             type="button"
             onClick={handleSyncStatus}
@@ -194,7 +194,7 @@ const RefundTrackerBadge = ({
             }}
           >
             <RefreshCw size={12} />
-            {syncing ? 'Checking...' : 'Check Bank Status'}
+            {syncing ? 'Checking...' : isCompleted ? 'Fetch Bank RRN' : 'Check Bank Status'}
           </button>
         )}
       </div>
