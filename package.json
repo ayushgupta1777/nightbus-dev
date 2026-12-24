@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.cjs",
+    "deploy:domain": "node scripts/deploy-domain.cjs",
     "qa:next": "node scripts/qaResolver.cjs --next",
     "qa:list": "node scripts/qaResolver.cjs --list",
     "qa:resolve-erase": "node scripts/qaResolver.cjs --resolve-and-erase"
