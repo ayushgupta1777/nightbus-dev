@@ -16,6 +16,21 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
+    <!-- Restore SPA route after GitHub Pages 404 redirect (/dev/* or /nightbus-dev/*) -->
+    <script>
+      (function () {
+        try {
+          var redirect = sessionStorage.getItem('nb_spa_redirect');
+          if (redirect) {
+            sessionStorage.removeItem('nb_spa_redirect');
+            if (redirect.startsWith('/dev') || redirect.startsWith('/nightbus-dev')) {
+              window.history.replaceState(null, '', redirect);
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- Razorpay Checkout SDK for Live/Test Payments -->
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script type="module" crossorigin src="/nightbus-dev/assets/index-BBQvL0uk.js"></script>
