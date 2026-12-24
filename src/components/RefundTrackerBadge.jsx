@@ -34,12 +34,46 @@ const RefundTrackerBadge = ({
           ? 'Instant UPI / IMPS (within minutes)'
           : '5-7 business days to original Bank / UPI');
 
-  const amount = booking.refundAmount ?? booking.partialRefundAmount ?? 0;
+  const amount = Number(booking.refundAmount ?? booking.partialRefundAmount ?? 0);
   const percent = booking.refundPercent ?? booking.refundPercentage ?? 0;
+  const isZeroRefund = amount <= 0;
   const isCompleted = refundStatus === 'completed' || refundStatus === 'processed';
   const isFailed = refundStatus === 'failed';
   const isWallet = refundMethod === 'wallet';
   const isLiveMongoId = /^[0-9a-fA-F]{24}$/.test(String(booking._id || ''));
+
+  if (isZeroRefund) {
+    return (
+      <div style={{
+        width: '100%',
+        backgroundColor: dark ? 'rgba(15, 23, 42, 0.72)' : '#fef2f2',
+        border: dark ? '1px solid rgba(248, 113, 113, 0.35)' : '1px solid #fecaca',
+        borderRadius: '12px',
+        padding: '10px 12px',
+        fontSize: '11.5px',
+        color: dark ? '#fca5a5' : '#991b1b',
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: '8px',
+        flexWrap: 'wrap',
+      }}>
+        <span style={{ fontWeight: 800 }}>
+          Cancelled • ₹0 Refund Applicable ({percent || 0}% under policy)
+        </span>
+        <span style={{
+          fontSize: '10px',
+          fontWeight: 800,
+          padding: '2px 8px',
+          borderRadius: '999px',
+          backgroundColor: dark ? 'rgba(255,255,255,0.1)' : '#fee2e2',
+          color: dark ? '#fecaca' : '#b91c1c',
+        }}>
+          No Refund Due
+        </span>
+      </div>
+    );
+  }
 
   const handleSyncStatus = async () => {
     if (!isLiveMongoId || syncing) return;

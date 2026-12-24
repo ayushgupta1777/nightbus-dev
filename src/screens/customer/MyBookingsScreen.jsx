@@ -1294,7 +1294,7 @@ const MyBookingsScreen = () => {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isBoarded && (
+                      {isBoarded && status !== 'cancelled' && status !== 'rejected' && (
                         <span style={{
                           backgroundColor: '#ecfdf5',
                           color: '#059669',
@@ -1554,7 +1554,13 @@ const MyBookingsScreen = () => {
                           Details
                         </button>
 
-                        {status !== 'cancelled' && status !== 'rejected' && status !== 'completed' && status !== 'missed' && (
+                        {!isBoarded &&
+                          tourStatus !== 'completed' &&
+                          tourStatus !== 'in_progress' &&
+                          status !== 'cancelled' &&
+                          status !== 'rejected' &&
+                          status !== 'completed' &&
+                          status !== 'missed' && (
                           <button
                             type="button"
                             onClick={() =>
