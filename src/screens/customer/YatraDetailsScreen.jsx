@@ -186,7 +186,7 @@ const YatraDetailsScreen = () => {
 
   // Booking Form State
   const [passengers, setPassengers] = useState([
-    { name: user?.name || 'Rajesh Verma', age: '28', gender: 'male', idProofType: 'Aadhaar', idNumber: 'XXXX-XXXX-9012' },
+    { name: user?.name || 'Rajesh Verma', age: '28', gender: 'male', idProofType: 'aadhar', idNumber: 'XXXX-XXXX-9012' },
   ]);
   const [contactPhone, setContactPhone] = useState(user?.phone || '8765432109');
   const [mealPreference, setMealPreference] = useState('veg'); // 'veg' | 'jain'
@@ -265,7 +265,7 @@ const YatraDetailsScreen = () => {
       if (next.length > passengers.length) {
         setPassengers((curr) => [
           ...curr,
-          { name: '', age: '', gender: 'male', idProofType: 'Aadhaar', idNumber: '' },
+          { name: '', age: '', gender: 'male', idProofType: 'aadhar', idNumber: '' },
         ]);
       }
       return next;
@@ -279,7 +279,7 @@ const YatraDetailsScreen = () => {
     }
     setPassengers([
       ...passengers,
-      { name: '', age: '', gender: 'male', idProofType: 'Aadhaar', idNumber: '' },
+      { name: '', age: '', gender: 'male', idProofType: 'aadhar', idNumber: '' },
     ]);
   };
 
@@ -331,6 +331,18 @@ const YatraDetailsScreen = () => {
             ...availablePool.filter((c) => !selectedSeats.includes(c)),
           ].slice(0, passengers.length);
 
+    const normalizedPassengersForApi = passengers.map((p, idx) => ({
+      ...p,
+      name: String(p.name || '').trim(),
+      age: Number(p.age) || 25,
+      gender: ['male', 'female', 'other'].includes(String(p.gender || '').toLowerCase())
+        ? String(p.gender).toLowerCase()
+        : 'male',
+      idProofType: String(p.idProofType || 'aadhar').toLowerCase() === 'aadhaar' ? 'aadhar' : String(p.idProofType || 'aadhar').toLowerCase(),
+      idProofNumber: p.idProofNumber || p.idNumber || undefined,
+      seatNumber: p.seatNumber || finalSeats[idx] || undefined,
+    }));
+
     const bookingPayload = {
       _id: 'yt_' + Date.now(),
       pnr: pnrNumber,
@@ -342,7 +354,7 @@ const YatraDetailsScreen = () => {
       departurePoint: pkg.departurePoint,
       startDate: pkg.startDate,
       endDate: pkg.endDate,
-      passengers,
+      passengers: normalizedPassengersForApi,
       selectedSeats: finalSeats,
       seatsBooked: passengers.length,
       pilgrimsCount: passengers.length,
