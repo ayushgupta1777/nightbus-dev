@@ -132,6 +132,14 @@ export const verifyPilgrimBoarding = async (packageId, data) => {
   }
 };
 
+export const verifyPilgrimDrop = async (packageId, data) => {
+  try {
+    return await api.post(`/yatra/owner/packages/${packageId}/drop`, data);
+  } catch {
+    return await api.post('/yatra/verify-drop', { ...data, packageId });
+  }
+};
+
 export const updateTourLocation = async (packageId, locationData) => {
   try {
     return await api.put(`/yatra/owner/packages/${packageId}/location`, locationData);
@@ -167,6 +175,7 @@ export default {
   cancelOwnerYatraPackage,
   startTourJourney,
   verifyPilgrimBoarding,
+  verifyPilgrimDrop,
   updateTourLocation,
   broadcastAnnouncement,
 };

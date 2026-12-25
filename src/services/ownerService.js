@@ -62,9 +62,17 @@ export const requestOwnerWithdrawal = async (data) => {
 };
 
 export const getOwnerStaff = async () => {
-  return await api.get('/staff');
+  return await api.get('/bus-owner/staff');
 };
 
 export const addStaffMember = async (staffData) => {
-  return await api.post('/staff', staffData);
+  return await api.post('/bus-owner/staff', staffData);
+};
+
+export const assignOwnerStaff = async (assignData) => {
+  return await api.post('/bus-owner/staff/assign', assignData);
+};
+
+export const getOwnerStaffOperations = async () => {
+  return await api.get('/bus-owner/staff-operations');
 };

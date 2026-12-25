@@ -25,6 +25,15 @@ export const getPassengerManifest = async (tripId) => {
   }
 };
 
+export const getUnifiedStaffManifest = async () => {
+  try {
+    const response = await api.get('/staff/manifest');
+    return response;
+  } catch (error) {
+    throw new Error(error.response?.data?.message || 'Failed to fetch unified manifest');
+  }
+};
+
 // Verify boarding (OR Scan or OTP)
 export const verifyBoarding = async (data) => {
   try {
@@ -94,6 +103,7 @@ export const verifyTicketManual = async (pnr, otp) => {
 export default {
   getActiveTrip,
   getPassengerManifest,
+  getUnifiedStaffManifest,
   verifyBoarding,
   verifyDrop,
   updatePosition,

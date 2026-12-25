@@ -1,6 +1,7 @@
 // ==================== src/screens/staff/ManualVerificationScreen.jsx (EXACT MOBILE REPLICA) ====================
-import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { 
   ArrowLeft, 
   KeyRound, 
@@ -17,10 +18,12 @@ import {
   LogOut
 } from 'lucide-react';
 import { verifyBoarding, verifyDrop } from '../../services/staffService';
-import { verifyPilgrimBoarding } from '../../services/yatraService';
+import { verifyPilgrimBoarding, verifyPilgrimDrop } from '../../services/yatraService';
 
 const ManualVerificationScreen = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const user = useSelector((state) => state.auth.user);
 
   const [verifyMode, setVerifyMode] = useState('boarding'); // 'boarding' or 'drop'
   const [bookingId, setBookingId] = useState('');
@@ -29,6 +32,14 @@ const ManualVerificationScreen = () => {
   const [statusFeedback, setStatusFeedback] = useState(null); // { type: 'success'|'error', title, message, data }
 
   const otpRefs = useRef([]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const qPnr = params.get('pnr');
+    const qMode = params.get('mode');
+    if (qPnr) setBookingId(qPnr);
+    if (qMode === 'drop' || qMode === 'boarding') setVerifyMode(qMode);
+  }, [location.search]);
 
   const handleOtpChange = (val, idx) => {
     // If user pasted a full code
@@ -90,26 +101,38 @@ const ManualVerificationScreen = () => {
     // 1. Check if Yatra Pilgrimage Tour
     if (cleanRef.startsWith('YT') || cleanRef.startsWith('YTR')) {
       try {
-        const yRes = await verifyPilgrimBoarding('any', { pnr: cleanRef, otp: otpCode });
+        const yRes = verifyMode === 'drop'
+          ? await verifyPilgrimDrop('any', { pnr: cleanRef, otp: otpCode, method: 'otp' })
+          : await verifyPilgrimBoarding('any', { pnr: cleanRef, otp: otpCode, method: 'otp' });
         if (yRes && (yRes.success || yRes.data)) {
           const d = yRes.data || {};
+          const verifierLabel = d.boardedBy?.staffName || d.droppedBy?.staffName || user?.name || 'Crew Member';
+          const verifierRole = d.boardedBy?.staffRole || d.droppedBy?.staffRole || user?.staffRole || 'conductor';
           setStatusFeedback({
             type: 'success',
-            title: 'Yatra Pilgrim Boarded & Verified! 🛕',
-            message: 'Pilgrim check-in successfully recorded.',
+            title: verifyMode === 'drop' ? 'Yatra Pilgrim Drop Verified! ✓' : 'Yatra Pilgrim Boarded & Verified! 🛕',
+            message: `${verifyMode === 'drop' ? 'Drop-off' : 'Boarding'} verified by ${verifierLabel} (${verifierRole}). Added to Manifest & Owner Console.${d.exitOtp ? ` Exit OTP: ${d.exitOtp}` : ''}`,
             data: {
               name: d.customerName || 'Pilgrim Devotee',
               pnr: d.pnr || cleanRef,
               seat: `${d.seatsBooked || 1} Seat(s) • ${d.mealPreference ? d.mealPreference.toUpperCase() : 'SATVIK VEG'}`,
               route: d.packageTitle || 'Holy Yatra Tour',
-              time: new Date(d.boardedAt || Date.now()).toLocaleTimeString(),
+              time: new Date(d.droppedAt || d.boardedAt || Date.now()).toLocaleTimeString(),
               isYatra: true
             }
           });
+          setLoading(false);
           return;
         }
       } catch (yErr) {
-        console.warn('Yatra boarding check note:', yErr);
+        console.warn('Yatra verification check note:', yErr);
+        setStatusFeedback({
+          type: 'error',
+          title: 'Yatra Verification Failed',
+          message: yErr?.message || 'Could not match Yatra PNR / OTP on server.'
+        });
+        setLoading(false);
+        return;
       }
     }
 

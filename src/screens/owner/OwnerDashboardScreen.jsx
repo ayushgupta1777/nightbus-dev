@@ -11,6 +11,7 @@ import {
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import { NightBusHighwayStrip } from '../../components/BusRoadAnimation';
+import OwnerCrewOperationsHub from '../../components/OwnerCrewOperationsHub';
 import { 
   Bus, 
   Wallet, 
@@ -1430,6 +1431,46 @@ const OwnerDashboardScreen = () => {
             </div>
           </div>
 
+          <div
+            onClick={() => document.getElementById('owner-crew-ops-hub')?.scrollIntoView({ behavior: 'smooth' })}
+            style={{
+              gridColumn: '1 / -1',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              padding: '14px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              boxShadow: '0 2px 8px rgba(234, 88, 12, 0.08)',
+              cursor: 'pointer',
+              border: '1.5px solid #fed7aa',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '12px',
+                backgroundColor: '#eef2ff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#4f46e5',
+              }}>
+                <Users size={22} />
+              </div>
+              <div>
+                <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>
+                  Staff, Crew Sessions & Live Manifest
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                  Captains, Drivers, Bus Assignments, OTPs, Boarding & Exit/Drop Logs
+                </div>
+              </div>
+            </div>
+            <ChevronRight size={18} color="#ea580c" />
+          </div>
+
         </div>
       </div>
 
@@ -1548,6 +1589,9 @@ const OwnerDashboardScreen = () => {
           ))}
         </div>
       </div>
+
+      {/* ── Crew Management, Complete Session, Manifest, OTP & Exit/Drop Hub ── */}
+      <OwnerCrewOperationsHub />
 
       {/* ── Full-Width Owner Safety, Insurance, Permit & Cleanliness Pride Carousel ── */}
       {(() => {

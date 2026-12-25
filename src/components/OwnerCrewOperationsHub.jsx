@@ -1,0 +1,740 @@
+// ==================== src/components/OwnerCrewOperationsHub.jsx ====================
+import React, { useState, useEffect } from 'react';
+import {
+  Users,
+  ShieldCheck,
+  KeyRound,
+  LogOut,
+  RotateCw,
+  UserPlus,
+  Bus,
+  Sparkles,
+  Phone,
+  Clock,
+  CheckCircle2,
+  Search,
+  X
+} from 'lucide-react';
+import {
+  getOwnerStaffOperations,
+  addStaffMember,
+  assignOwnerStaff,
+  getOwnerBuses
+} from '../services/ownerService';
+import { verifyBoarding, verifyDrop } from '../services/staffService';
+import { verifyPilgrimBoarding, verifyPilgrimDrop } from '../services/yatraService';
+import { hasLiveBackendToken } from '../services/api';
+
+const FALLBACK_CREW_OPS = {
+  crew: [
+    {
+      _id: 'crew_demo_1',
+      name: 'Ramesh Captain',
+      phone: '7654321098',
+      staffRole: 'captain',
+      isActive: true,
+      assignedBus: { _id: 'b1', busName: 'Night Bus Royal Star', busNumber: 'MP-04-NB-1122' },
+      session: {
+        status: 'started',
+        shiftDate: new Date().toISOString().split('T')[0],
+        shiftStartTime: '06:00',
+        shiftEndTime: '22:00',
+        boardingsVerifiedCount: 1,
+        dropsVerifiedCount: 0,
+        totalManifestHandled: 1,
+      },
+      permissions: { verify_ticket: true, manage_boarding: true, verify_drop: true, update_location: true, view_manifest: true },
+    },
+    {
+      _id: 'crew_demo_2',
+      name: 'Mahesh Driver',
+      phone: '9826011223',
+      staffRole: 'driver',
+      isActive: true,
+      assignedBus: { _id: 'b1', busName: 'Night Bus Royal Star', busNumber: 'MP-04-NB-1122' },
+      session: {
+        status: 'started',
+        shiftDate: new Date().toISOString().split('T')[0],
+        shiftStartTime: '06:00',
+        shiftEndTime: '22:00',
+        boardingsVerifiedCount: 0,
+        dropsVerifiedCount: 0,
+        totalManifestHandled: 0,
+      },
+      permissions: { update_location: true, view_manifest: true },
+    },
+  ],
+  buses: [
+    { _id: 'b1', busName: 'Night Bus Royal Star', busNumber: 'MP-04-NB-1122', totalSeats: 40 },
+  ],
+  manifest: [],
+  summary: { totalCrew: 2, activeCrew: 2, totalPassengers: 0, boardedCount: 0, droppedCount: 0, pendingBoardingCount: 0, yatraCount: 0, busCount: 0 },
+};
+
+const ROLE_COLORS = {
+  captain: { bg: '#eef2ff', text: '#4338ca', label: 'Captain' },
+  driver: { bg: '#fef3c7', text: '#b45309', label: 'Driver' },
+  conductor: { bg: '#ecfdf5', text: '#047857', label: 'Conductor' },
+  helper: { bg: '#f1f5f9', text: '#475569', label: 'Crew Helper' },
+  coordinator: { bg: '#fae8ff', text: '#86198f', label: 'Coordinator' },
+  staff: { bg: '#e0f2fe', text: '#0369a1', label: 'Crew Member' },
+};
+
+const OwnerCrewOperationsHub = () => {
+  const [opsData, setOpsData] = useState(FALLBACK_CREW_OPS);
+  const [loading, setLoading] = useState(false);
+  const [subTab, setSubTab] = useState('crew'); // 'crew' | 'manifest' | 'buses'
+  const [manifestFilter, setManifestFilter] = useState('all'); // 'all' | 'yatra' | 'bus' | 'boarded' | 'dropped' | 'pending'
+  const [searchQ, setSearchQ] = useState('');
+  const [toast, setToast] = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [assigningMember, setAssigningMember] = useState(null);
+  const [assignForm, setAssignForm] = useState({ busId: '', role: 'conductor', shiftStartTime: '06:00', shiftEndTime: '22:00' });
+  const [newCrewForm, setNewCrewForm] = useState({
+    name: '',
+    phone: '',
+    password: 'Staff@123',
+    staffRole: 'conductor',
+    assignedBus: '',
+    verify_ticket: true,
+    manage_boarding: true,
+    verify_drop: true,
+    update_location: true,
+    view_manifest: true,
+  });
+
+  const showNotice = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 4000);
+  };
+
+  const loadOperations = async () => {
+    if (!hasLiveBackendToken()) return;
+    setLoading(true);
+    try {
+      const [opsRes, busesRes] = await Promise.all([
+        getOwnerStaffOperations().catch(() => null),
+        getOwnerBuses().catch(() => null),
+      ]);
+      if (opsRes?.success && opsRes?.data) {
+        const fetchedBuses = opsRes.data.buses?.length
+          ? opsRes.data.buses
+          : (busesRes?.data?.buses || busesRes?.buses || []);
+        setOpsData({
+          crew: opsRes.data.crew || [],
+          buses: fetchedBuses,
+          assignments: opsRes.data.assignments || [],
+          manifest: opsRes.data.manifest || [],
+          summary: opsRes.data.summary || FALLBACK_CREW_OPS.summary,
+        });
+      }
+    } catch (err) {
+      console.warn('Staff operations load note:', err?.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadOperations();
+  }, []);
+
+  const handleCreateCrew = async (e) => {
+    e.preventDefault();
+    if (!newCrewForm.name.trim() || !newCrewForm.phone.trim()) return;
+    try {
+      const res = await addStaffMember({
+        name: newCrewForm.name.trim(),
+        phone: newCrewForm.phone.trim(),
+        password: newCrewForm.password || 'Staff@123',
+        staffRole: newCrewForm.staffRole,
+        assignedBus: newCrewForm.assignedBus || opsData.buses?.[0]?._id || undefined,
+        permissions: {
+          verify_ticket: newCrewForm.verify_ticket,
+          manage_boarding: newCrewForm.manage_boarding,
+          verify_drop: newCrewForm.verify_drop,
+          update_location: newCrewForm.update_location,
+          view_manifest: newCrewForm.view_manifest,
+        },
+      });
+      if (res?.success) {
+        showNotice(`✅ Added ${newCrewForm.name} (${newCrewForm.staffRole}) to your fleet crew!`);
+        setShowAddModal(false);
+        setNewCrewForm({
+          name: '',
+          phone: '',
+          password: 'Staff@123',
+          staffRole: 'conductor',
+          assignedBus: '',
+          verify_ticket: true,
+          manage_boarding: true,
+          verify_drop: true,
+          update_location: true,
+          view_manifest: true,
+        });
+        loadOperations();
+      }
+    } catch (err) {
+      showNotice(`⚠️ ${err?.response?.data?.message || err?.message || 'Could not add crew member'}`);
+    }
+  };
+
+  const handleAssignSubmit = async (e) => {
+    e.preventDefault();
+    if (!assigningMember || !assignForm.busId) return;
+    try {
+      const res = await assignOwnerStaff({
+        staffId: assigningMember._id,
+        busId: assignForm.busId,
+        role: assignForm.role,
+        shiftStartTime: assignForm.shiftStartTime,
+        shiftEndTime: assignForm.shiftEndTime,
+        permissions: {
+          verify_ticket: true,
+          manage_boarding: true,
+          verify_drop: true,
+          update_location: true,
+          view_manifest: true,
+        },
+      });
+      if (res?.success) {
+        showNotice(`✅ Assigned ${assigningMember.name} as ${assignForm.role}!`);
+        setAssigningMember(null);
+        loadOperations();
+      }
+    } catch (err) {
+      showNotice(`⚠️ ${err?.response?.data?.message || err?.message || 'Assignment failed'}`);
+    }
+  };
+
+  const handleOwnerVerifyAction = async (item, mode) => {
+    const id = item._id || item.id;
+    try {
+      if (item.entryType === 'yatra') {
+        if (mode === 'board') {
+          await verifyPilgrimBoarding(item.packageId || 'any', { bookingId: id, pnr: item.pnr, method: 'manifest' });
+        } else {
+          await verifyPilgrimDrop(item.packageId || 'any', { bookingId: id, pnr: item.pnr, otp: item.exitOtp, method: 'manifest' });
+        }
+      } else {
+        if (mode === 'board') {
+          await verifyBoarding({ segmentId: id, method: 'manifest' });
+        } else {
+          await verifyDrop({ segmentId: id, otp: item.exitOtp, method: 'manifest' });
+        }
+      }
+      showNotice(`✅ ${mode === 'board' ? 'Boarding' : 'Exit / Drop'} verified for ${item.passengerDetails?.name || item.pnr}!`);
+      loadOperations();
+    } catch (err) {
+      showNotice(`⚠️ ${err?.message || 'Verification action failed'}`);
+    }
+  };
+
+  const manifest = opsData.manifest || [];
+  const crew = opsData.crew || [];
+  const buses = opsData.buses || [];
+  const summary = opsData.summary || {};
+
+  const filteredManifest = manifest.filter((m) => {
+    const q = searchQ.trim().toLowerCase();
+    const matchesQ =
+      !q ||
+      (m.passengerDetails?.name || '').toLowerCase().includes(q) ||
+      (m.pnr || '').toLowerCase().includes(q) ||
+      (m.busNumber || '').toLowerCase().includes(q) ||
+      (m.routeOrTourTitle || '').toLowerCase().includes(q) ||
+      (m.boardedBy?.staffName || '').toLowerCase().includes(q) ||
+      (m.boardingOtp || '').includes(q);
+    if (!matchesQ) return false;
+    if (manifestFilter === 'yatra') return m.entryType === 'yatra';
+    if (manifestFilter === 'bus') return m.entryType === 'bus';
+    if (manifestFilter === 'boarded') return m.isBoarded && !m.isDropped;
+    if (manifestFilter === 'dropped') return m.isDropped;
+    if (manifestFilter === 'pending') return !m.isBoarded;
+    return true;
+  });
+
+  return (
+    <div id="owner-crew-ops-hub" style={{ padding: '18px 16px 8px' }}>
+      {/* Header Row */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+        <div>
+          <h2 style={{ fontSize: '15.5px', fontWeight: 900, color: '#7c2d12', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Users size={17} color="#ea580c" />
+            <span>Crew Sessions, OTP & Manifest Hub</span>
+          </h2>
+          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+            Captains, Drivers, Conductors • Bus Assignments • Boarding, Exit OTP & Crew Verifiers
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={loadOperations}
+            disabled={loading}
+            style={{
+              background: '#fff',
+              border: '1px solid #fed7aa',
+              color: '#c2410c',
+              borderRadius: '10px',
+              padding: '6px 10px',
+              fontSize: '11px',
+              fontWeight: 800,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <RotateCw size={12} />
+            <span>{loading ? 'Syncing' : 'Sync'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            style={{
+              background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
+              border: 'none',
+              color: '#fff',
+              borderRadius: '10px',
+              padding: '6px 11px',
+              fontSize: '11px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+            }}
+          >
+            <UserPlus size={13} />
+            <span>+ Add Crew</span>
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div style={{
+          background: toast.startsWith('⚠️') ? '#fef2f2' : '#ecfdf5',
+          border: `1px solid ${toast.startsWith('⚠️') ? '#fecaca' : '#a7f3d0'}`,
+          color: toast.startsWith('⚠️') ? '#991b1b' : '#065f46',
+          borderRadius: '12px',
+          padding: '8px 12px',
+          fontSize: '11.5px',
+          fontWeight: 800,
+          marginBottom: '10px',
+        }}>
+          {toast}
+        </div>
+      )}
+
+      {/* 4 Summary Metrics */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
+        <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 6px', textAlign: 'center', border: '1px solid #fed7aa' }}>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#9a3412' }}>CREW</div>
+          <div style={{ fontSize: '17px', fontWeight: 900, color: '#0f172a' }}>{summary.totalCrew ?? crew.length}</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 6px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748b' }}>MANIFEST</div>
+          <div style={{ fontSize: '17px', fontWeight: 900, color: '#4f46e5' }}>{summary.totalPassengers ?? manifest.length}</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 6px', textAlign: 'center', border: '1px solid #a7f3d0' }}>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#047857' }}>BOARDED</div>
+          <div style={{ fontSize: '17px', fontWeight: 900, color: '#059669' }}>{summary.boardedCount ?? manifest.filter((m) => m.isBoarded).length}</div>
+        </div>
+        <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 6px', textAlign: 'center', border: '1px solid #bae6fd' }}>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#0369a1' }}>EXITS/DROPS</div>
+          <div style={{ fontSize: '17px', fontWeight: 900, color: '#0284c7' }}>{summary.droppedCount ?? manifest.filter((m) => m.isDropped).length}</div>
+        </div>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', background: '#ffedd5', padding: '4px', borderRadius: '12px', marginBottom: '12px' }}>
+        {[
+          { id: 'crew', label: `Crew Sessions (${crew.length})` },
+          { id: 'manifest', label: `Manifest & OTP (${manifest.length})` },
+          { id: 'buses', label: `By Bus (${buses.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setSubTab(tab.id)}
+            style={{
+              padding: '8px 6px',
+              borderRadius: '9px',
+              border: 'none',
+              fontSize: '11px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              background: subTab === tab.id ? '#ffffff' : 'transparent',
+              color: subTab === tab.id ? '#c2410c' : '#9a3412',
+              boxShadow: subTab === tab.id ? '0 1px 4px rgba(0,0,0,0.08)' : 'none',
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ── TAB 1: CREW MEMBERS & COMPLETE SESSION OVERVIEW ── */}
+      {subTab === 'crew' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {crew.length === 0 ? (
+            <div style={{ background: '#fff', borderRadius: '16px', padding: '20px', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
+              No crew members added yet. Tap <strong>+ Add Crew</strong> to assign a Captain, Driver, or Conductor to your buses.
+            </div>
+          ) : (
+            crew.map((member) => {
+              const roleMeta = ROLE_COLORS[member.staffRole] || ROLE_COLORS.staff;
+              const sess = member.session || {};
+              return (
+                <div
+                  key={member._id}
+                  style={{
+                    background: '#fff',
+                    borderRadius: '16px',
+                    padding: '13px',
+                    border: '1px solid #fed7aa',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.03)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '9px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{member.name}</span>
+                        <span style={{ fontSize: '10px', fontWeight: 900, padding: '2px 8px', borderRadius: '99px', background: roleMeta.bg, color: roleMeta.text, textTransform: 'uppercase' }}>
+                          {roleMeta.label}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <Phone size={11} /> <span>{member.phone}</span>
+                        <span>•</span>
+                        <Bus size={11} />
+                        <span>{member.assignedBus ? `${member.assignedBus.busName} (${member.assignedBus.busNumber})` : 'Unassigned'}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAssigningMember(member);
+                        setAssignForm({
+                          busId: member.assignedBus?._id || buses[0]?._id || '',
+                          role: member.staffRole || 'conductor',
+                          shiftStartTime: sess.shiftStartTime || '06:00',
+                          shiftEndTime: sess.shiftEndTime || '22:00',
+                        });
+                      }}
+                      style={{
+                        background: '#fff7ed',
+                        border: '1px solid #fdba74',
+                        color: '#c2410c',
+                        borderRadius: '8px',
+                        padding: '5px 9px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Assign Bus
+                    </button>
+                  </div>
+
+                  {/* Complete Session Activity Box */}
+                  <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '9px 10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '11px' }}>
+                    <div>
+                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 700 }}>SHIFT SESSION</div>
+                      <div style={{ fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                        <Clock size={10} style={{ verticalAlign: 'middle', marginRight: '3px' }} />
+                        {sess.shiftStartTime || '06:00'}–{sess.shiftEndTime || '22:00'}
+                      </div>
+                      <div style={{ fontSize: '10px', color: '#059669', fontWeight: 800 }}>{(sess.status || 'assigned').toUpperCase()}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 700 }}>BOARDINGS VERIFIED</div>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#059669', marginTop: '1px' }}>{sess.boardingsVerifiedCount || 0}</div>
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 700 }}>EXIT / DROPS</div>
+                      <div style={{ fontSize: '14px', fontWeight: 900, color: '#0284c7', marginTop: '1px' }}>{sess.dropsVerifiedCount || 0}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 2: UNIFIED MANIFEST, OTP, BOARDING, EXIT/DROP & CREW VERIFIER ── */}
+      {subTab === 'manifest' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '11px', padding: '8px 11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Search size={15} color="#94a3b8" />
+            <input
+              type="text"
+              placeholder="Search passenger, PNR, OTP, tour, bus, or verifying crew..."
+              value={searchQ}
+              onChange={(e) => setSearchQ(e.target.value)}
+              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '12px', fontWeight: 600 }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: '5px', overflowX: 'auto', paddingBottom: '2px' }}>
+            {[
+              { id: 'all', label: `All (${manifest.length})` },
+              { id: 'yatra', label: `🛕 Yatra (${manifest.filter((m) => m.entryType === 'yatra').length})` },
+              { id: 'bus', label: `🚌 Bus (${manifest.filter((m) => m.entryType === 'bus').length})` },
+              { id: 'pending', label: `Pending (${manifest.filter((m) => !m.isBoarded).length})` },
+              { id: 'boarded', label: `Boarded (${manifest.filter((m) => m.isBoarded && !m.isDropped).length})` },
+              { id: 'dropped', label: `Dropped (${manifest.filter((m) => m.isDropped).length})` },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setManifestFilter(f.id)}
+                style={{
+                  whiteSpace: 'nowrap',
+                  padding: '5px 10px',
+                  borderRadius: '99px',
+                  border: manifestFilter === f.id ? '1.5px solid #ea580c' : '1px solid #e2e8f0',
+                  background: manifestFilter === f.id ? '#fff7ed' : '#fff',
+                  color: manifestFilter === f.id ? '#c2410c' : '#475569',
+                  fontSize: '10.5px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredManifest.length === 0 ? (
+            <div style={{ background: '#fff', borderRadius: '14px', padding: '22px', textAlign: 'center', fontSize: '12.5px', color: '#64748b' }}>
+              No manifest records match this filter yet.
+            </div>
+          ) : (
+            filteredManifest.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  background: '#fff',
+                  borderRadius: '15px',
+                  padding: '12px',
+                  border: item.entryType === 'yatra' ? '1.5px solid #fde68a' : '1px solid #e2e8f0',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
+                        {item.passengerDetails?.name || 'Passenger'}
+                      </span>
+                      <span style={{
+                        fontSize: '9.5px',
+                        fontWeight: 900,
+                        padding: '2px 7px',
+                        borderRadius: '6px',
+                        background: item.entryType === 'yatra' ? '#fef3c7' : '#eef2ff',
+                        color: item.entryType === 'yatra' ? '#b45309' : '#4338ca',
+                      }}>
+                        {item.entryType === 'yatra' ? '🛕 YATRA' : '🚌 BUS'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                      {item.pnr} • Berth <strong>{item.seatNumber}</strong> • {item.routeOrTourTitle}
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#475569' }}>
+                      Coach: <strong>{item.busNumber}</strong>
+                    </div>
+                  </div>
+
+                  <span style={{
+                    fontSize: '10px',
+                    fontWeight: 900,
+                    padding: '3px 9px',
+                    borderRadius: '99px',
+                    background: item.isDropped ? '#e0f2fe' : item.isBoarded ? '#ecfdf5' : '#fffbeb',
+                    color: item.isDropped ? '#0369a1' : item.isBoarded ? '#047857' : '#b45309',
+                  }}>
+                    {item.isDropped ? '✓ DROPPED / EXIT' : item.isBoarded ? '✓ BOARDED' : (item.status || 'CONFIRMED').toUpperCase()}
+                  </span>
+                </div>
+
+                {/* OTP Details + Verifying Crew */}
+                <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '8px 10px', fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {item.boardingOtp && (
+                      <span style={{ background: '#fff', border: '1px solid #cbd5e1', padding: '2px 7px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 800 }}>
+                        <KeyRound size={10} style={{ verticalAlign: 'middle', marginRight: '3px' }} />
+                        Board OTP: {item.boardingOtp}
+                      </span>
+                    )}
+                    {item.exitOtp && (
+                      <span style={{ background: '#e0f2fe', border: '1px solid #bae6fd', color: '#0369a1', padding: '2px 7px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 800 }}>
+                        Exit OTP: {item.exitOtp}
+                      </span>
+                    )}
+                  </div>
+
+                  {item.isBoarded && (
+                    <div style={{ color: '#047857', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <ShieldCheck size={12} />
+                      <span>
+                        Verified Boarding by: {item.boardedBy?.staffName || 'Assigned Crew'} ({item.boardedBy?.staffRole || 'crew'})
+                        {item.boardedAt ? ` • ${new Date(item.boardedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {item.isDropped && (
+                    <div style={{ color: '#0369a1', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <LogOut size={12} />
+                      <span>
+                        Verified Drop/Exit by: {item.droppedBy?.staffName || 'Assigned Crew'} ({item.droppedBy?.staffRole || 'crew'})
+                        {item.droppedAt ? ` • ${new Date(item.droppedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Owner Action Overrides */}
+                {!item.isDropped && (
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {!item.isBoarded ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOwnerVerifyAction(item, 'board')}
+                        style={{ flex: 1, background: '#10b981', color: '#fff', border: 'none', borderRadius: '9px', padding: '7px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✓ Verify Boarding
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleOwnerVerifyAction(item, 'drop')}
+                        style={{ flex: 1, background: '#0284c7', color: '#fff', border: 'none', borderRadius: '9px', padding: '7px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✓ Verify Exit / Drop
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* ── TAB 3: BUS-WISE CREW & MANIFEST SUMMARY ── */}
+      {subTab === 'buses' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {buses.map((bus) => {
+            const busIdStr = String(bus._id);
+            const busCrew = crew.filter((c) => String(c.assignedBus?._id || '') === busIdStr);
+            const busManifest = manifest.filter((m) => String(m.busId || '') === busIdStr);
+            return (
+              <div key={bus._id} style={{ background: '#fff', borderRadius: '15px', padding: '13px', border: '1px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: 900, color: '#0f172a' }}>{bus.operatorName || bus.busName}</div>
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>{bus.busNumber || bus.registrationNumber || bus.chassisNumber}</div>
+                  </div>
+                  <span style={{ fontSize: '10.5px', fontWeight: 800, background: '#ffedd5', color: '#c2410c', padding: '3px 9px', borderRadius: '99px' }}>
+                    {busCrew.length} Crew • {busManifest.length} Pax
+                  </span>
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#334155', background: '#f8fafc', borderRadius: '10px', padding: '8px 10px' }}>
+                  {busCrew.length === 0 ? (
+                    <span style={{ color: '#94a3b8' }}>No crew assigned to this coach yet.</span>
+                  ) : (
+                    busCrew.map((c) => (
+                      <div key={c._id} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                        <span><strong>{c.name}</strong> ({c.staffRole})</span>
+                        <span style={{ color: '#059669', fontWeight: 700 }}>{c.session?.boardingsVerifiedCount || 0} boarded • {c.session?.dropsVerifiedCount || 0} dropped</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── ADD CREW MODAL ── */}
+      {showAddModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <form onSubmit={handleCreateCrew} style={{ background: '#fff', borderRadius: '20px', padding: '18px', width: '100%', maxWidth: '400px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 900, color: '#9a3412' }}>Add Fleet Crew Member</h3>
+              <button type="button" onClick={() => setShowAddModal(false)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={15} />
+              </button>
+            </div>
+            <input type="text" required placeholder="Crew Member Name (e.g. Suresh Yadav)" value={newCrewForm.name} onChange={(e) => setNewCrewForm({ ...newCrewForm, name: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+            <input type="tel" required placeholder="10-Digit Phone Number" value={newCrewForm.phone} onChange={(e) => setNewCrewForm({ ...newCrewForm, phone: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+            <select value={newCrewForm.staffRole} onChange={(e) => setNewCrewForm({ ...newCrewForm, staffRole: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}>
+              <option value="captain">Tour Captain</option>
+              <option value="driver">Driver</option>
+              <option value="conductor">Conductor / Boarding Attendant</option>
+              <option value="helper">Helper / Cleaner</option>
+              <option value="coordinator">Coordinator</option>
+            </select>
+            <select value={newCrewForm.assignedBus} onChange={(e) => setNewCrewForm({ ...newCrewForm, assignedBus: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}>
+              <option value="">Assign Bus (Optional)</option>
+              {buses.map((b) => (
+                <option key={b._id} value={b._id}>{b.operatorName || b.busName} ({b.busNumber || b.registrationNumber})</option>
+              ))}
+            </select>
+            <input type="text" placeholder="Login Password" value={newCrewForm.password} onChange={(e) => setNewCrewForm({ ...newCrewForm, password: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+            <button type="submit" style={{ background: '#ea580c', color: '#fff', border: 'none', borderRadius: '11px', padding: '11px', fontSize: '13px', fontWeight: 900, cursor: 'pointer' }}>
+              Save & Create Crew Login
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ── ASSIGN BUS TO CREW MODAL ── */}
+      {assigningMember && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.72)', zIndex: 100000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <form onSubmit={handleAssignSubmit} style={{ background: '#fff', borderRadius: '20px', padding: '18px', width: '100%', maxWidth: '380px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 900, color: '#0f172a' }}>Assign {assigningMember.name} to Bus</h3>
+              <button type="button" onClick={() => setAssigningMember(null)} style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={15} />
+              </button>
+            </div>
+            <select required value={assignForm.busId} onChange={(e) => setAssignForm({ ...assignForm, busId: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}>
+              <option value="">Select Bus</option>
+              {buses.map((b) => (
+                <option key={b._id} value={b._id}>{b.operatorName || b.busName} ({b.busNumber || b.registrationNumber})</option>
+              ))}
+            </select>
+            <select value={assignForm.role} onChange={(e) => setAssignForm({ ...assignForm, role: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}>
+              <option value="captain">Captain</option>
+              <option value="driver">Driver</option>
+              <option value="conductor">Conductor</option>
+              <option value="helper">Helper</option>
+            </select>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <input type="time" value={assignForm.shiftStartTime} onChange={(e) => setAssignForm({ ...assignForm, shiftStartTime: e.target.value })} style={{ padding: '9px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+              <input type="time" value={assignForm.shiftEndTime} onChange={(e) => setAssignForm({ ...assignForm, shiftEndTime: e.target.value })} style={{ padding: '9px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+            </div>
+            <button type="submit" style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '11px', padding: '11px', fontSize: '13px', fontWeight: 900, cursor: 'pointer' }}>
+              Confirm Crew Assignment
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OwnerCrewOperationsHub;
