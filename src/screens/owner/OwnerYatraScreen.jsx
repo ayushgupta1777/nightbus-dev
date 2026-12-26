@@ -54,6 +54,26 @@ import {
 const YATRA_STORAGE_KEY = 'nightbus_owner_yatra_packages';
 const BUSES_STORAGE_KEY = 'nightbus_owner_buses';
 
+const YATRA_INCLUSION_PRESETS = [
+  'AC Sleeper Coach Travel',
+  'Morning Tea & Breakfast',
+  'Pure Veg Satvik Lunch',
+  'Pure Veg Satvik Dinner',
+  'Dharmshala / Hotel Night Stay',
+  'VIP Darshan & Puja Assistance',
+  'Temple Local Shuttle / Auto',
+  'Clean Drinking Water & Medical Kit',
+];
+
+const YATRA_EXCLUSION_PRESETS = [
+  'Personal Shopping & Own Expenses',
+  'Special VIP Abhishek / Puja Samagri',
+  'Ropeway / Boating / Monument Tickets',
+  'Extra Tea, Snacks & Cold Drinks',
+  'Laundry, Room Heater & Staff Tips',
+  'Additional Local Taxi Detours',
+];
+
 const loadLocalYatras = () => {
   try {
     const raw = localStorage.getItem(YATRA_STORAGE_KEY);
@@ -211,12 +231,19 @@ const OwnerYatraScreen = () => {
     contactPhone: '8765432109',
     description: '',
     bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
+    returnDropMode: 'same_as_pickup', // 'same_as_pickup' | 'custom'
     routeStops: [
       { pickupPoint: '', pickupTime: '06:00', dropPoint: '', dropTime: '18:00' },
     ],
+    extraMidDrops: [],
+    inclusions: ['AC Sleeper Coach Travel', 'Pure Veg Satvik Lunch', 'Pure Veg Satvik Dinner'],
+    exclusions: ['Personal Shopping & Own Expenses', 'Special VIP Abhishek / Puja Samagri'],
     cancellationPolicyId: 'pol_pilgrim_easy',
     confirmationMode: 'auto', // 'auto' | 'manual'
   });
+  const [customInclusionText, setCustomInclusionText] = useState('');
+  const [customExclusionText, setCustomExclusionText] = useState('');
+  const [extraDropText, setExtraDropText] = useState('');
 
   const handleBannerFilePick = async (e) => {
     const file = e.target.files?.[0];
@@ -615,9 +642,23 @@ const OwnerYatraScreen = () => {
       const pickupPoints = validStops
         .filter((s) => s.pickupPoint?.trim())
         .map((s) => `${s.pickupPoint.trim()}${s.pickupTime ? ` (${format24To12(s.pickupTime)})` : ''}`);
-      const dropPoints = validStops
-        .filter((s) => s.dropPoint?.trim())
-        .map((s) => `${s.dropPoint.trim()}${s.dropTime ? ` (${format24To12(s.dropTime)})` : ''}`);
+
+      let dropPoints = [];
+      if (newTour.returnDropMode === 'same_as_pickup') {
+        dropPoints = [
+          ...validStops
+            .filter((s) => s.pickupPoint?.trim())
+            .map((s) => `${s.pickupPoint.trim()} (Return Drop)`),
+          ...(newTour.extraMidDrops || []).filter(Boolean),
+        ];
+      } else {
+        dropPoints = [
+          ...validStops
+            .filter((s) => s.dropPoint?.trim())
+            .map((s) => `${s.dropPoint.trim()}${s.dropTime ? ` (${format24To12(s.dropTime)})` : ''}`),
+          ...(newTour.extraMidDrops || []).filter(Boolean),
+        ];
+      }
 
       const firstPickupTime = validStops[0]?.pickupTime ? format24To12(validStops[0].pickupTime) : (newTour.departureTime || '06:00 AM');
       const chosenPolicy = adminPolicies.find((p) => p.id === newTour.cancellationPolicyId) || adminPolicies[0];
@@ -627,7 +668,10 @@ const OwnerYatraScreen = () => {
         title: newTour.title.trim(),
         description: newTour.description || `Special devotional tour package from ${newTour.departureCity || 'Origin'} to ${newTour.destinationCity}.`,
         category: newTour.category,
-        highlights: ['Satvik Meals Included', 'AC Sleeper Coach', 'VIP Darshan Coordination'],
+        highlights: (newTour.inclusions || []).slice(0, 4).length > 0 ? (newTour.inclusions || []).slice(0, 4) : ['Satvik Meals Included', 'AC Sleeper Coach', 'VIP Darshan Coordination'],
+        inclusions: newTour.inclusions || [],
+        exclusions: newTour.exclusions || [],
+        returnDropMode: newTour.returnDropMode || 'same_as_pickup',
         destinationCity: newTour.destinationCity.trim(),
         departurePoint: {
           city: (newTour.departureCity || 'Indore').trim(),
@@ -636,7 +680,7 @@ const OwnerYatraScreen = () => {
         },
         routeStops: validStops,
         pickupPoints: pickupPoints.length > 0 ? pickupPoints : [`${newTour.departureCity || 'Origin'} Main Bus Stand`, `${newTour.departureCity || 'Origin'} Railway Gate`],
-        dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.destinationCity} Central Stand`],
+        dropPoints: dropPoints.length > 0 ? dropPoints : [`${newTour.destinationCity} Shrine Gate`, `${newTour.departureCity || 'Origin'} Return Point`],
         cancellationPolicyId: chosenPolicy?.id || 'pol_pilgrim_easy',
         cancellationPolicy: chosenPolicy,
         confirmationMode: newTour.confirmationMode || 'auto',
@@ -681,9 +725,13 @@ const OwnerYatraScreen = () => {
         contactPhone: '8765432109',
         description: '',
         bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
+        returnDropMode: 'same_as_pickup',
         routeStops: [
           { pickupPoint: '', pickupTime: '06:00', dropPoint: '', dropTime: '18:00' },
         ],
+        extraMidDrops: [],
+        inclusions: ['AC Sleeper Coach Travel', 'Pure Veg Satvik Lunch', 'Pure Veg Satvik Dinner'],
+        exclusions: ['Personal Shopping & Own Expenses', 'Special VIP Abhishek / Puja Samagri'],
         cancellationPolicyId: 'pol_pilgrim_easy',
         confirmationMode: 'auto',
       });
@@ -1708,7 +1756,7 @@ const OwnerYatraScreen = () => {
                 </div>
               </div>
 
-              {/* Repeatable Pickup & Drop Stop Boxes with Departure/Arrival Times */}
+              {/* Smart Yatra Corridor Pickup Points + Return Drop Mode (Same as Pickup vs Custom Drop) */}
               <div style={{
                 backgroundColor: '#f8fafc',
                 border: '1.5px solid #e2e8f0',
@@ -1719,12 +1767,42 @@ const OwnerYatraScreen = () => {
                 gap: '10px',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase' }}>
-                    📍 Route Pickup & Drop Points + Timings
-                  </span>
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: '#4f46e5' }}>
-                    Add each boarding & drop stop with exact time
-                  </span>
+                  <div>
+                    <div style={{ fontSize: '11px', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase' }}>
+                      📍 Corridor Pickup Stops → Single Shrine Drop & Return
+                    </div>
+                    <div style={{ fontSize: '10px', fontWeight: 700, color: '#475569' }}>
+                      e.g. Jabalpur → Sihora → Bahoriband → Katni → Main Yatra Destination ({newTour.destinationCity || 'Somnath / Shrine'})
+                    </div>
+                  </div>
+                </div>
+
+                {/* Toggle: Return Drop Mode */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                  {[
+                    { id: 'same_as_pickup', label: '🔁 Drop Same As Pickup Points', sub: 'जहाँ से उठाया वहीं वापस उतारेंगे' },
+                    { id: 'custom', label: '📍 Custom Drop Stops', sub: 'Enter separate drop points' },
+                  ].map((mode) => {
+                    const active = newTour.returnDropMode === mode.id;
+                    return (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        onClick={() => setNewTour((p) => ({ ...p, returnDropMode: mode.id }))}
+                        style={{
+                          padding: '7px 8px',
+                          borderRadius: '9px',
+                          border: active ? '2px solid #4f46e5' : '1px solid #cbd5e1',
+                          backgroundColor: active ? '#eef2ff' : '#ffffff',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ fontSize: '11px', fontWeight: 900, color: active ? '#312e81' : '#0f172a' }}>{mode.label}</div>
+                        <div style={{ fontSize: '9.5px', color: '#64748b' }}>{mode.sub}</div>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {(newTour.routeStops || []).map((stop, idx) => (
@@ -1742,7 +1820,7 @@ const OwnerYatraScreen = () => {
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#4338ca' }}>
-                        Stop #{idx + 1} Schedule
+                        Pickup Stop #{idx + 1} {newTour.returnDropMode === 'same_as_pickup' && stop.pickupPoint?.trim() ? `• Auto Return Drop ✓` : ''}
                       </span>
                       {(newTour.routeStops || []).length > 1 && (
                         <button
@@ -1763,11 +1841,11 @@ const OwnerYatraScreen = () => {
                     <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '8px' }}>
                       <div>
                         <label style={{ fontSize: '10px', fontWeight: 800, color: '#059669' }}>
-                          Pickup Point
+                          Pickup City / Point
                         </label>
                         <input
                           type="text"
-                          placeholder="e.g. Indore Vijay Nagar"
+                          placeholder="e.g. Jabalpur / Sihora / Katni"
                           value={stop.pickupPoint}
                           onChange={(e) =>
                             setNewTour((prev) => ({
@@ -1780,7 +1858,7 @@ const OwnerYatraScreen = () => {
                       </div>
                       <div>
                         <label style={{ fontSize: '10px', fontWeight: 800, color: '#059669' }}>
-                          Pickup Time
+                          Est. Pickup Time
                         </label>
                         <input
                           type="time"
@@ -1796,41 +1874,43 @@ const OwnerYatraScreen = () => {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '8px' }}>
-                      <div>
-                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
-                          Drop Point
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Mahakal Corridor Gate"
-                          value={stop.dropPoint}
-                          onChange={(e) =>
-                            setNewTour((prev) => ({
-                              ...prev,
-                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropPoint: e.target.value } : s)),
-                            }))
-                          }
-                          style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
-                        />
+                    {newTour.returnDropMode === 'custom' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '8px' }}>
+                        <div>
+                          <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
+                            Custom Drop Point
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Mahakal Corridor Gate"
+                            value={stop.dropPoint}
+                            onChange={(e) =>
+                              setNewTour((prev) => ({
+                                ...prev,
+                                routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropPoint: e.target.value } : s)),
+                              }))
+                            }
+                            style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
+                            Est. Drop Time
+                          </label>
+                          <input
+                            type="time"
+                            value={stop.dropTime}
+                            onChange={(e) =>
+                              setNewTour((prev) => ({
+                                ...prev,
+                                routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropTime: e.target.value } : s)),
+                              }))
+                            }
+                            style={{ width: '100%', padding: '7px 8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626' }}>
-                          Arrival / Drop Time
-                        </label>
-                        <input
-                          type="time"
-                          value={stop.dropTime}
-                          onChange={(e) =>
-                            setNewTour((prev) => ({
-                              ...prev,
-                              routeStops: prev.routeStops.map((s, sIdx) => (sIdx === idx ? { ...s, dropTime: e.target.value } : s)),
-                            }))
-                          }
-                          style={{ width: '100%', padding: '7px 8px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '12px', marginTop: '2px', boxSizing: 'border-box' }}
-                        />
-                      </div>
-                    </div>
+                    )}
                   </div>
                 ))}
 
@@ -1850,8 +1930,8 @@ const OwnerYatraScreen = () => {
                     color: '#4338ca',
                     border: '1.5px dashed #818cf8',
                     borderRadius: '10px',
-                    padding: '9px',
-                    fontSize: '12px',
+                    padding: '8px',
+                    fontSize: '11.5px',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'flex',
@@ -1860,8 +1940,196 @@ const OwnerYatraScreen = () => {
                     gap: '6px',
                   }}
                 >
-                  <Plus size={14} /> Add Pickup & Drop Point
+                  <Plus size={14} /> + Add Next Pickup Stop Along Route
                 </button>
+
+                {/* Optional Extra Mid-Route Drop Option */}
+                <div style={{ background: '#ffffff', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '8px' }}>
+                  <div style={{ fontSize: '10px', fontWeight: 800, color: '#475569', marginBottom: '4px' }}>
+                    Optional: Add Extra Mid-Route Drop Stop (e.g. Damoh Highway Drop)
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="text"
+                      placeholder="Optional extra drop point..."
+                      value={extraDropText}
+                      onChange={(e) => setExtraDropText(e.target.value)}
+                      style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = extraDropText.trim();
+                        if (!v) return;
+                        setNewTour((p) => ({ ...p, extraMidDrops: [...(p.extraMidDrops || []), v] }));
+                        setExtraDropText('');
+                      }}
+                      style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '7px', padding: '0 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      + Drop
+                    </button>
+                  </div>
+                  {(newTour.extraMidDrops || []).length > 0 && (
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' }}>
+                      {newTour.extraMidDrops.map((d, i) => (
+                        <span key={i} style={{ background: '#fef3c7', color: '#92400e', fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '99px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          {d}
+                          <button
+                            type="button"
+                            onClick={() => setNewTour((p) => ({ ...p, extraMidDrops: p.extraMidDrops.filter((_, idx) => idx !== i) }))}
+                            style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 900, cursor: 'pointer', padding: 0 }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Selective Inclusions & Exclusions Builder (With Toggle + Instant Remove ×) */}
+              <div style={{
+                backgroundColor: '#f0fdf4',
+                border: '1.5px solid #bbf7d0',
+                borderRadius: '14px',
+                padding: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}>
+                <div>
+                  <div style={{ fontSize: '11px', fontWeight: 900, color: '#065f46', textTransform: 'uppercase', marginBottom: '4px' }}>
+                    ✅ What Package Includes (Tap to Add / Click × to Exclude)
+                  </div>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                    {YATRA_INCLUSION_PRESETS.map((item) => {
+                      const active = (newTour.inclusions || []).includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              inclusions: active
+                                ? prev.inclusions.filter((x) => x !== item)
+                                : [...(prev.inclusions || []), item],
+                            }))
+                          }
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: '99px',
+                            border: active ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                            backgroundColor: active ? '#059669' : '#ffffff',
+                            color: active ? '#ffffff' : '#334155',
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {active ? '✓ ' : '+ '}{item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {(newTour.inclusions || []).length > 0 && (
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                      {newTour.inclusions.map((inc) => (
+                        <span key={inc} style={{ background: '#dcfce7', color: '#065f46', fontSize: '10.5px', fontWeight: 800, padding: '3px 8px', borderRadius: '8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          {inc}
+                          <button
+                            type="button"
+                            aria-label={`Remove ${inc}`}
+                            onClick={() => setNewTour((prev) => ({ ...prev, inclusions: prev.inclusions.filter((x) => x !== inc) }))}
+                            style={{ background: 'none', border: 'none', color: '#dc2626', fontWeight: 900, cursor: 'pointer', padding: 0, fontSize: '12px' }}
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add custom included service (e.g. Evening Tea & Kachori)..."
+                      value={customInclusionText}
+                      onChange={(e) => setCustomInclusionText(e.target.value)}
+                      style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #86efac', fontSize: '11.5px', background: '#fff' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = customInclusionText.trim();
+                        if (!v) return;
+                        setNewTour((p) => ({ ...p, inclusions: p.inclusions.includes(v) ? p.inclusions : [...p.inclusions, v] }));
+                        setCustomInclusionText('');
+                      }}
+                      style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '7px', padding: '0 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      + Include
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px dashed #86efac', paddingTop: '9px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 900, color: '#991b1b', textTransform: 'uppercase', marginBottom: '4px' }}>
+                    ❌ Excluded (Customer Pays Extra — Tap or Remove ×)
+                  </div>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                    {YATRA_EXCLUSION_PRESETS.map((item) => {
+                      const active = (newTour.exclusions || []).includes(item);
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() =>
+                            setNewTour((prev) => ({
+                              ...prev,
+                              exclusions: active
+                                ? prev.exclusions.filter((x) => x !== item)
+                                : [...(prev.exclusions || []), item],
+                            }))
+                          }
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: '99px',
+                            border: active ? '1.5px solid #dc2626' : '1px solid #cbd5e1',
+                            backgroundColor: active ? '#dc2626' : '#ffffff',
+                            color: active ? '#ffffff' : '#334155',
+                            fontSize: '10.5px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {active ? '✕ ' : '+ '}{item}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="text"
+                      placeholder="Add custom exclusion (e.g. Temple VIP Pass)..."
+                      value={customExclusionText}
+                      onChange={(e) => setCustomExclusionText(e.target.value)}
+                      style={{ flex: 1, padding: '6px 8px', borderRadius: '7px', border: '1px solid #fca5a5', fontSize: '11.5px', background: '#fff' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = customExclusionText.trim();
+                        if (!v) return;
+                        setNewTour((p) => ({ ...p, exclusions: p.exclusions.includes(v) ? p.exclusions : [...p.exclusions, v] }));
+                        setCustomExclusionText('');
+                      }}
+                      style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: '7px', padding: '0 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      + Exclude
+                    </button>
+                  </div>
+                </div>
               </div>
 
               {/* Banner Image Upload & Social Media Dimension Guidelines */}

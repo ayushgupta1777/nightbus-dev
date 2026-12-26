@@ -7,6 +7,7 @@ import {
   getOwnerRevenueTransactions,
   getOwnerSettlements,
   requestOwnerWithdrawal,
+  getOwnerStaffOperations,
 } from '../../services/ownerService';
 import { 
   ArrowLeft, 
@@ -72,6 +73,14 @@ const WalletScreen = () => {
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [activeTab, setActiveTab] = useState('transactions'); // 'transactions' | 'payouts'
   const [payoutRequests, setPayoutRequests] = useState(() => loadLocalPayouts());
+  const [ownerLedgerSearch, setOwnerLedgerSearch] = useState('');
+  const [ownerSummary, setOwnerSummary] = useState({
+    grossReceived: 0,
+    excludedCancelled: 0,
+    withdrawnTotal: 0,
+    pendingWithCompany: 0,
+    topUpTotal: 0,
+  });
 
   useEffect(() => {
     loadWalletData();
@@ -86,11 +95,12 @@ const WalletScreen = () => {
     try {
       setLoading(true);
 
-      const [walletSettled, txnSettled, ownerTxnSettled, settlementsSettled] = await Promise.allSettled([
+      const [walletSettled, txnSettled, ownerTxnSettled, settlementsSettled, staffOpsSettled] = await Promise.allSettled([
         api.get('/wallet'),
         api.get('/wallet/transactions?limit=50'),
         isOwner ? getOwnerRevenueTransactions() : Promise.resolve(null),
         isOwner ? getOwnerSettlements() : Promise.resolve(null),
+        isOwner ? getOwnerStaffOperations() : Promise.resolve(null),
       ]);
 
       const walletRes = walletSettled.status === 'fulfilled' ? walletSettled.value : null;
@@ -132,35 +142,96 @@ const WalletScreen = () => {
         }
       }
 
-      // Owner Trip Revenue & Local Booking Credits
+      // Owner Trip Revenue & Passenger-Bus-Crew Settlement Ledger (Excludes Cancelled Bookings!)
       let localBookingCredits = 0;
+      let cancelledExcludedTotal = 0;
       if (isOwner) {
         const ownerSegs =
           ownerTxnSettled.status === 'fulfilled'
             ? ownerTxnSettled.value?.data?.transactions || ownerTxnSettled.value?.transactions || []
             : [];
+        const manifestEntries =
+          staffOpsSettled.status === 'fulfilled'
+            ? staffOpsSettled.value?.data?.manifest || []
+            : [];
+        const manifestByPnr = new Map(manifestEntries.map((m) => [String(m.pnr || ''), m]));
+
+        const isCancelledStatus = (st = '') =>
+          ['cancelled', 'cancelled_with_refund', 'refunded', 'rejected'].includes(String(st).toLowerCase());
 
         const mappedOwnerSegs = Array.isArray(ownerSegs)
-          ? ownerSegs.map((seg) => ({
-              _id: seg._id,
-              type: 'credit',
-              title: `${seg.routeId?.routeName || 'Trip Fare'} • ${seg.busId?.busName || 'Coach'}`,
-              description: `Seat ${seg.seatNumber || 'Berth'}`,
-              amount: Number(seg.ownerEarnings || seg.fare || seg.totalAmount || 0),
-              status: seg.status || 'completed',
-              createdAt: seg.travelDate || seg.createdAt,
-            }))
+          ? ownerSegs
+              .filter((seg) => {
+                if (isCancelledStatus(seg.status)) {
+                  cancelledExcludedTotal += Number(seg.ownerEarnings || seg.fare || seg.totalAmount || 0);
+                  return false;
+                }
+                return true;
+              })
+              .map((seg) => ({
+                _id: seg._id,
+                type: 'credit',
+                passengerName: seg.customerId?.name || seg.passengerName || 'Verified Passenger',
+                busLabel: seg.busId?.busNumber || seg.busId?.registrationNumber || seg.busId?.busName || 'Fleet Coach',
+                crewLabel: seg.boardedBy?.staffName || 'Assigned Conductor',
+                title: `${seg.routeId?.routeName || 'Trip Fare'} • ${seg.busId?.busName || 'Coach'}`,
+                description: `Seat ${seg.seatNumber || 'Berth'}`,
+                amount: Number(seg.ownerEarnings || seg.fare || seg.totalAmount || 0),
+                status: seg.status || 'completed',
+                createdAt: seg.travelDate || seg.createdAt,
+              }))
           : [];
 
-        const confirmedLocalTrips = [...reduxBookings, ...reduxYatraBookings]
-          .filter((b) => b && b.status !== 'cancelled' && Number(b.amount || b.totalAmount || 0) > 0)
+        const manifestLedgerItems = manifestEntries
+          .filter((m) => {
+            if (isCancelledStatus(m.status)) {
+              cancelledExcludedTotal += Number(m.amount || 0);
+              return false;
+            }
+            return Number(m.amount || 0) > 0;
+          })
+          .map((m) => ({
+            _id: m._id || m.pnr,
+            type: 'credit',
+            passengerName: m.passengerName || 'Passenger',
+            busLabel: m.busNumber || 'Fleet Coach',
+            crewLabel: m.boardedBy?.staffName
+              ? `${m.boardedBy.staffName} (${m.boardedBy.staffRole || 'Crew'})`
+              : m.droppedBy?.staffName || 'Bus Conductor',
+            title: `${m.routeOrTourTitle || 'Journey'} • PNR ${m.pnr}`,
+            description: `Passenger ${m.passengerName} • Bus ${m.busNumber || 'Assigned'}`,
+            amount: Number(m.amount || 0),
+            status: m.isBoarded || m.isDropped ? 'completed' : 'company_escrow',
+            createdAt: m.travelDate || new Date().toISOString(),
+          }));
+
+        let localYatraList = [];
+        try {
+          const rawY = window.localStorage.getItem('nightbus_local_yatra_bookings');
+          const parsedY = rawY ? JSON.parse(rawY) : [];
+          if (Array.isArray(parsedY)) localYatraList = parsedY;
+        } catch {}
+
+        const confirmedLocalTrips = [...reduxBookings, ...reduxYatraBookings, ...localYatraList]
+          .filter((b) => {
+            if (!b) return false;
+            if (isCancelledStatus(b.status)) {
+              cancelledExcludedTotal += Number(b.amount || b.totalAmount || 0);
+              return false;
+            }
+            return Number(b.amount || b.totalAmount || 0) > 0;
+          })
           .map((b) => {
             const amt = Number(b.amount || b.totalAmount || 0);
             localBookingCredits += amt;
+            const mHit = manifestByPnr.get(String(b.pnr || ''));
             return {
               _id: b._id || b.pnr || `trip_${Date.now()}`,
               type: 'credit',
-              title: b.isYatra
+              passengerName: b.passengers?.[0]?.name || user?.name || 'Verified Customer',
+              busLabel: b.busNumber || b.busName || 'NightBus Fleet',
+              crewLabel: mHit?.boardedBy?.staffName || 'Assigned Conductor',
+              title: b.isYatra || b.packageId
                 ? `Yatra: ${b.title || 'Pilgrimage Tour'}`
                 : `${b.from || 'Origin'} ➔ ${b.to || 'Destination'} (${(b.seats || []).length || 1} Berth${(b.seats || []).length > 1 ? 's' : ''})`,
               description: b.busName ? `${b.busName} • PNR ${b.pnr || ''}` : `PNR ${b.pnr || ''}`,
@@ -171,38 +242,22 @@ const WalletScreen = () => {
           });
 
         const existingIds = new Set(transactionsData.map((t) => t._id || t.id));
-        const extraCredits = [...confirmedLocalTrips, ...mappedOwnerSegs].filter(
-          (item) => item._id && !existingIds.has(item._id)
+        const extraCredits = [...confirmedLocalTrips, ...manifestLedgerItems, ...mappedOwnerSegs].filter(
+          (item) => {
+            if (!item._id || existingIds.has(item._id)) return false;
+            existingIds.add(item._id);
+            return true;
+          }
         );
-        transactionsData = [...extraCredits, ...transactionsData];
+        transactionsData = [...extraCredits, ...transactionsData.filter((t) => !isCancelledStatus(t.status))];
       }
 
       setTransactions(transactionsData || []);
 
-      const baseWallet = walletData || {
-        balance: 0,
-        totalAdded: 0,
-        totalSpent: 0,
-        isFrozen: false,
-      };
-      if (isOwner && localBookingCredits > 0) {
-        const localPayoutTotal = loadLocalPayouts()
-          .filter((p) => p.status !== 'cancelled' && p.status !== 'rejected')
-          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-        const adjustedBalance = Math.max(
-          Number(baseWallet.balance || 0),
-          Math.max(0, localBookingCredits - localPayoutTotal)
-        );
-        setWallet({
-          ...baseWallet,
-          balance: adjustedBalance,
-          totalAdded: Math.max(Number(baseWallet.totalAdded || 0), localBookingCredits),
-        });
-      } else {
-        setWallet(baseWallet);
-      }
+      const allOwnerCredits = (transactionsData || [])
+        .filter((t) => t.type === 'credit' || t.type === 'transfer_in')
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
-      // 3. Payouts & Settlements for Owner or Vendor
       if (isOwner) {
         const remoteSettlements =
           settlementsSettled.status === 'fulfilled'
@@ -220,7 +275,30 @@ const WalletScreen = () => {
           }
         );
         setPayoutRequests(mergedPayouts);
-      } else if (activeRole === 'vendor' || user?.isFoodVendor) {
+
+        const activePayoutSum = mergedPayouts
+          .filter((p) => !['cancelled', 'rejected'].includes(String(p.status || '').toLowerCase()))
+          .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+        const gross = Math.max(allOwnerCredits, Number(baseWallet.totalAdded || 0));
+        const avail = Math.max(Number(baseWallet.balance || 0), Math.max(0, gross - activePayoutSum));
+        const pendingCompany = Math.max(0, gross - activePayoutSum - Number(baseWallet.balance || 0));
+        setOwnerSummary({
+          grossReceived: gross,
+          excludedCancelled: cancelledExcludedTotal,
+          withdrawnTotal: activePayoutSum,
+          pendingWithCompany: pendingCompany,
+          topUpTotal: Number(baseWallet.totalAdded || 0),
+        });
+        setWallet({
+          ...baseWallet,
+          balance: avail,
+          totalAdded: gross,
+        });
+      } else {
+        setWallet(baseWallet);
+      }
+
+      if (!isOwner && (activeRole === 'vendor' || user?.isFoodVendor)) {
         try {
           const payoutsRes = await api.get('/wallet/payouts');
           const payoutsData = payoutsRes?.success && payoutsRes?.data?.settlements
@@ -662,6 +740,56 @@ const WalletScreen = () => {
           </div>
         )}
 
+        {/* ─── Owner Passenger-Bus-Crew Settlement Summary Card ────────────── */}
+        {isOwner && (
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1.5px solid #cbd5e1',
+              padding: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+              boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 900, color: '#1e1b4b', textTransform: 'uppercase' }}>
+                🧾 Company Settlement & Verified Passenger Breakdown
+              </span>
+              <span style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626', background: '#fef2f2', padding: '2px 8px', borderRadius: '99px' }}>
+                Cancelled Excluded: ₹{ownerSummary.excludedCancelled.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
+              <div style={{ background: '#ecfdf5', borderRadius: '10px', padding: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#065f46' }}>RECEIVED</div>
+                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#059669' }}>₹{ownerSummary.grossReceived.toLocaleString('en-IN')}</div>
+              </div>
+              <div style={{ background: '#fffbeb', borderRadius: '10px', padding: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#92400e' }}>WITHDRAWN</div>
+                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#d97706' }}>₹{ownerSummary.withdrawnTotal.toLocaleString('en-IN')}</div>
+              </div>
+              <div style={{ background: '#eef2ff', borderRadius: '10px', padding: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#3730a3' }}>AT COMPANY</div>
+                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#4338ca' }}>₹{ownerSummary.pendingWithCompany.toLocaleString('en-IN')}</div>
+              </div>
+              <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '8px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#475569' }}>TOP-UP / BAL</div>
+                <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>₹{Number(wallet?.balance || 0).toLocaleString('en-IN')}</div>
+              </div>
+            </div>
+            <input
+              type="text"
+              placeholder="Filter ledger by passenger name, bus number, PNR, or crew member..."
+              value={ownerLedgerSearch}
+              onChange={(e) => setOwnerLedgerSearch(e.target.value)}
+              style={{ padding: '8px 10px', borderRadius: '9px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+            />
+          </div>
+        )}
+
         {/* ─── Earnings / Payouts Switcher (Owner & Vendor) ─────────────────── */}
         {isEarningRole && (
           <div style={{
@@ -841,7 +969,15 @@ const WalletScreen = () => {
               </span>
             </div>
           ) : (
-            transactions.map((txn, index) => {
+            transactions
+              .filter((txn) => {
+                if (!isOwner || !ownerLedgerSearch.trim()) return true;
+                const q = ownerLedgerSearch.trim().toLowerCase();
+                return `${txn.title || ''} ${txn.description || ''} ${txn.passengerName || ''} ${txn.busLabel || ''} ${txn.crewLabel || ''}`
+                  .toLowerCase()
+                  .includes(q);
+              })
+              .map((txn, index) => {
               const isCredit = txn.type === 'credit' || txn.type === 'transfer_in';
               const isDebit = txn.type === 'debit' || txn.type === 'transfer_out';
 
@@ -873,9 +1009,16 @@ const WalletScreen = () => {
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a' }}>
+                      <span style={{ fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>
                         {txn.title || txn.description || 'Wallet Transaction'}
                       </span>
+                      {isOwner && (txn.passengerName || txn.busLabel || txn.crewLabel) && (
+                        <span style={{ fontSize: '11.5px', color: '#334155', fontWeight: 700, marginTop: '2px' }}>
+                          {txn.passengerName ? `👤 ${txn.passengerName}` : ''}
+                          {txn.busLabel ? ` • 🚌 ${txn.busLabel}` : ''}
+                          {txn.crewLabel ? ` • 🛡️ ${txn.crewLabel}` : ''}
+                        </span>
+                      )}
                       <span style={{ fontSize: '11px', color: '#64748b' }}>
                         {formatDate(txn.createdAt || txn.date)}
                       </span>
