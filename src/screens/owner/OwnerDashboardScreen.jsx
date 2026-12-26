@@ -12,6 +12,11 @@ import {
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import { NightBusHighwayStrip } from '../../components/BusRoadAnimation';
 import OwnerCrewOperationsHub from '../../components/OwnerCrewOperationsHub';
+import {
+  saveAdminBusDecision,
+  loadAdminBusDecisions,
+  formatSlaRemaining,
+} from '../../utils/fleetComplianceStore';
 import { 
   Bus, 
   Wallet, 
@@ -82,7 +87,10 @@ const OwnerDashboardScreen = () => {
   const isAdmin = activeRole === 'admin' || user?.role === 'admin';
 
   // Admin Oversight State
-  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'payouts' | 'policies'
+  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'bus_approvals' | 'payouts' | 'policies'
+  const [busApprovalFilter, setBusApprovalFilter] = useState('pending_approval'); // 'all' | 'pending_approval' | 'approved' | 'rejected'
+  const [rejectingBus, setRejectingBus] = useState(null);
+  const [busRejectReason, setBusRejectReason] = useState('RC / Chassis / Insurance document clarity check required');
   const [fleetFilter, setFleetFilter] = useState('all'); // 'all' | 'on_duty' | 'depot'
   const [payoutFilter, setPayoutFilter] = useState('all'); // 'all' | 'pending' | 'paid' | 'cancelled'
   const [rejectingPayout, setRejectingPayout] = useState(null);
@@ -192,10 +200,25 @@ const OwnerDashboardScreen = () => {
             ownerName: b.ownerName || 'Bus Owner',
             busName: b.busName || 'Night Bus Coach',
             chassisNumber: b.chassisNumber || 'MP-04-NB-0000',
+            registrationNumber: b.registrationNumber || b.chassisNumber || 'MP-04-NB-0000',
+            vinChassisNumber: b.vinChassisNumber || '',
+            insuranceNumber: b.insuranceNumber || b.insurancePolicyNumber || 'PENDING',
+            permitNumber: b.permitNumber || '',
+            fitnessNumber: b.fitnessNumber || '',
+            rcPhoto: b.rcPhoto || '',
+            insurancePhoto: b.insurancePhoto || '',
+            fitnessPhoto: b.fitnessPhoto || '',
+            permitPhoto: b.permitPhoto || '',
+            crewRoster: b.crewRoster || null,
+            layoutPreset: b.layoutPreset || '',
+            verificationStatus: b.verificationStatus || (b.isNewlyCreated ? 'pending_approval' : 'approved'),
+            verificationSlaHours: b.verificationSlaHours || 48,
+            verificationSubmittedAt: b.verificationSubmittedAt || b.createdAt || new Date().toISOString(),
+            rejectionReason: b.rejectionReason || '',
             busType: b.busType || 'AC Sleeper 2+1',
             totalSeats: Number(b.totalSeats) || 36,
             route: b.corridors?.[0]?.name || 'Intercity Corridor',
-            status: b.isActive === false ? 'In Depot' : 'Active',
+            status: b.verificationStatus === 'pending_approval' ? 'Pending Verification' : b.isActive === false ? 'In Depot' : 'Active',
           }));
         }
       } catch {}
@@ -207,25 +230,48 @@ const OwnerDashboardScreen = () => {
         if (Array.isArray(list)) {
           remoteBuses = list.map((b) => ({
             _id: b._id,
-            companyName: b.ownerId?.companyName || b.ownerId?.name || b.operatorName || b.busName || 'Fleet Company',
+            companyName: b.companyName || b.ownerId?.companyName || b.ownerId?.name || b.operatorName || b.busName || 'Fleet Company',
             ownerName: b.ownerId?.name || 'Verified Owner',
             busName: b.busName || b.operatorName || 'Coach',
             chassisNumber: b.chassisNumber || b.registrationNumber || 'MP-NB',
+            registrationNumber: b.registrationNumber || b.chassisNumber || 'MP-NB',
+            vinChassisNumber: b.vinChassisNumber || b.chassisNumber || '',
+            insuranceNumber: b.insurancePolicyNumber || b.insuranceNumber || 'PENDING',
+            permitNumber: b.permitNumber || '',
+            fitnessNumber: b.fitnessNumber || '',
+            crewRoster: b.crewRoster || null,
+            layoutPreset: b.layoutPreset || '',
+            verificationStatus: b.verificationStatus || 'approved',
+            verificationSlaHours: b.verificationSlaHours || 48,
+            verificationSubmittedAt: b.verificationSubmittedAt || b.createdAt,
+            rejectionReason: b.rejectionReason || '',
             busType: b.busType || 'Sleeper',
             totalSeats: Number(b.totalSeats) || 36,
             route: 'Active Route',
-            status: b.isActive === false ? 'In Depot' : 'On Route',
+            status: b.verificationStatus === 'pending_approval' ? 'Pending Verification' : b.isActive === false ? 'In Depot' : 'On Route',
           }));
         }
       } catch {}
 
+      const busDecisions = loadAdminBusDecisions();
       const seen = new Set();
-      const mergedBuses = [...remoteBuses, ...localBuses, ...SEEDED_COMPANIES_BUSES].filter((b) => {
-        const k = (b.chassisNumber || b._id || '').toUpperCase();
-        if (!k || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
+      const mergedBuses = [...remoteBuses, ...localBuses, ...SEEDED_COMPANIES_BUSES]
+        .filter((b) => {
+          const k = (b.chassisNumber || b._id || '').toUpperCase();
+          if (!k || seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .map((b) => {
+          const d = busDecisions[String(b._id)];
+          if (!d) return b;
+          return {
+            ...b,
+            verificationStatus: d.verificationStatus,
+            rejectionReason: d.rejectionReason || b.rejectionReason,
+            status: d.verificationStatus === 'approved' ? 'Active' : d.verificationStatus === 'rejected' ? 'Rejected' : 'Pending Verification',
+          };
+        });
       setAllCompanyBuses(mergedBuses);
 
       // 2. Load withdrawal payout requests
@@ -278,6 +324,36 @@ const OwnerDashboardScreen = () => {
 
     loadAdminData();
   }, [isAdmin]);
+
+  const handleAdminBusDecision = async (busItem, decision, reason = '') => {
+    const nextStatus = decision === 'approve' ? 'approved' : 'rejected';
+    try {
+      await api.patch(`/admin/buses/${busItem._id}/verify`, {
+        decision: decision === 'approve' ? 'approve' : 'reject',
+        reason,
+      });
+    } catch {}
+    saveAdminBusDecision(busItem._id, nextStatus, reason);
+    setAllCompanyBuses((prev) =>
+      prev.map((b) =>
+        String(b._id) === String(busItem._id)
+          ? {
+              ...b,
+              verificationStatus: nextStatus,
+              rejectionReason: decision === 'reject' ? reason : '',
+              status: decision === 'approve' ? 'Active' : 'Rejected',
+            }
+          : b
+      )
+    );
+    setRejectingBus(null);
+    setAdminToast(
+      decision === 'approve'
+        ? `✅ ${busItem.busName} (${busItem.registrationNumber || busItem.chassisNumber}) verified & activated live!`
+        : `❌ ${busItem.busName} document verification rejected: ${reason}`
+    );
+    setTimeout(() => setAdminToast(''), 4000);
+  };
 
   const handleAdminPayoutDecision = async (payoutId, decision, note = '') => {
     const targetStatus = decision === 'approve' ? 'paid' : 'cancelled';
@@ -465,7 +541,7 @@ const OwnerDashboardScreen = () => {
         <div style={{ padding: '14px 16px 6px' }}>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr',
+            gridTemplateColumns: 'repeat(4, 1fr)',
             backgroundColor: '#e2e8f0',
             borderRadius: '14px',
             padding: '4px',
@@ -479,13 +555,29 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'companies' ? '#0f172a' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 6px',
-                fontSize: '11.5px',
+                padding: '9px 4px',
+                fontSize: '11px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
             >
-              Companies ({allCompanyBuses.length})
+              Fleet ({allCompanyBuses.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('bus_approvals')}
+              style={{
+                backgroundColor: adminTab === 'bus_approvals' ? '#ffffff' : 'transparent',
+                color: adminTab === 'bus_approvals' ? '#059669' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 4px',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Bus Verify ({allCompanyBuses.filter((b) => b.verificationStatus === 'pending_approval').length})
             </button>
             <button
               type="button"
@@ -495,8 +587,8 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'payouts' ? '#b91c1c' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 6px',
-                fontSize: '11.5px',
+                padding: '9px 4px',
+                fontSize: '11px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -511,8 +603,8 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'policies' ? '#4f46e5' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 6px',
-                fontSize: '11.5px',
+                padding: '9px 4px',
+                fontSize: '11px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -521,6 +613,157 @@ const OwnerDashboardScreen = () => {
             </button>
           </div>
         </div>
+
+        {/* ── Tab 1B: Admin 24-72h Fleet & Document Verification Queue ── */}
+        {adminTab === 'bus_approvals' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div style={{
+              backgroundColor: '#ecfeff',
+              border: '1.5px solid #a5f3fc',
+              borderRadius: '14px',
+              padding: '12px 14px',
+            }}>
+              <div style={{ fontSize: '11px', fontWeight: 900, color: '#0e7490', textTransform: 'uppercase' }}>
+                🛡️ 24–72 Hour Admin Fleet & Document Verification Gate
+              </div>
+              <div style={{ fontSize: '12px', color: '#155e75', marginTop: '3px', fontWeight: 600 }}>
+                Review each Bus Owner&apos;s RC Registration No., Chassis VIN, Insurance Policy, Permit/Fitness & Crew before approving live onto dashboards.
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { id: 'pending_approval', label: `Pending Review (${allCompanyBuses.filter((b) => b.verificationStatus === 'pending_approval').length})` },
+                { id: 'approved', label: `Approved (${allCompanyBuses.filter((b) => !b.verificationStatus || b.verificationStatus === 'approved').length})` },
+                { id: 'rejected', label: `Rejected (${allCompanyBuses.filter((b) => b.verificationStatus === 'rejected').length})` },
+                { id: 'all', label: `All (${allCompanyBuses.length})` },
+              ].map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setBusApprovalFilter(pill.id)}
+                  style={{
+                    borderRadius: '20px',
+                    padding: '6px 11px',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    border: busApprovalFilter === pill.id ? '1.5px solid #0e7490' : '1px solid #cbd5e1',
+                    backgroundColor: busApprovalFilter === pill.id ? '#0e7490' : '#ffffff',
+                    color: busApprovalFilter === pill.id ? '#ffffff' : '#475569',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {allCompanyBuses
+              .filter((b) => {
+                const st = b.verificationStatus || 'approved';
+                return busApprovalFilter === 'all' ? true : st === busApprovalFilter;
+              })
+              .map((b) => {
+                const st = b.verificationStatus || 'approved';
+                return (
+                  <div
+                    key={b._id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      border: st === 'pending_approval' ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
+                      borderRadius: '16px',
+                      padding: '14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+                      <div>
+                        <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#0f172a' }}>
+                          {b.busName} ({b.totalSeats} {b.busType})
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 700 }}>
+                          {b.companyName} • Owner: {b.ownerName}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          padding: '3px 9px',
+                          borderRadius: '99px',
+                          backgroundColor: st === 'approved' ? '#dcfce7' : st === 'rejected' ? '#fee2e2' : '#fef3c7',
+                          color: st === 'approved' ? '#065f46' : st === 'rejected' ? '#991b1b' : '#92400e',
+                        }}
+                      >
+                        {st === 'approved' ? '✅ Verified Live' : st === 'rejected' ? '❌ Rejected' : '⏳ Pending 24-72h Review'}
+                      </span>
+                    </div>
+
+                    <div style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '9px 11px', fontSize: '11.5px', color: '#334155', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '6px' }}>
+                      <div><strong>RC No:</strong> {b.registrationNumber || b.chassisNumber}</div>
+                      <div><strong>Chassis VIN:</strong> {b.vinChassisNumber || b.chassisNumber}</div>
+                      <div><strong>Insurance:</strong> {b.insuranceNumber || 'Verified On File'}</div>
+                      {b.permitNumber && <div><strong>Permit:</strong> {b.permitNumber}</div>}
+                      {b.fitnessNumber && <div><strong>Fitness:</strong> {b.fitnessNumber}</div>}
+                    </div>
+
+                    {b.crewRoster && (
+                      <div style={{ fontSize: '11px', color: '#312e81', backgroundColor: '#eef2ff', padding: '7px 10px', borderRadius: '9px', fontWeight: 700 }}>
+                        Crew: 👑 Captain {b.crewRoster.captainName} • 🎫 Conductor {b.crewRoster.conductorName}
+                        {b.crewRoster.cleanerName ? ` • 🧹 Cleaner ${b.crewRoster.cleanerName}` : ''}
+                      </div>
+                    )}
+
+                    {(b.rcPhoto || b.insurancePhoto || b.permitPhoto || b.fitnessPhoto) && (
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {[
+                          { label: 'RC', img: b.rcPhoto },
+                          { label: 'Insurance', img: b.insurancePhoto },
+                          { label: 'Fitness', img: b.fitnessPhoto },
+                          { label: 'Permit', img: b.permitPhoto },
+                        ]
+                          .filter((d) => d.img)
+                          .map((d) => (
+                            <div key={d.label} style={{ textAlign: 'center' }}>
+                              <img src={d.img} alt={d.label} style={{ width: '64px', height: '44px', objectFit: 'cover', borderRadius: '7px', border: '1px solid #cbd5e1' }} />
+                              <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#475569' }}>{d.label}</div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>
+                      ⏱️ {formatSlaRemaining(b.verificationSubmittedAt, b.verificationSlaHours || 48)}
+                    </div>
+
+                    {st !== 'approved' && (
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '6px', borderTop: '1px solid #f1f5f9' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleAdminBusDecision(b, 'approve')}
+                          style={{ backgroundColor: '#059669', color: '#ffffff', border: 'none', borderRadius: '9px', padding: '9px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          ✅ Approve & Go Live
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBusRejectReason('Document mismatch (RC / Chassis / Insurance). Re-submit.');
+                            setRejectingBus(b);
+                          }}
+                          style={{ backgroundColor: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', borderRadius: '9px', padding: '9px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                        >
+                          ❌ Reject Docs
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        )}
 
         {/* ── Tab 1: All Companies & Buses Overview ── */}
         {adminTab === 'companies' && (
@@ -1147,6 +1390,60 @@ const OwnerDashboardScreen = () => {
                   style={{ flex: 1, backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
                 >
                   Confirm Reject
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {rejectingBus && (
+          <div style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            zIndex: 100001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}>
+            <div style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              padding: '18px',
+              width: '100%',
+              maxWidth: '380px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}>
+              <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a' }}>
+                Reject Bus Document Verification?
+              </div>
+              <div style={{ fontSize: '12px', color: '#475569' }}>
+                {rejectingBus.busName} ({rejectingBus.registrationNumber || rejectingBus.chassisNumber})
+              </div>
+              <textarea
+                rows={2}
+                value={busRejectReason}
+                onChange={(e) => setBusRejectReason(e.target.value)}
+                placeholder="Reason (e.g. RC / Chassis / Insurance mismatch)..."
+                style={{ width: '100%', padding: '9px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box', fontFamily: 'inherit' }}
+              />
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setRejectingBus(null)}
+                  style={{ flex: 1, backgroundColor: '#f1f5f9', color: '#334155', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAdminBusDecision(rejectingBus, 'reject', busRejectReason)}
+                  style={{ flex: 1, backgroundColor: '#dc2626', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  Reject Bus Docs
                 </button>
               </div>
             </div>

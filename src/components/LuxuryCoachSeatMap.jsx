@@ -1,19 +1,22 @@
 // ==================== src/components/LuxuryCoachSeatMap.jsx ====================
 import React from 'react';
+import { getLayoutPresetById, inferPresetIdFromBusType } from '../utils/coachLayoutBuilder';
 
 /**
- * Generates an authentic Indian 1+2 Top-Class AC Sleeper (1 Left + 2 Right) / 2+2 Push-Back Seater layout.
- * Defaults to a full 40-berth (20 Lower + 20 Upper) Multi-Axle Volvo Luxury Coach.
+ * Generates an authentic Indian bus layout (2+3, 2+2, 1+1, 1+2, Double Decker, Single Decker Seater).
  */
 export const buildCoachSeats = ({
   totalSeats = 40,
   baseFare = 899,
   busType = 'Multi-Axle Volvo Sleeper 1+2',
+  layoutPreset = '',
   bookedSet = new Set(),
   ladiesSet = new Set(['L3', 'L6', 'L12', 'U3', 'U6', 'U12']),
 } = {}) => {
-  const safeTotal = Math.max(20, Math.min(48, Number(totalSeats) || 40));
-  const isSeaterOnly = /seater/i.test(busType) && !/sleeper/i.test(busType);
+  const safeTotal = Math.max(12, Math.min(80, Number(totalSeats) || 40));
+  const resolvedPresetId = inferPresetIdFromBusType(busType, layoutPreset);
+  const preset = getLayoutPresetById(resolvedPresetId);
+  const isSeaterOnly = !preset.isDoubleDecker || (/seater/i.test(busType) && !/sleeper/i.test(busType) && !/double/i.test(busType));
 
   if (isSeaterOnly) {
     const lower = Array.from({ length: safeTotal }, (_, idx) => {
@@ -22,16 +25,16 @@ export const buildCoachSeats = ({
         number: code,
         code,
         deck: 'lower',
-        price: Number(baseFare) || 799,
+        price: Number(baseFare) || 600,
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
       };
     });
-    return { isSeaterOnly: true, lower, upper: [] };
+    return { isSeaterOnly: true, lower, upper: [], layoutPreset: resolvedPresetId };
   }
 
-  const lowerCount = Math.ceil(safeTotal / 2);
-  const upperCount = safeTotal - lowerCount;
+  const lowerCount = preset.id === 'dd_hybrid' ? Math.min(40, Math.ceil(safeTotal * 0.55)) : Math.ceil(safeTotal / 2);
+  const upperCount = Math.max(4, safeTotal - lowerCount);
 
   const makeDeck = (count, prefix, deckName, fareDelta = 0) =>
     Array.from({ length: count }, (_, idx) => {
@@ -40,7 +43,7 @@ export const buildCoachSeats = ({
         number: code,
         code,
         deck: deckName,
-        price: (Number(baseFare) || 899) + fareDelta,
+        price: Math.max(100, (Number(baseFare) || 800) + fareDelta),
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
       };
@@ -49,44 +52,46 @@ export const buildCoachSeats = ({
   return {
     isSeaterOnly: false,
     lower: makeDeck(lowerCount, 'L', 'lower', 0),
-    upper: makeDeck(upperCount, 'U', 'upper', 50),
+    upper: makeDeck(upperCount, 'U', 'upper', -100),
+    layoutPreset: resolvedPresetId,
   };
 };
 
-const groupIntoCoachRows = (seats = [], isSeaterOnly = false) => {
+const groupIntoCoachRows = (seats = [], isSeaterOnly = false, leftCols = 1, rightCols = 2) => {
   const rows = [];
-  if (isSeaterOnly) {
-    // 2 + Aisle + 2 rows
-    for (let i = 0; i < seats.length; i += 4) {
-      const chunk = seats.slice(i, i + 4);
+  const effectiveLeft = isSeaterOnly ? Math.max(1, leftCols) : leftCols;
+  const effectiveRight = isSeaterOnly ? Math.max(1, rightCols) : rightCols;
+  const perRow = effectiveLeft + effectiveRight;
+
+  if (perRow >= 4 || isSeaterOnly) {
+    for (let i = 0; i < seats.length; i += perRow) {
+      const chunk = seats.slice(i, i + perRow);
       rows.push({
-        type: '2+2',
-        left: chunk.slice(0, 2),
-        right: chunk.slice(2, 4),
+        type: `${effectiveLeft}+${effectiveRight}`,
+        left: chunk.slice(0, effectiveLeft),
+        right: chunk.slice(effectiveLeft, perRow),
       });
     }
     return rows;
   }
 
-  // Authentic 1+2 Sleeper: Left Single Window (1) + Aisle + Right Double Pair (2)
-  // If remainder (e.g. 20 berths = 6 full 1+2 rows + 2 rear executive berths), render rear row neatly aligned across cabin
-  const fullTripleLimit = Math.floor(seats.length / 3) * 3;
-  const remainder = seats.length - fullTripleLimit;
+  const fullLimit = Math.floor(seats.length / perRow) * perRow;
+  const remainder = seats.length - fullLimit;
 
-  for (let i = 0; i < fullTripleLimit; i += 3) {
+  for (let i = 0; i < fullLimit; i += perRow) {
     rows.push({
-      type: '1+2',
-      left: seats.slice(i, i + 1),
-      right: seats.slice(i + 1, i + 3),
+      type: `${effectiveLeft}+${effectiveRight}`,
+      left: seats.slice(i, i + effectiveLeft),
+      right: seats.slice(i + effectiveLeft, i + perRow),
     });
   }
 
   if (remainder > 0) {
-    const tail = seats.slice(fullTripleLimit);
+    const tail = seats.slice(fullLimit);
     rows.push({
       type: 'rear',
-      left: tail.length === 2 ? [tail[0]] : tail,
-      right: tail.length === 2 ? [tail[1]] : [],
+      left: tail.length >= 2 ? tail.slice(0, Math.ceil(tail.length / 2)) : tail,
+      right: tail.length >= 2 ? tail.slice(Math.ceil(tail.length / 2)) : [],
     });
   }
 
@@ -111,14 +116,33 @@ const LuxuryCoachSeatMap = ({
   selectedNumbers = [],
   onSeatTap,
   isSeaterOnly = false,
+  layoutPreset = '',
   showPrices = true,
   compact = false,
   mode = 'customer', // 'customer' | 'owner'
   coachTitle = '40-Berth Multi-Axle Volvo Luxury Cabin',
 }) => {
-  const hasUpper = !isSeaterOnly && upperSeats.length > 0;
+  const presetMeta = layoutPreset ? getLayoutPresetById(layoutPreset) : null;
+  const effectiveSeaterOnly = presetMeta ? !presetMeta.isDoubleDecker : isSeaterOnly;
+  const activeLeftCols = presetMeta
+    ? activeDeck === 'upper' && presetMeta.upperLeft
+      ? presetMeta.upperLeft
+      : presetMeta.lowerLeft
+    : effectiveSeaterOnly
+    ? 2
+    : 1;
+  const activeRightCols = presetMeta
+    ? activeDeck === 'upper' && presetMeta.upperRight
+      ? presetMeta.upperRight
+      : presetMeta.lowerRight
+    : effectiveSeaterOnly
+    ? 2
+    : 2;
+
+  const hasUpper = !effectiveSeaterOnly && upperSeats.length > 0;
   const currentSeats = activeDeck === 'upper' && hasUpper ? upperSeats : lowerSeats;
-  const rows = groupIntoCoachRows(currentSeats, isSeaterOnly);
+  const rows = groupIntoCoachRows(currentSeats, effectiveSeaterOnly, activeLeftCols, activeRightCols);
+  const gridTemplate = `${Array(activeLeftCols).fill('1fr').join(' ')} 22px ${Array(activeRightCols).fill('1fr').join(' ')}`;
 
   const lowerFree = lowerSeats.filter((s) => !s.isBooked).length;
   const upperFree = upperSeats.filter((s) => !s.isBooked).length;
@@ -158,7 +182,7 @@ const LuxuryCoachSeatMap = ({
         }
       } else {
         borderColor = '#86efac';
-        subText = 'Vacant';
+        subText = showPrices && seat.price ? `₹${seat.price}` : 'Vacant';
       }
       if (isSelected) {
         bg = '#4f46e5';
@@ -276,7 +300,7 @@ const LuxuryCoachSeatMap = ({
             fontWeight: 800,
             color: '#a7f3d0',
           }}>
-            {lowerSeats.length + upperSeats.length} {isSeaterOnly ? 'Seats (2+2)' : 'Berths (2+1)'}
+            {lowerSeats.length + upperSeats.length} {effectiveSeaterOnly ? `Seats (${activeLeftCols}+${activeRightCols})` : `Berths/Seats (${activeLeftCols}+${activeRightCols})`}
           </span>
         </div>
 
@@ -447,7 +471,7 @@ const LuxuryCoachSeatMap = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 24px 1fr 1fr',
+            gridTemplateColumns: gridTemplate,
             gap: '7px',
             textAlign: 'center',
             fontSize: '9px',
@@ -456,22 +480,13 @@ const LuxuryCoachSeatMap = ({
             textTransform: 'uppercase',
           }}
         >
-          {isSeaterOnly ? (
-            <>
-              <span>W</span>
-              <span>Aisle</span>
-              <span>Aisle</span>
-              <span>Aisle</span>
-              <span>W</span>
-            </>
-          ) : (
-            <>
-              <span>Single (L)</span>
-              <span>Aisle</span>
-              <span>Right 1</span>
-              <span>Right 2 (W)</span>
-            </>
-          )}
+          {Array.from({ length: activeLeftCols }).map((_, i) => (
+            <span key={`lh_${i}`}>{i === 0 ? 'W' : 'Left'}</span>
+          ))}
+          <span>Aisle</span>
+          {Array.from({ length: activeRightCols }).map((_, i) => (
+            <span key={`rh_${i}`}>{i === activeRightCols - 1 ? 'W' : `R${i + 1}`}</span>
+          ))}
         </div>
 
         {/* Deck Rows */}
@@ -507,7 +522,7 @@ const LuxuryCoachSeatMap = ({
                 key={`row_${rowIdx}`}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: isSeaterOnly ? '1fr 1fr 22px 1fr 1fr' : '1fr 24px 1fr 1fr',
+                  gridTemplateColumns: gridTemplate,
                   gap: '7px',
                   alignItems: 'center',
                 }}

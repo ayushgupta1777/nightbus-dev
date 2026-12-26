@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getOwnerBuses, addBus } from '../../services/ownerService';
+import api from '../../services/api';
 import {
   getAdminPolicyBundles,
   getPolicyForEntity,
@@ -9,6 +10,18 @@ import {
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import LuxuryCoachSeatMap from '../../components/LuxuryCoachSeatMap';
+import BusLayoutPricePainter from '../../components/BusLayoutPricePainter';
+import {
+  buildSeatConfigFromPreset,
+  getLayoutPresetById,
+  inferPresetIdFromBusType,
+} from '../../utils/coachLayoutBuilder';
+import {
+  loadCrewAuthorityRequests,
+  decideCrewAuthorityRequest,
+  loadAdminBusDecisions,
+  formatSlaRemaining,
+} from '../../utils/fleetComplianceStore';
 import { 
   Bus, 
   Plus, 
@@ -535,6 +548,18 @@ const BusManagementScreen = () => {
 
   const [fleetSearch, setFleetSearch] = useState('');
   const [addBusError, setAddBusError] = useState('');
+  const [crewAuthRequests, setCrewAuthRequests] = useState(() => loadCrewAuthorityRequests());
+  const [editingLayoutBus, setEditingLayoutBus] = useState(null);
+  const [layoutDraft, setLayoutDraft] = useState({
+    layoutPreset: '1x2_sleeper',
+    busType: '1+2 Sleeper',
+    totalSeats: 36,
+    fare: 800,
+    lowerFare: 800,
+    upperFare: 700,
+    seatConfiguration: [],
+  });
+  const [adminDecisionsMap, setAdminDecisionsMap] = useState(() => loadAdminBusDecisions());
 
   const [loading, setLoading] = useState(false);
   const [busToast, setBusToast] = useState('');
@@ -598,9 +623,24 @@ const BusManagementScreen = () => {
     insurancePhoto: '',
     fitnessPhoto: '',
     permitPhoto: '',
-    busType: 'AC Sleeper 2+1',
-    totalSeats: 40,
-    fare: 899,
+    busType: '1+2 Sleeper',
+    layoutPreset: '1x2_sleeper',
+    totalSeats: 36,
+    fare: 800,
+    lowerFare: 800,
+    upperFare: 700,
+    seatConfiguration: buildSeatConfigFromPreset({
+      layoutPreset: '1x2_sleeper',
+      totalSeats: 36,
+      lowerFare: 800,
+      upperFare: 700,
+    }),
+    captainName: '',
+    captainPhone: '',
+    conductorName: '',
+    conductorPhone: '',
+    cleanerName: '',
+    cleanerPhone: '',
     amenities: ['WiFi', 'Charging Port', 'Blanket'],
     homeDepotCity: 'Bhopal',
     homeDepotPincode: '462001',
@@ -626,6 +666,93 @@ const BusManagementScreen = () => {
   };
 
   const isValidRcFormat = (val) => /^[A-Z]{2}[-\s]?\d{1,2}[-\s]?[A-Z]{1,3}[-\s]?\d{3,4}$/i.test((val || '').trim());
+
+  const handleOpenLayoutEditor = (bus) => {
+    const presetId = inferPresetIdFromBusType(bus.busType, bus.layoutPreset);
+    const presetMeta = getLayoutPresetById(presetId);
+    const baseLower = Number(bus.lowerFare || bus.fare || presetMeta.lowerFareDefault);
+    const baseUpper = Number(bus.upperFare || Math.max(200, baseLower - 100));
+    const existing = Array.isArray(bus.seatConfiguration) && bus.seatConfiguration.length > 0
+      ? bus.seatConfiguration
+      : buildSeatConfigFromPreset({
+          layoutPreset: presetId,
+          totalSeats: bus.totalSeats || presetMeta.defaultSeats,
+          lowerFare: baseLower,
+          upperFare: baseUpper,
+        });
+    setEditingLayoutBus(bus);
+    setLayoutDraft({
+      layoutPreset: presetId,
+      busType: presetMeta.busType,
+      totalSeats: existing.length,
+      fare: baseLower,
+      lowerFare: baseLower,
+      upperFare: baseUpper,
+      seatConfiguration: existing,
+    });
+  };
+
+  const handleSaveEditedLayout = () => {
+    if (!editingLayoutBus) return;
+    setBuses((prev) =>
+      prev.map((b) =>
+        String(b._id) === String(editingLayoutBus._id)
+          ? {
+              ...b,
+              layoutPreset: layoutDraft.layoutPreset,
+              busType: layoutDraft.busType,
+              totalSeats: layoutDraft.seatConfiguration.length || layoutDraft.totalSeats,
+              fare: layoutDraft.lowerFare || layoutDraft.fare,
+              lowerFare: layoutDraft.lowerFare,
+              upperFare: layoutDraft.upperFare,
+              seatConfiguration: layoutDraft.seatConfiguration,
+            }
+          : b
+      )
+    );
+    setEditingLayoutBus(null);
+    triggerBusToast('✅ Custom bus layout & seat prices saved!');
+  };
+
+  const handleDecideEmergencyAuthority = async (reqItem, decision) => {
+    const nextList = decideCrewAuthorityRequest(reqItem.id, decision);
+    setCrewAuthRequests(nextList);
+
+    if (reqItem.busId && !String(reqItem.busId).startsWith('trip_') && !String(reqItem.busId).startsWith('b')) {
+      try {
+        await api.patch(`/bus-owner/buses/${reqItem.busId}/crew-authority-request/${reqItem.id}`, {
+          decision: decision === 'approved' ? 'approve' : decision === 'revoked' ? 'revoke' : 'reject',
+        });
+      } catch {}
+    }
+
+    setBuses((prev) =>
+      prev.map((b) => {
+        const matches =
+          String(b._id) === String(reqItem.busId) ||
+          (b.registrationNumber || b.chassisNumber || '').toUpperCase() === (reqItem.busNumber || '').toUpperCase();
+        if (!matches) return b;
+        return {
+          ...b,
+          crewRoster: {
+            ...(b.crewRoster || {}),
+            authorityHolder: decision === 'approved' ? 'driver_emergency' : 'conductor',
+            authorityReason:
+              decision === 'approved'
+                ? `Driver Emergency OTP (${reqItem.issueType})`
+                : 'Primary Conductor Authority',
+          },
+        };
+      })
+    );
+    triggerBusToast(
+      decision === 'approved'
+        ? `✅ Emergency Boarding & OTP Authority granted to Driver (${reqItem.driverName})!`
+        : decision === 'revoked'
+        ? '🔄 OTP Authority restored to Primary Conductor!'
+        : 'Emergency request dismissed.'
+    );
+  };
 
   const openPointsEditor = (bus, scheduleCfg) => {
     const defaultFrom = (scheduleCfg?.from || bus.homeDepot?.city || 'Katni').split(' ')[0];
@@ -1118,6 +1245,165 @@ const BusManagementScreen = () => {
                 opacity: scheduleCfg.isRestDay ? 0.8 : 1,
               }}
             >
+              {/* Top Row: Reg No, Coach Name, Verification Badge, Active Coach Toggle */}
+              {(() => {
+                const admDecision = adminDecisionsMap[String(bus._id)];
+                const verStatus =
+                  admDecision?.verificationStatus ||
+                  bus.verificationStatus ||
+                  (bus.isNewlyCreated ? 'pending_approval' : 'approved');
+                const roster = bus.crewRoster || {
+                  captainName: 'Captain Assigned',
+                  conductorName: 'Conductor Assigned',
+                  authorityHolder: 'conductor',
+                };
+                const busReqs = crewAuthRequests.filter(
+                  (r) =>
+                    String(r.busId) === String(bus._id) ||
+                    (r.busNumber || '').toUpperCase() === (bus.registrationNumber || bus.chassisNumber || '').toUpperCase()
+                );
+                const isDriverEmergency = roster.authorityHolder === 'driver_emergency';
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          padding: '3px 9px',
+                          borderRadius: '99px',
+                          backgroundColor:
+                            verStatus === 'approved'
+                              ? '#dcfce7'
+                              : verStatus === 'rejected'
+                              ? '#fee2e2'
+                              : '#fef3c7',
+                          color:
+                            verStatus === 'approved'
+                              ? '#065f46'
+                              : verStatus === 'rejected'
+                              ? '#991b1b'
+                              : '#92400e',
+                        }}
+                      >
+                        {verStatus === 'approved'
+                          ? '✅ Admin Approved • Live Fleet'
+                          : verStatus === 'rejected'
+                          ? `❌ Verification Rejected: ${admDecision?.rejectionReason || bus.rejectionReason || 'Check Docs'}`
+                          : `⏳ ${formatSlaRemaining(bus.verificationSubmittedAt, bus.verificationSlaHours || 48)}`}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLayoutEditor(bus)}
+                        style={{
+                          backgroundColor: '#eef2ff',
+                          color: '#3730a3',
+                          border: '1px solid #c7d2fe',
+                          borderRadius: '8px',
+                          padding: '3px 9px',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🪑 Layout & Seat Prices ({bus.totalSeats})
+                      </button>
+                    </div>
+
+                    {/* Crew Roster + Boarding Authority Strip */}
+                    <div
+                      style={{
+                        backgroundColor: isDriverEmergency ? '#fffbeb' : '#f8fafc',
+                        border: isDriverEmergency ? '1px solid #f59e0b' : '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '8px 10px',
+                        fontSize: '11px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', color: '#334155', fontWeight: 700 }}>
+                        <span>👑 Captain: <strong>{roster.captainName || 'Assigned'}</strong></span>
+                        <span>🎫 Conductor: <strong>{roster.conductorName || 'Assigned'}</strong></span>
+                        {roster.cleanerName && <span>🧹 Cleaner: <strong>{roster.cleanerName}</strong></span>}
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          padding: '2px 7px',
+                          borderRadius: '99px',
+                          backgroundColor: isDriverEmergency ? '#fef3c7' : '#e0e7ff',
+                          color: isDriverEmergency ? '#92400e' : '#3730a3',
+                        }}
+                      >
+                        {isDriverEmergency ? '🚨 Driver Emergency OTP Active' : '🎫 Conductor OTP Authority'}
+                      </span>
+                    </div>
+
+                    {busReqs.filter((r) => r.status === 'pending' || r.status === 'approved').map((req) => (
+                      <div
+                        key={req.id}
+                        style={{
+                          backgroundColor: '#fef2f2',
+                          border: '1px solid #fecaca',
+                          borderRadius: '10px',
+                          padding: '8px 10px',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                          fontSize: '11px',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 900, color: '#991b1b' }}>
+                            📱 Emergency Request ({req.issueType})
+                          </div>
+                          <div style={{ color: '#7f1d1d' }}>
+                            Driver: {req.driverName} | Conductor: {req.conductorName}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          {req.status === 'pending' ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleDecideEmergencyAuthority(req, 'approved')}
+                                style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '7px', padding: '5px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                              >
+                                ✅ Grant Driver OTP
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDecideEmergencyAuthority(req, 'rejected')}
+                                style={{ background: '#fff', color: '#dc2626', border: '1px solid #fca5a5', borderRadius: '7px', padding: '5px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                              >
+                                Deny
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleDecideEmergencyAuthority(req, 'revoked')}
+                              style={{ background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '7px', padding: '5px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                            >
+                              🔄 Restore to Conductor
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
               {/* Top Row: Reg No, Coach Name, Active Coach Toggle */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -1721,7 +2007,8 @@ const BusManagementScreen = () => {
                       setCounterBookingSeat(null);
                     }
                   }}
-                  isSeaterOnly={!((inspectingBus.busType || '').includes('Sleeper'))}
+                  isSeaterOnly={!((inspectingBus.busType || '').includes('Sleeper')) && !((inspectingBus.busType || '').includes('Double'))}
+                  layoutPreset={inspectingBus.layoutPreset || inferPresetIdFromBusType(inspectingBus.busType)}
                   mode="owner"
                   compact
                   coachTitle={`${inspectingBus.busName} • ${modalBookingData.totalSeats} ${((inspectingBus.busType || '').includes('Sleeper')) ? 'Berths' : 'Seats'}`}
@@ -2264,6 +2551,10 @@ const BusManagementScreen = () => {
                 setAddBusError('Insurance Policy Number is mandatory.');
                 return;
               }
+              if (!newBus.captainName.trim() || !newBus.conductorName.trim()) {
+                setAddBusError('Minimum 2 compulsory crew members required: Captain (Driver) AND Conductor (Ticket/OTP Authority).');
+                return;
+              }
               if (companyNameVal) {
                 try {
                   localStorage.setItem('nightbus_owner_company_name', companyNameVal);
@@ -2272,7 +2563,7 @@ const BusManagementScreen = () => {
               const chassisVal = newBus.chassisNumber.trim().toUpperCase() || regNumberVal;
               const from = newBus.routeFrom.trim() || newBus.homeDepotCity || 'Katni';
               const to = newBus.routeTo.trim() || 'Jabalpur';
-              const fare = Number(newBus.fare) || 899;
+              const fare = Number(newBus.lowerFare || newBus.fare) || 800;
               const depTime = newBus.departureTime || '21:30';
               const arrTime = newBus.arrivalTime || '06:00';
               const pickupPoints = newBus.pickupPointsText
@@ -2288,7 +2579,18 @@ const BusManagementScreen = () => {
                 adminPolicies.find((p) => p.id === newBus.cancellationPolicyId) ||
                 getAdminPolicyBundles()[0];
 
+              const nowIso = new Date().toISOString();
               const localTempId = 'b_' + Date.now();
+              const seatCfg =
+                Array.isArray(newBus.seatConfiguration) && newBus.seatConfiguration.length > 0
+                  ? newBus.seatConfiguration
+                  : buildSeatConfigFromPreset({
+                      layoutPreset: newBus.layoutPreset,
+                      totalSeats: newBus.totalSeats,
+                      lowerFare: fare,
+                      upperFare: Number(newBus.upperFare) || Math.max(200, fare - 100),
+                    });
+
               const created = {
                 _id: localTempId,
                 companyName: companyNameVal || 'Night Bus Fleet',
@@ -2304,10 +2606,27 @@ const BusManagementScreen = () => {
                 fitnessPhoto: newBus.fitnessPhoto,
                 permitPhoto: newBus.permitPhoto,
                 complianceVerified: isValidRcFormat(regNumberVal) && insuranceVal.length >= 5,
+                verificationStatus: 'pending_approval',
+                verificationSlaHours: 48,
+                verificationSubmittedAt: nowIso,
                 busType: newBus.busType,
-                totalSeats: Math.max(10, Math.min(80, Number(newBus.totalSeats) || 40)),
+                layoutPreset: newBus.layoutPreset,
+                totalSeats: seatCfg.length || Math.max(10, Math.min(80, Number(newBus.totalSeats) || 40)),
                 fare,
-                isActive: true,
+                lowerFare: fare,
+                upperFare: Number(newBus.upperFare) || Math.max(200, fare - 100),
+                seatConfiguration: seatCfg,
+                crewRoster: {
+                  captainName: newBus.captainName.trim(),
+                  captainPhone: newBus.captainPhone.trim(),
+                  conductorName: newBus.conductorName.trim(),
+                  conductorPhone: newBus.conductorPhone.trim(),
+                  cleanerName: newBus.cleanerName.trim(),
+                  cleanerPhone: newBus.cleanerPhone.trim(),
+                  authorityHolder: 'conductor',
+                  authorityReason: 'Primary Conductor Authority',
+                },
+                isActive: false,
                 isNewlyCreated: true,
                 amenities: newBus.amenities,
                 cancellationPolicyId: selectedPolicy.id,
@@ -2325,7 +2644,7 @@ const BusManagementScreen = () => {
                 ]
               };
 
-              // Save immediately to state + localStorage so created coach is guaranteed visible even if network lags
+              // Save immediately to state + localStorage so created coach is queued visibly for Admin 24-72h review
               setOwnerEntityPolicyId(localTempId, selectedPolicy.id);
               setBuses((prev) => {
                 const updated = [created, ...prev];
@@ -2337,8 +2656,8 @@ const BusManagementScreen = () => {
               setFleetSearch('');
               setNewBus({ ...INITIAL_NEW_BUS, companyName: companyNameVal || loadSavedCompanyName() });
               setShowAddModal(false);
-              setBusToast(`✅ ${created.busName} (${created.registrationNumber}) registered & verified in Fleet!`);
-              setTimeout(() => setBusToast(''), 4500);
+              setBusToast(`⏳ ${created.busName} (${created.registrationNumber}) submitted for Admin 24–72h document verification!`);
+              setTimeout(() => setBusToast(''), 5500);
 
               // Background sync to backend API without blocking UI
               addBus({ ...created, registrationNumber: created.registrationNumber })
@@ -2770,7 +3089,126 @@ const BusManagementScreen = () => {
                 </div>
               </div>
 
-              {/* Quick Preset Pickup & Drop Points Selector */}
+              {/* Interactive Bus Deck Layout (2+3, 2+2, 1+1, 1+2, Double Decker) & Single-Edit Seat Fare Painter */}
+              <BusLayoutPricePainter
+                layoutPreset={newBus.layoutPreset}
+                totalSeats={newBus.totalSeats}
+                lowerFare={newBus.lowerFare}
+                upperFare={newBus.upperFare}
+                seatConfiguration={newBus.seatConfiguration}
+                busName={newBus.busName}
+                onChange={(patch) => setNewBus((prev) => ({ ...prev, ...patch }))}
+              />
+
+              {/* Mandatory Crew Assignment (Captain + Conductor Compulsory, Cleaner Optional) */}
+              <div
+                style={{
+                  backgroundColor: '#eef2ff',
+                  border: '1.5px solid #c7d2fe',
+                  borderRadius: '14px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#312e81', textTransform: 'uppercase' }}>
+                    Assigned Bus Crew (Min 2 Compulsory: Captain + Conductor)
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#059669', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '99px' }}>
+                    Conductor = Primary OTP Authority
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
+                      👑 Captain / Driver Name <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Driver Full Name"
+                      value={newBus.captainName}
+                      onChange={(e) => setNewBus({ ...newBus, captainName: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #a5b4fc', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
+                      Captain Phone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 9876543210"
+                      value={newBus.captainPhone}
+                      onChange={(e) => setNewBus({ ...newBus, captainPhone: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
+                      🎫 Conductor (Ticket/OTP Authority) <span style={{ color: '#dc2626' }}>*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Conductor Full Name"
+                      value={newBus.conductorName}
+                      onChange={(e) => setNewBus({ ...newBus, conductorName: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #a5b4fc', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
+                      Conductor Phone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="e.g. 9811223344"
+                      value={newBus.conductorPhone}
+                      onChange={(e) => setNewBus({ ...newBus, conductorPhone: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      🧹 Cleaner / Helper (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Optional Cleaner Name"
+                      value={newBus.cleanerName}
+                      onChange={(e) => setNewBus({ ...newBus, cleanerName: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>
+                      Cleaner Phone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      placeholder="Optional Phone"
+                      value={newBus.cleanerPhone}
+                      onChange={(e) => setNewBus({ ...newBus, cleanerPhone: e.target.value })}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+                <div style={{ fontSize: '10.5px', color: '#4338ca', fontWeight: 700 }}>
+                  Note: Normally only Conductor can verify ticket OTP & board passengers. Driver only gets boarding access if Conductor submits an emergency mobile issue form and Owner approves!
+                </div>
+              </div>
+
+              {/* Admin Preset Cancellation Policy Selector (No custom free-text editing) */}
               <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#065f46', textTransform: 'uppercase', display: 'block', marginBottom: '4px' }}>
@@ -3099,6 +3537,82 @@ const BusManagementScreen = () => {
           onClose={() => setPolicyPreviewBundle(null)}
           titlePrefix="Admin Cancellation Policy"
         />
+      )}
+
+      {/* ─── Edit Layout & Single-Input Seat Fare Painter Modal ─── */}
+      {editingLayoutBus && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.75)',
+            zIndex: 100001,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '12px',
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '22px',
+              padding: '16px',
+              width: '100%',
+              maxWidth: '500px',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a' }}>
+                  {editingLayoutBus.busName} • Layout & Seat Pricing
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                  Select layout (2+3, 2+2, 1+1, 1+2, Double Decker) & tap seats to stamp price
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingLayoutBus(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <BusLayoutPricePainter
+              layoutPreset={layoutDraft.layoutPreset}
+              totalSeats={layoutDraft.totalSeats}
+              lowerFare={layoutDraft.lowerFare}
+              upperFare={layoutDraft.upperFare}
+              seatConfiguration={layoutDraft.seatConfiguration}
+              busName={editingLayoutBus.busName}
+              onChange={(patch) => setLayoutDraft((prev) => ({ ...prev, ...patch }))}
+            />
+
+            <button
+              type="button"
+              onClick={handleSaveEditedLayout}
+              style={{
+                background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '12px',
+                fontSize: '13.5px',
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              Save Coach Layout & Seat Prices
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

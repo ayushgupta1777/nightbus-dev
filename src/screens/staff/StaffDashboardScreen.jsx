@@ -26,6 +26,10 @@ import {
 import { getActiveTrip, updateTripStatus } from '../../services/staffService';
 import api from '../../services/api';
 import { StaffHeroAnimation } from '../../components/BusRoadAnimation';
+import {
+  addCrewAuthorityRequest,
+  loadCrewAuthorityRequests,
+} from '../../utils/fleetComplianceStore';
 
 const StaffDashboardScreen = () => {
   const navigate = useNavigate();
@@ -37,6 +41,14 @@ const StaffDashboardScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [statusMsg, setStatusMsg] = useState({ type: '', text: '' });
+  const [showEmergencyAuthModal, setShowEmergencyAuthModal] = useState(false);
+  const [emergencyRequests, setEmergencyRequests] = useState(() => loadCrewAuthorityRequests());
+  const [emergencyForm, setEmergencyForm] = useState({
+    issueType: 'Mobile Damaged / Screen Broken',
+    conductorName: '',
+    driverName: '',
+    notes: '',
+  });
 
   useEffect(() => {
     loadDashboardData();
@@ -99,6 +111,39 @@ const StaffDashboardScreen = () => {
       setStatusMsg({ type: 'success', text: `Trip status marked as ${newStatus.toUpperCase()}` });
     }
     setTimeout(() => setStatusMsg({ type: '', text: '' }), 4000);
+  };
+
+  const handleSubmitEmergencyAuth = async (e) => {
+    e.preventDefault();
+    const busId = activeTrip?.busId?._id || '';
+    const busNum = activeTrip?.busId?.busNumber || activeTrip?.busId?.registrationNumber || 'MP-04-NB-2026';
+    const created = addCrewAuthorityRequest({
+      busId,
+      busNumber: busNum,
+      busName: activeTrip?.busId?.busName || 'Night Bus Coach',
+      conductorName: emergencyForm.conductorName.trim() || 'Assigned Conductor',
+      driverName: emergencyForm.driverName.trim() || user?.name || 'Bus Captain / Driver',
+      issueType: emergencyForm.issueType,
+      notes: emergencyForm.notes.trim() || 'Conductor phone issue — temporary driver OTP verification needed.',
+    });
+    if (busId && !String(busId).startsWith('trip_')) {
+      try {
+        await api.post(`/bus-owner/buses/${busId}/crew-authority-request`, {
+          issueType: created.issueType,
+          notes: created.notes,
+          requestedByName: created.driverName,
+          requestedByRole: user?.staffRole || 'driver',
+        });
+      } catch {}
+    }
+    setEmergencyRequests(loadCrewAuthorityRequests());
+    setShowEmergencyAuthModal(false);
+    setEmergencyForm({ issueType: 'Mobile Damaged / Screen Broken', conductorName: '', driverName: '', notes: '' });
+    setStatusMsg({
+      type: 'success',
+      text: `Emergency OTP Authority request sent to Bus Owner (${created.id}). Waiting for Owner sign-off!`,
+    });
+    setTimeout(() => setStatusMsg({ type: '', text: '' }), 5000);
   };
 
   const getStatusColor = (status) => {
@@ -575,6 +620,174 @@ const StaffDashboardScreen = () => {
               </button>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── Crew Ticket & OTP Authority Handoff (Conductor Phone Emergency) ── */}
+      <div
+        style={{
+          marginTop: '24px',
+          backgroundColor: '#fffbeb',
+          border: '1.5px solid #fcd34d',
+          borderRadius: '20px',
+          padding: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div>
+            <div style={{ fontSize: '12px', fontWeight: 900, color: '#92400e', textTransform: 'uppercase' }}>
+              🛡️ Ticket & Boarding OTP Authority Protocol
+            </div>
+            <div style={{ fontSize: '12px', color: '#78350f', marginTop: '2px', fontWeight: 600 }}>
+              Primary Authority: <strong>Conductor</strong>. Driver can ONLY board/verify tickets during emergency if Conductor&apos;s phone has an issue & Owner approves.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowEmergencyAuthModal(true)}
+            style={{
+              backgroundColor: '#d97706',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '10px',
+              padding: '8px 12px',
+              fontSize: '11.5px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            📱 Report Conductor Phone Issue
+          </button>
+        </div>
+
+        {emergencyRequests.slice(0, 3).map((req) => {
+          const isApproved = req.status === 'approved';
+          return (
+            <div
+              key={req.id}
+              style={{
+                backgroundColor: '#ffffff',
+                border: isApproved ? '1.5px solid #10b981' : '1px solid #fde68a',
+                borderRadius: '12px',
+                padding: '10px 12px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
+                  {req.busNumber} • {req.issueType}
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                  Driver: {req.driverName} | Conductor: {req.conductorName}
+                </div>
+              </div>
+              <span
+                style={{
+                  fontSize: '10px',
+                  fontWeight: 900,
+                  padding: '3px 8px',
+                  borderRadius: '99px',
+                  backgroundColor: isApproved ? '#dcfce7' : req.status === 'pending' ? '#fef3c7' : '#f1f5f9',
+                  color: isApproved ? '#065f46' : req.status === 'pending' ? '#92400e' : '#475569',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {isApproved ? '✅ Driver Emergency OTP Active' : req.status === 'pending' ? '⏳ Awaiting Owner Sign-Off' : req.status}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      {showEmergencyAuthModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            zIndex: 99999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <form
+            onSubmit={handleSubmitEmergencyAuth}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              padding: '18px',
+              width: '100%',
+              maxWidth: '410px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a' }}>
+              Conductor Phone Issue → Request Driver Boarding Authority
+            </div>
+            <div style={{ fontSize: '11.5px', color: '#475569' }}>
+              Submits to Bus Owner so Owner can authorize the Bus Driver to board passengers & verify ticket OTPs.
+            </div>
+            <select
+              value={emergencyForm.issueType}
+              onChange={(e) => setEmergencyForm({ ...emergencyForm, issueType: e.target.value })}
+              style={{ padding: '9px 10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 700 }}
+            >
+              <option value="Mobile Damaged / Screen Broken">📱 Mobile Damaged / Screen Broken</option>
+              <option value="Dead Battery / Charging Issue">🔋 Dead Battery / Charging Issue</option>
+              <option value="SIM / Network Outage">📡 SIM / Network Outage</option>
+              <option value="Device Lost / Conductor Unavailable">⚠️ Device Lost / Conductor Unavailable</option>
+            </select>
+            <input
+              type="text"
+              placeholder="Driver / Captain Name (e.g. Ramesh Yadav)"
+              value={emergencyForm.driverName}
+              onChange={(e) => setEmergencyForm({ ...emergencyForm, driverName: e.target.value })}
+              style={{ padding: '9px 10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+              required
+            />
+            <input
+              type="text"
+              placeholder="Conductor Name (whose phone has issue)"
+              value={emergencyForm.conductorName}
+              onChange={(e) => setEmergencyForm({ ...emergencyForm, conductorName: e.target.value })}
+              style={{ padding: '9px 10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
+              required
+            />
+            <textarea
+              rows={2}
+              placeholder="Describe mobile emergency details for the Bus Owner..."
+              value={emergencyForm.notes}
+              onChange={(e) => setEmergencyForm({ ...emergencyForm, notes: e.target.value })}
+              style={{ padding: '9px 10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'inherit' }}
+            />
+            <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setShowEmergencyAuthModal(false)}
+                style={{ flex: 1, background: '#f1f5f9', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', color: '#334155' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                style={{ flex: 1.4, background: '#d97706', color: '#ffffff', border: 'none', borderRadius: '10px', padding: '10px', fontSize: '12.5px', fontWeight: 900, cursor: 'pointer' }}
+              >
+                Send to Bus Owner
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
