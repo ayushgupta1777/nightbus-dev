@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useLanguage } from '../../context/LanguageContext';
+import { getRentalUi, translateRentalText } from '../../i18n/rentalTranslations';
 import RentalChatModal, { formatPrettyDateTime } from '../../components/RentalChatModal';
 import {
   MapPin,
@@ -187,6 +188,8 @@ const loadStoredChats = () => {
 const RentalRequestScreen = () => {
   const navigate = useNavigate();
   const { t, language } = useLanguage();
+  const rui = getRentalUi(language);
+  const trOpt = (txt) => translateRentalText(language, txt);
   const { user, activeRole } = useSelector((state) => state.auth);
   const [isCharterExpanded, setIsCharterExpanded] = useState(true);
   const [needSeparateLoader, setNeedSeparateLoader] = useState(false);
@@ -332,18 +335,18 @@ const RentalRequestScreen = () => {
 
   const handleDetectGpsLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGpsStatus('GPS unavailable — please type highway/city location.');
+      setGpsStatus(rui.gpsUnavailable);
       return;
     }
-    setGpsStatus('Detecting live GPS location...');
+    setGpsStatus(rui.gpsDetecting);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const coordsStr = `GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`;
         setServiceForm((prev) => ({ ...prev, location: coordsStr }));
-        setGpsStatus('Live GPS pinned!');
+        setGpsStatus(rui.gpsPinned);
       },
       () => {
-        setGpsStatus('Permission denied — enter nearby landmark.');
+        setGpsStatus(rui.gpsDenied);
       },
       { timeout: 3000 }
     );
@@ -356,7 +359,7 @@ const RentalRequestScreen = () => {
     const minVal = serviceForm.minBudget.trim() ? Number(serviceForm.minBudget.replace(/[^\d]/g, '')) : null;
     const maxVal = serviceForm.maxBudget.trim() ? Number(serviceForm.maxBudget.replace(/[^\d]/g, '')) : null;
     if (minVal && maxVal && minVal > maxVal) {
-      setServiceBudgetError('Minimum budget cannot exceed maximum budget.');
+      setServiceBudgetError(rui.budgetMinExceedError);
       return;
     }
     setServiceBudgetError('');
@@ -434,7 +437,7 @@ const RentalRequestScreen = () => {
     const minVal = minBudget.trim() ? Number(minBudget.replace(/[^\d.]/g, '')) : null;
     const maxVal = maxBudget.trim() ? Number(maxBudget.replace(/[^\d.]/g, '')) : null;
     if (minVal !== null && maxVal !== null && !Number.isNaN(minVal) && !Number.isNaN(maxVal) && minVal > maxVal) {
-      setBudgetError('Minimum budget cannot exceed maximum budget.');
+      setBudgetError(rui.budgetMinExceedError);
       return;
     }
     setBudgetError('');
@@ -490,7 +493,7 @@ const RentalRequestScreen = () => {
   const activeChatThread = chatThreads.find((c) => c.id === activeChatId) || null;
 
   return (
-    <div style={{ maxWidth: '840px', margin: '0 auto', padding: '18px 16px 90px' }}>
+    <div dir={language === 'ur' ? 'rtl' : 'ltr'} style={{ maxWidth: '840px', margin: '0 auto', padding: '18px 16px 90px' }}>
       {/* Colorful Gradient Hero Header */}
       <div
         style={{
@@ -517,7 +520,7 @@ const RentalRequestScreen = () => {
                   gap: '4px',
                 }}
               >
-                <ShieldCheck size={12} /> 100% Private In-App Chat • Phone Hidden
+                <ShieldCheck size={12} /> {rui.privateChatPill}
               </span>
               <span
                 style={{
@@ -532,17 +535,14 @@ const RentalRequestScreen = () => {
                   gap: '4px',
                 }}
               >
-                <QrCode size={12} /> Company QR • Gateway • Cash in Chat
+                <QrCode size={12} /> {rui.qrGatewayCashPill}
               </span>
             </div>
             <h1 style={{ fontSize: '1.5rem', fontWeight: 900, margin: '10px 0 4px', color: '#ffffff' }}>
-              {t('marketplace.title', 'Full Bus Charter & On-Demand Services')}
+              {t('marketplace.title', rui.heroTitle)}
             </h1>
             <p style={{ fontSize: '0.84rem', color: 'rgba(255,255,255,0.9)', margin: 0, lineHeight: 1.45 }}>
-              {t(
-                'marketplace.sub',
-                'Set your schedule & max budget, negotiate directly in private chat without sharing phone numbers, and pay via Company/Driver QR, Online Gateway, or Cash.'
-              )}
+              {language === 'en' ? rui.heroSub : t('marketplace.sub', rui.heroSub)}
             </p>
           </div>
 
@@ -565,7 +565,7 @@ const RentalRequestScreen = () => {
                 boxShadow: '0 6px 14px rgba(15, 23, 42, 0.2)',
               }}
             >
-              <MessageSquare size={15} /> Open Latest Chat ({chatThreads.length})
+              <MessageSquare size={15} /> {rui.openLatestChat} ({chatThreads.length})
             </button>
           )}
         </div>
@@ -586,10 +586,10 @@ const RentalRequestScreen = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
             <div style={{ fontSize: '13px', fontWeight: 900, color: '#312e81', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <MessageSquare size={16} color="#4f46e5" />
-              <span>Your Negotiation & Payment Chats</span>
+              <span>{rui.yourChatsTitle}</span>
             </div>
             <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748b' }}>
-              {chatThreads.length} active {chatThreads.length === 1 ? 'thread' : 'threads'}
+              {chatThreads.length} {chatThreads.length === 1 ? rui.activeSingle : rui.activePlural}
             </span>
           </div>
 
@@ -624,21 +624,21 @@ const RentalRequestScreen = () => {
                       }}
                     >
                       {c.paymentMethod === 'cash'
-                        ? '💵 Cash Confirmed'
+                        ? rui.statusCashConfirmed
                         : c.paymentStatus === 'paid'
-                        ? '✅ Paid in Chat'
+                        ? rui.statusPaidInChat
                         : c.agreedAmount
                         ? `🤝 ₹${c.agreedAmount}`
-                        : '💬 Negotiating'}
+                        : rui.statusNegotiating}
                     </span>
                   </div>
                   <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>{c.title}</div>
                   <div style={{ fontSize: '11px', color: '#475569' }}>{formatPrettyDateTime(c.date, c.time)}</div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '11px', fontWeight: 800 }}>
                     <span style={{ color: '#059669' }}>
-                      Max: {c.maxBudgetNum ? `₹${c.maxBudgetNum.toLocaleString('en-IN')}` : 'Open'}
+                      {rui.maxLabel}: {c.maxBudgetNum ? `₹${c.maxBudgetNum.toLocaleString('en-IN')}` : rui.openLabel}
                     </span>
-                    <span style={{ color: '#4338ca' }}>Open Chat →</span>
+                    <span style={{ color: '#4338ca' }}>{rui.openChatArrow}</span>
                   </div>
                 </div>
               );
@@ -661,12 +661,12 @@ const RentalRequestScreen = () => {
       }}>
         <div>
           <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
-            🚌 Bus Charter Registration Form
+            {rui.charterBarTitle}
           </div>
           <div style={{ fontSize: '11px', color: '#64748b' }}>
             {isCharterExpanded
-              ? 'Fill charter details or minimize to jump directly to Marketplace services'
-              : 'Minimized — click Maximize to fill or edit your bus charter form'}
+              ? rui.charterBarExpandedSub
+              : rui.charterBarMinimizedSub}
           </div>
         </div>
         <button
@@ -684,7 +684,7 @@ const RentalRequestScreen = () => {
             whiteSpace: 'nowrap',
           }}
         >
-          {isCharterExpanded ? 'Minimize Form ▲' : 'Maximize Form ▼'}
+          {isCharterExpanded ? rui.minimizeBtn : rui.maximizeBtn}
         </button>
       </div>
 
@@ -715,10 +715,10 @@ const RentalRequestScreen = () => {
             <CheckCircle2 size={32} color="#10b981" />
           </div>
           <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: '#065f46', marginBottom: '6px' }}>
-            Charter Request & Private Chat Created!
+            {rui.submittedTitle}
           </h2>
           <p style={{ color: '#475569', fontSize: '0.88rem', marginBottom: '16px' }}>
-            Operators for <strong>{submittedRequest.source} → {submittedRequest.destination}</strong> are ready in your Private Chat. Negotiate final budget & pay via QR, Gateway, or Cash without sharing your phone number.
+            {rui.submittedSubPrefix} <strong>{submittedRequest.source} → {submittedRequest.destination}</strong> {rui.submittedSubSuffix}
           </p>
 
           <div
@@ -736,23 +736,23 @@ const RentalRequestScreen = () => {
             }}
           >
             <div>
-              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Schedule</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>{rui.scheduleLabel}</div>
               <div style={{ fontWeight: 800, color: '#0f172a' }}>
                 {formatPrettyDateTime(submittedRequest.departureDate, submittedRequest.departureTime)}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Coach Preference</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>{rui.coachPrefLabel}</div>
               <div style={{ fontWeight: 800, color: '#0f172a' }}>
-                {submittedRequest.acPreference} • {submittedRequest.busType}
+                {submittedRequest.acPreference} • {trOpt(submittedRequest.busType)}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>Budget Range</div>
+              <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>{rui.budgetRangeLabel}</div>
               <div style={{ fontWeight: 800, color: '#059669' }}>
                 {submittedRequest.minBudget || submittedRequest.maxBudget
-                  ? `₹${submittedRequest.minBudget || 'Any'} – ₹${submittedRequest.maxBudget || 'Open'}`
-                  : 'Open for Quotes'}
+                  ? `₹${submittedRequest.minBudget || rui.openLabel} – ₹${submittedRequest.maxBudget || rui.openLabel}`
+                  : rui.openForQuotes}
               </div>
             </div>
           </div>
@@ -775,13 +775,13 @@ const RentalRequestScreen = () => {
                 gap: '6px',
               }}
             >
-              <MessageSquare size={16} /> Open Negotiation & QR Chat
+              <MessageSquare size={16} /> {rui.openChatBtn}
             </button>
             <button type="button" onClick={() => setSubmittedRequest(null)} className="btn btn-outline">
-              New Charter Request
+              {rui.newCharterBtn}
             </button>
             <button type="button" onClick={() => navigate('/')} className="btn btn-outline">
-              Home
+              {rui.homeBtn}
             </button>
           </div>
         </div>
@@ -807,23 +807,23 @@ const RentalRequestScreen = () => {
             }}
           >
             <div style={{ fontSize: '12px', fontWeight: 900, color: '#3730a3', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <MapPin size={15} /> 1. Event Type & Route
+              <MapPin size={15} /> {rui.sec1Title}
             </div>
 
             <div className="form-group" style={{ marginBottom: '12px' }}>
-              <label className="form-label">Rental Event / Purpose</label>
+              <label className="form-label">{rui.purposeLabel}</label>
               <select className="form-input" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
-                <option value="Wedding / Family Function">Wedding / Family Function</option>
-                <option value="Pilgrimage & Religious Tour">Pilgrimage & Religious Tour</option>
-                <option value="Corporate Retreat / Event">Corporate Retreat / Event</option>
-                <option value="College / School Educational Tour">College / School Educational Tour</option>
-                <option value="Private Group Holiday">Private Group Holiday</option>
+                <option value="Wedding / Family Function">{trOpt('Wedding / Family Function')}</option>
+                <option value="Pilgrimage & Religious Tour">{trOpt('Pilgrimage & Religious Tour')}</option>
+                <option value="Corporate Retreat / Event">{trOpt('Corporate Retreat / Event')}</option>
+                <option value="College / School Educational Tour">{trOpt('College / School Educational Tour')}</option>
+                <option value="Private Group Holiday">{trOpt('Private Group Holiday')}</option>
               </select>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Pickup City</label>
+                <label className="form-label">{rui.pickupCityLabel}</label>
                 <input
                   type="text"
                   required
@@ -834,7 +834,7 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Destination City</label>
+                <label className="form-label">{rui.destinationCityLabel}</label>
                 <input
                   type="text"
                   required
@@ -858,7 +858,7 @@ const RentalRequestScreen = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
               <span style={{ fontSize: '12px', fontWeight: 900, color: '#0e7490', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Calendar size={15} /> 2. Date, Pickup Time & Seats
+                <Calendar size={15} /> {rui.sec2Title}
               </span>
               <span style={{ fontSize: '11px', fontWeight: 800, background: '#ffffff', color: '#0369a1', padding: '3px 9px', borderRadius: '99px', border: '1px solid #bae6fd' }}>
                 {formatPrettyDateTime(departureDate, departureTime)}
@@ -867,7 +867,7 @@ const RentalRequestScreen = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Departure Date</label>
+                <label className="form-label">{rui.departureDateLabel}</label>
                 <input
                   type="date"
                   required
@@ -878,7 +878,7 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Pickup Time</label>
+                <label className="form-label">{rui.pickupTimeLabel}</label>
                 <input
                   type="time"
                   required
@@ -889,7 +889,7 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Return Date</label>
+                <label className="form-label">{rui.returnDateLabel}</label>
                 <input
                   type="date"
                   required
@@ -900,16 +900,16 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Passenger Capacity</label>
+                <label className="form-label">{rui.capacityLabel}</label>
                 <select
                   className="form-input"
                   value={requiredSeats}
                   onChange={(e) => setRequiredSeats(Number(e.target.value))}
                 >
-                  <option value={30}>30 Seater Mini Luxury</option>
-                  <option value={36}>36 Berth Sleeper (2+1)</option>
-                  <option value={40}>40 Berth Multi-Axle</option>
-                  <option value={50}>50 Seater Push-Back Coach</option>
+                  <option value={30}>{trOpt('30 Seater Mini Luxury')}</option>
+                  <option value={36}>{trOpt('36 Berth Sleeper (2+1)')}</option>
+                  <option value={40}>{trOpt('40 Berth Multi-Axle')}</option>
+                  <option value={50}>{trOpt('50 Seater Push-Back Coach')}</option>
                 </select>
               </div>
             </div>
@@ -920,12 +920,12 @@ const RentalRequestScreen = () => {
             <div style={{ background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '16px', padding: '14px' }}>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', color: '#3730a3' }}>
                 <Snowflake size={15} color="#4f46e5" />
-                <span>3A. Coach Cooling & Category</span>
+                <span>{rui.sec3ATitle}</span>
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
                 {[
-                  { key: 'AC', title: 'AC Coach', sub: 'Climate Control' },
-                  { key: 'Non-AC', title: 'Non-AC', sub: 'Budget Friendly' },
+                  { key: 'AC', title: rui.acTitle, sub: rui.acSub },
+                  { key: 'Non-AC', title: rui.nonAcTitle, sub: rui.nonAcSub },
                 ].map((opt) => {
                   const active = acPreference === opt.key;
                   return (
@@ -952,7 +952,7 @@ const RentalRequestScreen = () => {
               </div>
               <select className="form-input" value={busType} onChange={(e) => setBusType(e.target.value)}>
                 {COACH_OPTIONS_BY_AC[acPreference].map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
+                  <option key={opt} value={opt}>{trOpt(opt)}</option>
                 ))}
               </select>
             </div>
@@ -960,12 +960,12 @@ const RentalRequestScreen = () => {
             <div style={{ background: '#f0fdf4', border: '1.5px solid #bbf7d0', borderRadius: '16px', padding: '14px' }}>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', color: '#065f46' }}>
                 <Luggage size={15} color="#059669" />
-                <span>3B. Luggage Requirement</span>
+                <span>{rui.sec3BTitle}</span>
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
                 {[
-                  { key: 'With Luggage', sub: 'Belly / Roof Carrier' },
-                  { key: 'No Extra Luggage', sub: 'Handbags Only' },
+                  { key: 'With Luggage', title: rui.withLuggage, sub: rui.withLuggageSub },
+                  { key: 'No Extra Luggage', title: rui.noExtraLuggage, sub: rui.noExtraLuggageSub },
                 ].map((opt) => {
                   const active = luggageNeed === opt.key;
                   return (
@@ -983,7 +983,7 @@ const RentalRequestScreen = () => {
                       }}
                     >
                       <div style={{ fontSize: '12.5px', fontWeight: 800, color: active ? '#065f46' : '#0f172a' }}>
-                        {active ? '✓ ' : ''}{opt.key}
+                        {active ? '✓ ' : ''}{opt.title}
                       </div>
                       <div style={{ fontSize: '10.5px', color: '#64748b' }}>{opt.sub}</div>
                     </button>
@@ -992,7 +992,7 @@ const RentalRequestScreen = () => {
               </div>
               <select className="form-input" value={luggageType} onChange={(e) => setLuggageType(e.target.value)}>
                 {LUGGAGE_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>{opt}</option>
+                  <option key={opt} value={opt}>{trOpt(opt)}</option>
                 ))}
               </select>
 
@@ -1017,7 +1017,7 @@ const RentalRequestScreen = () => {
                   onChange={(e) => setNeedSeparateLoader(e.target.checked)}
                 />
                 <span>
-                  🚚 Heavy Wedding Cargo? Need Separate Luggage / Tempo Loader Vehicle (Notifies fleet & loader partners in Chat)
+                  {rui.loaderLabel}
                 </span>
               </label>
 
@@ -1032,9 +1032,7 @@ const RentalRequestScreen = () => {
                 lineHeight: 1.45,
                 fontWeight: 700,
               }}>
-                {language === 'hi' || language === 'bho'
-                  ? '⚠️ महत्वपूर्ण सूचना: यात्री बस में केवल छोटा व्यक्तिगत सामान ले जाने की अनुमति है। भारी शादी सामान के लिए ऊपर दिए गए अलग लोडर वाहन का विकल्प चुनें। दहेज का सामान (Dowry items) सरकारी कानून के तहत सख्त वर्जित है और बस में ले जाना वर्जित है।'
-                  : '⚠️ Important Policy Notice: Passenger buses permit small travel luggage only. For heavy wedding cargo, select Separate Loader Vehicle above so nearby loader partners can assist. Note: Dowry items are strictly prohibited by Government Law and not permitted onboard.'}
+                {rui.policyNotice}
               </div>
             </div>
           </div>
@@ -1052,7 +1050,7 @@ const RentalRequestScreen = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0, color: '#92400e' }}>
                 <IndianRupee size={15} color="#d97706" />
-                <span>4. Budget Amount & Maximum Limit (₹)</span>
+                <span>{rui.sec4Title}</span>
               </label>
               <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                 {CHARTER_BUDGET_PRESETS.map((amt) => (
@@ -1074,7 +1072,7 @@ const RentalRequestScreen = () => {
                       cursor: 'pointer',
                     }}
                   >
-                    Max ₹{Number(amt).toLocaleString('en-IN')}
+                    {rui.maxLabel} ₹{Number(amt).toLocaleString('en-IN')}
                   </button>
                 ))}
               </div>
@@ -1082,12 +1080,12 @@ const RentalRequestScreen = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Minimum Budget (₹ Optional)</label>
+                <label className="form-label">{rui.minBudgetLabel}</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   className="form-input"
-                  placeholder="e.g. 25000"
+                  placeholder={rui.minBudgetPlaceholder}
                   value={minBudget}
                   onChange={(e) => {
                     setMinBudget(e.target.value);
@@ -1097,12 +1095,12 @@ const RentalRequestScreen = () => {
               </div>
 
               <div className="form-group" style={{ margin: 0 }}>
-                <label className="form-label">Maximum Budget (₹ Target Cap)</label>
+                <label className="form-label">{rui.maxBudgetLabel}</label>
                 <input
                   type="text"
                   inputMode="numeric"
                   className="form-input"
-                  placeholder="e.g. 45000"
+                  placeholder={rui.maxBudgetPlaceholder}
                   value={maxBudget}
                   onChange={(e) => {
                     setMaxBudget(e.target.value);
@@ -1136,7 +1134,7 @@ const RentalRequestScreen = () => {
           >
             <ShieldCheck size={18} color="#7c3aed" style={{ flexShrink: 0 }} />
             <span>
-              No contact phone number needed! All quotes, final budget lock, Company/Driver QR payment, and Cash option happen safely inside Private Chat.
+              {rui.privacyNote}
             </span>
           </div>
 
@@ -1160,7 +1158,7 @@ const RentalRequestScreen = () => {
             }}
           >
             <Sparkles size={18} />
-            <span>Start Request & Open Private Chat</span>
+            <span>{rui.submitCharterBtn}</span>
           </button>
         </form>
       ))}
@@ -1170,7 +1168,7 @@ const RentalRequestScreen = () => {
         <div style={{ marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a', margin: 0 }}>
-              {t('marketplace.additionalTitle', 'Additional Marketplace & Road Services')}
+              {t('marketplace.additionalTitle', rui.marketplaceTitle)}
             </h2>
             <span
               style={{
@@ -1182,14 +1180,11 @@ const RentalRequestScreen = () => {
                 borderRadius: '99px',
               }}
             >
-              Chat Quote • QR or Cash
+              {rui.marketplaceTag}
             </span>
           </div>
           <p style={{ fontSize: '0.8rem', color: '#475569', marginTop: '5px', lineHeight: 1.45 }}>
-            {t(
-              'marketplace.additionalSub',
-              'Book taxis, tyre puncture & nitrogen air, vehicle wash, auto parts, hotels, photographers & wedding celebrations with in-chat budget & QR/Cash pay.'
-            )}
+            {t('marketplace.additionalSub', rui.marketplaceSub)}
           </p>
         </div>
 
@@ -1216,7 +1211,7 @@ const RentalRequestScreen = () => {
                 {srv.photo && (
                   <img
                     src={srv.photo}
-                    alt={srv.defaultTitle}
+                    alt={t(srv.titleKey, srv.defaultTitle)}
                     style={{ width: '100%', height: '95px', objectFit: 'cover' }}
                   />
                 )}
@@ -1246,7 +1241,7 @@ const RentalRequestScreen = () => {
                         borderRadius: '99px',
                       }}
                     >
-                      {srv.badge}
+                      {trOpt(srv.badge)}
                     </span>
                   </div>
 
@@ -1255,10 +1250,10 @@ const RentalRequestScreen = () => {
                       {t(srv.titleKey, srv.defaultTitle)}
                     </div>
                     <div style={{ fontSize: '10.5px', fontWeight: 800, color: srv.accent, marginTop: '2px' }}>
-                      {activeRole === 'provider' && user?.companyName ? user.companyName : (srv.companyName || 'Verified Service Partner')}
+                      {activeRole === 'provider' && user?.companyName ? user.companyName : trOpt(srv.companyName || rui.verifiedPartner)}
                     </div>
                     <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '3px', lineHeight: 1.4 }}>
-                      {srv.desc}
+                      {trOpt(srv.desc)}
                     </div>
                   </div>
 
@@ -1275,7 +1270,7 @@ const RentalRequestScreen = () => {
                       fontWeight: 800,
                     }}
                   >
-                    <span>Set Budget & Open Chat</span>
+                    <span>{rui.cardCta}</span>
                     <ArrowRight size={14} />
                   </div>
                 </div>
@@ -1343,7 +1338,7 @@ const RentalRequestScreen = () => {
                     {t(activeService.titleKey, activeService.defaultTitle)}
                   </h3>
                   <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.88)' }}>
-                    Set date/time & max budget → Discuss & pay in Private Chat
+                    {rui.modalSub}
                   </div>
                 </div>
               </div>
@@ -1371,7 +1366,7 @@ const RentalRequestScreen = () => {
               {activeService.photo && (
                 <img
                   src={activeService.photo}
-                  alt={activeService.defaultTitle}
+                  alt={t(activeService.titleKey, activeService.defaultTitle)}
                   style={{ width: '100%', height: '120px', objectFit: 'cover', borderRadius: '14px', marginBottom: '12px' }}
                 />
               )}
@@ -1379,7 +1374,7 @@ const RentalRequestScreen = () => {
               <form onSubmit={handleSubmitMarketplaceService} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                    Required Package / Option
+                    {rui.requiredOptionLabel}
                   </label>
                   <select
                     value={serviceForm.selectedOption}
@@ -1387,7 +1382,7 @@ const RentalRequestScreen = () => {
                     style={{ width: '100%', padding: '10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '13px', fontWeight: 600 }}
                   >
                     {(activeService.options || []).map((opt) => (
-                      <option key={opt} value={opt}>{opt}</option>
+                      <option key={opt} value={opt}>{trOpt(opt)}</option>
                     ))}
                   </select>
                 </div>
@@ -1409,7 +1404,7 @@ const RentalRequestScreen = () => {
                           cursor: 'pointer',
                         }}
                       >
-                        🚐 Come to My Location
+                        {rui.comeToLocation}
                       </button>
                       <button
                         type="button"
@@ -1425,7 +1420,7 @@ const RentalRequestScreen = () => {
                           cursor: 'pointer',
                         }}
                       >
-                        📍 Visit Nearest Shop
+                        {rui.visitNearestShop}
                       </button>
                     </div>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 800, color: '#7f1d1d', cursor: 'pointer' }}>
@@ -1434,7 +1429,7 @@ const RentalRequestScreen = () => {
                         checked={serviceForm.needNitrogen}
                         onChange={(e) => setServiceForm({ ...serviceForm, needNitrogen: e.target.checked })}
                       />
-                      <span>Include Nitrogen (N₂) Air Filling / Checkup</span>
+                      <span>{rui.includeNitrogen}</span>
                     </label>
                   </div>
                 )}
@@ -1443,8 +1438,8 @@ const RentalRequestScreen = () => {
                   <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '12px', padding: '10px' }}>
                     <div style={{ fontSize: '11px', fontWeight: 800, color: '#9a3412', marginBottom: '6px' }}>
                       {activeService.id === 'wash'
-                        ? 'Select Washing Items Needed (Body / Interior / Front / Foam / Polish):'
-                        : 'Select Celebration Items Needed:'}
+                        ? rui.washItemsPrompt
+                        : rui.celebrationItemsPrompt}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {activeService.multiChecks.map((chk) => {
@@ -1470,7 +1465,7 @@ const RentalRequestScreen = () => {
                               cursor: 'pointer',
                             }}
                           >
-                            {picked ? '✓ ' : '+ '}{chk}
+                            {picked ? '✓ ' : '+ '}{trOpt(chk)}
                           </button>
                         );
                       })}
@@ -1481,7 +1476,7 @@ const RentalRequestScreen = () => {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                     <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569' }}>
-                      Location / Venue / Highway Landmark *
+                      {rui.locationLandmarkLabel}
                     </label>
                     <button
                       type="button"
@@ -1501,13 +1496,13 @@ const RentalRequestScreen = () => {
                       }}
                     >
                       <Navigation size={11} />
-                      <span>Use GPS</span>
+                      <span>{rui.useGps}</span>
                     </button>
                   </div>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. NH-30 Sihora Bypass / Hotel Palace / Airport"
+                    placeholder={rui.locationPlaceholder}
                     value={serviceForm.location}
                     onChange={(e) => setServiceForm({ ...serviceForm, location: e.target.value })}
                     style={{ width: '100%', padding: '10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
@@ -1518,11 +1513,11 @@ const RentalRequestScreen = () => {
                 {(activeService.hasVehicleField || activeService.id === 'taxi' || activeService.id === 'tyre' || activeService.id === 'autoparts') && (
                   <div>
                     <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', display: 'block', marginBottom: '4px' }}>
-                      Vehicle / Bus Number (Optional — for instant clarity in chat)
+                      {rui.vehicleNumberLabel}
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. MP09 AB 4455 (Bus / Car / SUV)"
+                      placeholder={rui.vehiclePlaceholder}
                       value={serviceForm.vehicleNumber}
                       onChange={(e) => setServiceForm({ ...serviceForm, vehicleNumber: e.target.value })}
                       style={{ width: '100%', padding: '9px 10px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '12.5px', textTransform: 'uppercase', boxSizing: 'border-box' }}
@@ -1534,7 +1529,7 @@ const RentalRequestScreen = () => {
                 <div style={{ background: '#ecfeff', border: '1.5px solid #a5f3fc', borderRadius: '14px', padding: '11px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '7px', flexWrap: 'wrap', gap: '4px' }}>
                     <span style={{ fontSize: '11px', fontWeight: 900, color: '#0e7490', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <Clock size={12} /> Date & Time Needed *
+                      <Clock size={12} /> {rui.dateTimeNeeded}
                     </span>
                     <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#0369a1', background: '#ffffff', padding: '2px 8px', borderRadius: '99px' }}>
                       {formatPrettyDateTime(serviceForm.date, serviceForm.time)}
@@ -1582,7 +1577,7 @@ const RentalRequestScreen = () => {
                 {/* Maximum Budget Box */}
                 <div style={{ background: '#fffbeb', border: '1.5px solid #fcd34d', borderRadius: '14px', padding: '11px' }}>
                   <div style={{ fontSize: '11px', fontWeight: 900, color: '#92400e', marginBottom: '7px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <IndianRupee size={13} color="#d97706" /> Your Budget (Min & Maximum Cap)
+                    <IndianRupee size={13} color="#d97706" /> {rui.yourBudgetHeader}
                   </div>
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '8px' }}>
                     {SERVICE_BUDGET_PRESETS.map((amt) => (
@@ -1604,14 +1599,14 @@ const RentalRequestScreen = () => {
                           cursor: 'pointer',
                         }}
                       >
-                        Max ₹{Number(amt).toLocaleString('en-IN')}
+                        {rui.maxLabel} ₹{Number(amt).toLocaleString('en-IN')}
                       </button>
                     ))}
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <input
                       type="number"
-                      placeholder="Min ₹ (Optional)"
+                      placeholder={rui.minOptPlaceholder}
                       value={serviceForm.minBudget}
                       onChange={(e) => setServiceForm({ ...serviceForm, minBudget: e.target.value })}
                       style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1px solid #fcd34d', fontSize: '12.5px', boxSizing: 'border-box', background: '#ffffff' }}
@@ -1619,7 +1614,7 @@ const RentalRequestScreen = () => {
                     <input
                       type="number"
                       required
-                      placeholder="Max Budget ₹ *"
+                      placeholder={rui.maxReqPlaceholder}
                       value={serviceForm.maxBudget}
                       onChange={(e) => setServiceForm({ ...serviceForm, maxBudget: e.target.value })}
                       style={{ width: '100%', padding: '8px 10px', borderRadius: '10px', border: '1.5px solid #f59e0b', fontSize: '12.5px', fontWeight: 700, boxSizing: 'border-box', background: '#ffffff' }}
@@ -1649,13 +1644,13 @@ const RentalRequestScreen = () => {
                 >
                   <Banknote size={16} color="#7c3aed" style={{ flexShrink: 0 }} />
                   <span>
-                    Contact number hidden! Submitting opens In-App Chat with budget negotiation, Company/Driver UPI QR code & Cash option.
+                    {rui.modalPrivacyNote}
                   </span>
                 </div>
 
                 <textarea
                   rows={2}
-                  placeholder="Extra notes (e.g. luggage count, passenger pickup note, vehicle preference...)"
+                  placeholder={rui.notesPlaceholder}
                   value={serviceForm.notes}
                   onChange={(e) => setServiceForm({ ...serviceForm, notes: e.target.value })}
                   style={{ width: '100%', padding: '9px', borderRadius: '11px', border: '1.5px solid #cbd5e1', fontSize: '12px', fontFamily: 'inherit', boxSizing: 'border-box' }}
@@ -1679,7 +1674,7 @@ const RentalRequestScreen = () => {
                   }}
                 >
                   <MessageSquare size={16} />
-                  <span>Start Private Chat & Get Quotes</span>
+                  <span>{rui.startChatBtn}</span>
                 </button>
               </form>
             </div>

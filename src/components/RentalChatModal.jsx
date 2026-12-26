@@ -1,6 +1,8 @@
 // ==================== src/components/RentalChatModal.jsx ====================
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useLanguage } from '../context/LanguageContext';
+import { getRentalUi } from '../i18n/rentalTranslations';
 import {
   X,
   Send,
@@ -75,6 +77,8 @@ const DEFAULT_PARTNER_RATE_MENU = {
 };
 
 const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
+  const { language } = useLanguage();
+  const rui = getRentalUi(language);
   const [roleView, setRoleView] = useState('customer'); // 'customer' | 'partner'
   const [messageText, setMessageText] = useState('');
   const [offerAmountInput, setOfferAmountInput] = useState('');
@@ -493,7 +497,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     gap: '4px',
                   }}
                 >
-                  <ShieldCheck size={11} /> Private Chat (Phone Hidden)
+                  <ShieldCheck size={11} /> {rui.chatPrivateBadge}
                 </span>
                 {thread.vehicleNumber && (
                   <span
@@ -557,13 +561,13 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           >
             <div style={{ display: 'flex', gap: '12px', fontSize: '11.5px' }}>
               <div>
-                <div style={{ fontSize: '9.5px', color: 'rgba(255,255,255,0.75)' }}>Customer Max Budget</div>
+                <div style={{ fontSize: '9.5px', color: 'rgba(255,255,255,0.75)' }}>{rui.chatCustomerMax}</div>
                 <div style={{ fontWeight: 900 }}>
-                  {thread.maxBudgetNum ? `₹${thread.maxBudgetNum.toLocaleString('en-IN')}` : 'Open'}
+                  {thread.maxBudgetNum ? `₹${thread.maxBudgetNum.toLocaleString('en-IN')}` : rui.openLabel}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '9.5px', color: 'rgba(255,255,255,0.75)' }}>Deal / Quote</div>
+                <div style={{ fontSize: '9.5px', color: 'rgba(255,255,255,0.75)' }}>{rui.chatDealQuote}</div>
                 <div style={{ fontWeight: 900, color: '#fde68a' }}>
                   ₹{agreedAmount.toLocaleString('en-IN')} {thread.agreedAmount ? '✓' : '(Est)'}
                 </div>
@@ -585,7 +589,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                   color: roleView === 'customer' ? '#4338ca' : '#ffffff',
                 }}
               >
-                👤 Customer
+                {rui.chatRoleCustomer}
               </button>
               <button
                 type="button"
@@ -601,7 +605,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                   color: roleView === 'partner' ? '#4338ca' : '#ffffff',
                 }}
               >
-                🚕 Vendor / Driver
+                {rui.chatRolePartner}
               </button>
             </div>
           </div>
@@ -612,7 +616,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
           <div style={{ background: '#fffbeb', borderBottom: '1px solid #fde68a', padding: '9px 12px', flexShrink: 0, maxHeight: '240px', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '11px', fontWeight: 800, color: '#92400e', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                <Car size={13} /> Vendor Rate Menu & Payment QR
+                <Car size={13} /> {rui.chatVendorControlsTitle}
               </span>
               <div style={{ display: 'flex', gap: '6px' }}>
                 <button
@@ -635,7 +639,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     gap: '4px',
                   }}
                 >
-                  <ListChecks size={12} /> {showRateSetup ? 'Hide Rates' : 'Set Itemized Rates'}
+                  <ListChecks size={12} /> {showRateSetup ? rui.chatHideRates : rui.chatSetRates}
                 </button>
                 <button
                   type="button"
@@ -654,7 +658,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     cursor: 'pointer',
                   }}
                 >
-                  {showQrSetup ? 'Hide QR' : 'Company / Driver QR'}
+                  {showQrSetup ? rui.chatHideQr : rui.chatQrBtn}
                 </button>
               </div>
             </div>
@@ -768,7 +772,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       gap: '5px',
                     }}
                   >
-                    <Upload size={12} /> {customQrImage ? 'QR Image Ready ✓' : 'Upload Own QR (Optional)'}
+                    <Upload size={12} /> {customQrImage ? rui.chatQrReady : rui.chatUploadQr}
                     <input type="file" accept="image/*" onChange={handleCustomQrUpload} style={{ display: 'none' }} />
                   </label>
                   <button
@@ -786,7 +790,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       cursor: 'pointer',
                     }}
                   >
-                    Post QR Card in Chat
+                    {rui.chatPostQr}
                   </button>
                 </div>
               </div>
@@ -1034,10 +1038,10 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 <div style={{ fontSize: '13px', fontWeight: 900, color: '#065f46' }}>
                   Booking Confirmed •{' '}
                   {thread.paymentMethod === 'cash'
-                    ? 'Cash on Spot'
+                    ? rui.chatConfirmedCash
                     : thread.paymentMethod === 'qr_upi'
-                    ? 'UPI QR Paid'
-                    : 'Online Payment Paid'}
+                    ? rui.chatConfirmedQr
+                    : rui.chatConfirmedOnline}
                 </div>
                 <div style={{ fontSize: '11.5px', color: '#047857', marginTop: '2px' }}>
                   Amount: ₹{agreedAmount.toLocaleString('en-IN')} • Ref: {thread.paymentRef}
@@ -1047,10 +1051,10 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
                   <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#4c1d95', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <Sparkles size={13} color="#7c3aed" /> In-Chat Payment System (Company / Driver QR, Online or Cash)
+                    <Sparkles size={13} color="#7c3aed" /> {rui.chatPayHeader}
                   </span>
                   <span style={{ fontSize: '11px', fontWeight: 900, color: '#059669', background: '#d1fae5', padding: '2px 8px', borderRadius: '99px' }}>
-                    Payable: ₹{agreedAmount.toLocaleString('en-IN')}
+                    {rui.chatPayable}: ₹{agreedAmount.toLocaleString('en-IN')}
                   </span>
                 </div>
 
@@ -1075,7 +1079,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                     )}
                   </div>
                   <div style={{ flex: 1, minWidth: '175px' }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>{partnerName} • Scan QR</div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>{partnerName} • {rui.chatScanQr}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}>
                       <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '6px', color: '#334155' }}>
                         {partnerUpi}
@@ -1097,13 +1101,13 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                           gap: '3px',
                         }}
                       >
-                        {copiedUpi ? <Check size={11} /> : <Copy size={11} />} {copiedUpi ? 'Copied' : 'Copy UPI'}
+                        {copiedUpi ? <Check size={11} /> : <Copy size={11} />} {copiedUpi ? rui.chatCopied : rui.chatCopyUpi}
                       </button>
                     </div>
                     <div style={{ display: 'flex', gap: '6px', marginTop: '7px' }}>
                       <input
                         type="text"
-                        placeholder="Optional UTR / Ref #"
+                        placeholder={rui.chatUtrPlaceholder}
                         value={utrInput}
                         onChange={(e) => setUtrInput(e.target.value)}
                         style={{ flex: 1, minWidth: '85px', padding: '6px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
@@ -1123,7 +1127,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        I Paid via QR
+                        {rui.chatPaidQrBtn}
                       </button>
                     </div>
                   </div>
@@ -1148,7 +1152,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       gap: '6px',
                     }}
                   >
-                    <CreditCard size={14} /> Pay Online (Gateway)
+                    <CreditCard size={14} /> {rui.chatPayOnlineBtn}
                   </button>
                   <button
                     type="button"
@@ -1168,7 +1172,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                       gap: '6px',
                     }}
                   >
-                    <Banknote size={15} /> Pay Cash on Spot
+                    <Banknote size={15} /> {rui.chatPayCashBtn}
                   </button>
                 </div>
               </div>
@@ -1199,7 +1203,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 gap: '4px',
               }}
             >
-              <Navigation size={11} /> Share Live GPS
+              <Navigation size={11} /> {rui.chatShareGps}
             </button>
             <button
               type="button"
@@ -1218,7 +1222,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 gap: '4px',
               }}
             >
-              <MapPin size={11} /> {showSpotPanel ? 'Hide Vehicle/Spot' : 'Share Vehicle No. & Spot Detail'}
+              <MapPin size={11} /> {showSpotPanel ? rui.chatHideSpot : rui.chatShareSpot}
             </button>
             <label
               style={{
@@ -1235,7 +1239,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 gap: '4px',
               }}
             >
-              <Camera size={11} /> Send Photo
+              <Camera size={11} /> {rui.chatSendPhoto}
               <input type="file" accept="image/*" onChange={handleSendChatPhoto} style={{ display: 'none' }} />
             </label>
             {spotGpsStatus && <span style={{ fontSize: '10px', fontWeight: 700, color: '#0e7490' }}>{spotGpsStatus}</span>}
@@ -1275,7 +1279,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
               <IndianRupee size={13} color="#059669" style={{ position: 'absolute', left: '9px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="number"
-                placeholder={roleView === 'customer' ? 'Propose your budget (₹)...' : 'Send driver/company quote (₹)...'}
+                placeholder={roleView === 'customer' ? rui.chatProposePlaceholder : rui.chatSendQuotePlaceholder}
                 value={offerAmountInput}
                 onChange={(e) => setOfferAmountInput(e.target.value)}
                 style={{
@@ -1303,7 +1307,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 whiteSpace: 'nowrap',
               }}
             >
-              {roleView === 'customer' ? 'Send Budget' : 'Send Quote'}
+              {roleView === 'customer' ? rui.chatSendBudgetBtn : rui.chatSendQuoteBtn}
             </button>
             {!thread.agreedAmount && (
               <button
@@ -1321,7 +1325,7 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                   whiteSpace: 'nowrap',
                 }}
               >
-                Lock ₹{agreedAmount}
+                {rui.chatLockBtn} ₹{agreedAmount}
               </button>
             )}
           </div>
@@ -1331,8 +1335,8 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
               type="text"
               placeholder={
                 roleView === 'customer'
-                  ? 'Type message in private chat (no phone needed)...'
-                  : 'Reply as Vendor / Washing Center / Driver...'
+                  ? rui.chatMsgCustomerPlaceholder
+                  : rui.chatMsgPartnerPlaceholder
               }
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
