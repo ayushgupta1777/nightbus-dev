@@ -34,6 +34,7 @@ import {
   DEFAULT_HERO_BANNERS,
   DEFAULT_AD_SLIDES,
   DEFAULT_GREEN_SLIDES,
+  DEFAULT_LOCAL_PARTNER_ADS,
   loadAdminHomeSliders,
   saveAdminHomeSliders,
 } from '../../utils/homeContentStore';
@@ -63,6 +64,9 @@ const DeveloperDashboardScreen = () => {
     badge: 'TIRTH YATRA AD',
     title: '',
     subtitle: '',
+    shopName: '',
+    address: '',
+    shopCategory: 'Pharmacy & Medical Store',
     image: '',
     ctaText: 'Explore Now',
     targetRoute: '/yatra',
@@ -111,12 +115,29 @@ const DeveloperDashboardScreen = () => {
         targetRoute: '/results',
         impactNote: 'Zero Smoke • Clean Air',
       });
+    } else if (group === 'localPartnerSlides') {
+      setSlideDraft({
+        category: 'Local Shop / Brand Ad',
+        shopCategory: 'Pharmacy & Medical Store',
+        shopName: '',
+        address: '',
+        badge: 'LOCAL STORE SPONSOR',
+        title: '',
+        subtitle: '',
+        image: '',
+        ctaText: 'Sponsored Partner',
+        targetRoute: '/',
+        impactNote: '',
+      });
     } else {
       setSlideDraft({
         category: 'Yatra Banner',
         badge: 'SPECIAL YATRA',
         title: '',
         subtitle: '',
+        shopName: '',
+        address: '',
+        shopCategory: 'Pharmacy & Medical Store',
         image: '',
         ctaText: 'Book Package',
         targetRoute: '/yatra',
@@ -154,20 +175,26 @@ const DeveloperDashboardScreen = () => {
 
   const handleAddCmsSlide = async (e) => {
     e.preventDefault();
-    if (!slideDraft.title.trim()) return;
+    if (!slideDraft.title.trim() && !(cmsGroup === 'localPartnerSlides' && slideDraft.shopName?.trim())) return;
     const fallbackImg =
       cmsGroup === 'greenSlides'
         ? DEFAULT_GREEN_SLIDES[0].image
-        : cmsGroup === 'heroBanners'
-          ? DEFAULT_HERO_BANNERS[0].image
-          : DEFAULT_AD_SLIDES[0].image;
+        : cmsGroup === 'localPartnerSlides'
+          ? DEFAULT_LOCAL_PARTNER_ADS[0].image
+          : cmsGroup === 'heroBanners'
+            ? DEFAULT_HERO_BANNERS[0].image
+            : DEFAULT_AD_SLIDES[0].image;
 
+    const resolvedTitle = slideDraft.title.trim() || slideDraft.shopName.trim();
     const newItem = {
       _id: `${cmsGroup}_${Date.now()}`,
       category: slideDraft.category,
-      badge: slideDraft.badge.trim() || slideDraft.category.toUpperCase(),
-      title: slideDraft.title.trim(),
-      subtitle: slideDraft.subtitle.trim() || 'Operated by NightBus Admin',
+      shopCategory: slideDraft.shopCategory || slideDraft.category,
+      shopName: slideDraft.shopName?.trim() || '',
+      address: slideDraft.address?.trim() || '',
+      badge: slideDraft.badge.trim() || (slideDraft.shopCategory || slideDraft.category).toUpperCase(),
+      title: resolvedTitle,
+      subtitle: slideDraft.subtitle.trim() || (slideDraft.address?.trim() ? `Visit: ${slideDraft.address.trim()}` : 'Operated by NightBus Admin'),
       image: slideDraft.image.trim() || fallbackImg,
       ctaText: slideDraft.ctaText.trim() || 'Explore',
       targetRoute: slideDraft.targetRoute.trim() || '/yatra',
@@ -205,7 +232,7 @@ const DeveloperDashboardScreen = () => {
       // Saved in shared CMS store immediately even without backend admin token
     }
 
-    setSlideDraft((prev) => ({ ...prev, title: '', subtitle: '', image: '' }));
+    setSlideDraft((prev) => ({ ...prev, title: '', subtitle: '', shopName: '', address: '', image: '' }));
     showCmsToast('Slide published to Customer Home Page!');
   };
 
@@ -235,7 +262,9 @@ const DeveloperDashboardScreen = () => {
         ? DEFAULT_AD_SLIDES
         : group === 'greenSlides'
           ? DEFAULT_GREEN_SLIDES
-          : DEFAULT_HERO_BANNERS;
+          : group === 'localPartnerSlides'
+            ? DEFAULT_LOCAL_PARTNER_ADS
+            : DEFAULT_HERO_BANNERS;
     const next = { ...homeSliders, [group]: defaults };
     setHomeSliders(saveAdminHomeSliders(next));
     showCmsToast('Restored default Admin slides.');
@@ -709,6 +738,7 @@ const DeveloperDashboardScreen = () => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {[
+                { key: 'localPartnerSlides', label: `🏪 Local Store & Brand Ads (${(homeSliders.localPartnerSlides || []).length})` },
                 { key: 'adSlides', label: `📢 Bottom Ad Slider (${(homeSliders.adSlides || []).length})` },
                 { key: 'greenSlides', label: `🌿 Go Green / EV Slider (${(homeSliders.greenSlides || []).length})` },
                 { key: 'heroBanners', label: `🛕 Special Yatra Top Banners (${(homeSliders.heroBanners || []).length})` },
@@ -789,13 +819,56 @@ const DeveloperDashboardScreen = () => {
               <Plus size={16} color="#10b981" />
               <span>
                 Add Slide to{' '}
-                {cmsGroup === 'adSlides'
-                  ? 'Bottom Services & Marketplace Ad Slider'
-                  : cmsGroup === 'greenSlides'
-                    ? 'Lowest Go Green & 100% EV Sustainability Slider'
-                    : 'Special Yatra Top Slider'}
+                {cmsGroup === 'localPartnerSlides'
+                  ? 'Local Partner Shop & Highway Brand Advertisement Slider'
+                  : cmsGroup === 'adSlides'
+                    ? 'Bottom Services & Marketplace Ad Slider'
+                    : cmsGroup === 'greenSlides'
+                      ? 'Lowest Go Green & 100% EV Sustainability Slider'
+                      : 'Special Yatra Top Slider'}
               </span>
             </h3>
+
+            {cmsGroup === 'localPartnerSlides' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px', marginBottom: '12px', padding: '12px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Shop / Brand Business Type *</label>
+                  <select
+                    className="form-input"
+                    value={slideDraft.shopCategory}
+                    onChange={(e) => setSlideDraft((p) => ({ ...p, shopCategory: e.target.value, badge: e.target.value.toUpperCase() }))}
+                  >
+                    <option value="Pharmacy & Medical Store">💊 Pharmacy / Medical Store</option>
+                    <option value="Baby & Travel Essentials">🍼 Diapers, Milk Bottle, Water & Baby Care</option>
+                    <option value="Kirana & Highway Convenience">🛒 Kirana, Tea & Travel Snacks Store</option>
+                    <option value="Putty / Cement / Pipes Brand Ad">🏭 Putty Factory / JK-ACC Cement / Pipes Brand Ad</option>
+                    <option value="Local Hotel & Highway Partner">🏨 Local Store / General Brand Partner</option>
+                  </select>
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Shop / Brand Name *</label>
+                  <input
+                    type="text"
+                    required
+                    className="form-input"
+                    placeholder="e.g. Shree Sai Medical / Bharat Putty Works"
+                    value={slideDraft.shopName}
+                    onChange={(e) => setSlideDraft((p) => ({ ...p, shopName: e.target.value }))}
+                  />
+                </div>
+                <div className="form-group" style={{ margin: 0 }}>
+                  <label className="form-label">Shop / Showroom Full Address *</label>
+                  <input
+                    type="text"
+                    required
+                    className="form-input"
+                    placeholder="e.g. Opposite Bus Stand Gate 1, Katni (MP)"
+                    value={slideDraft.address}
+                    onChange={(e) => setSlideDraft((p) => ({ ...p, address: e.target.value }))}
+                  />
+                </div>
+              </div>
+            )}
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px', marginBottom: '12px' }}>
               <div className="form-group" style={{ margin: 0 }}>

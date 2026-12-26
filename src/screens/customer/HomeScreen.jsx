@@ -49,6 +49,7 @@ import {
   DEFAULT_AD_SLIDES,
   DEFAULT_GREEN_SLIDES,
   DEFAULT_HILL_STATION_SLIDES,
+  DEFAULT_LOCAL_PARTNER_ADS,
   ADMIN_HOME_SLIDERS_KEY,
   HOME_SLIDERS_UPDATED_EVENT,
   loadAdminHomeSliders,
@@ -262,6 +263,10 @@ const HomeScreen = () => {
     (initialSliders.hillSlides || DEFAULT_HILL_STATION_SLIDES).filter((s) => s.isActive !== false)
   );
   const [currentHillIndex, setCurrentHillIndex] = useState(0);
+  const [localPartnerSlides, setLocalPartnerSlides] = useState(
+    (initialSliders.localPartnerSlides || DEFAULT_LOCAL_PARTNER_ADS).filter((s) => s.isActive !== false)
+  );
+  const [currentLocalPartnerIndex, setCurrentLocalPartnerIndex] = useState(0);
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState('');
@@ -287,10 +292,12 @@ const HomeScreen = () => {
     const activeAds = latest.adSlides.filter((s) => s.isActive !== false);
     const activeGreen = latest.greenSlides.filter((s) => s.isActive !== false);
     const activeHills = (latest.hillSlides || DEFAULT_HILL_STATION_SLIDES).filter((s) => s.isActive !== false);
+    const activeLocalPartners = (latest.localPartnerSlides || DEFAULT_LOCAL_PARTNER_ADS).filter((s) => s.isActive !== false);
     if (activeHero.length > 0) setBanners(activeHero);
     if (activeAds.length > 0) setAdSlides(activeAds);
     if (activeGreen.length > 0) setGreenSlides(activeGreen);
     if (activeHills.length > 0) setHillSlides(activeHills);
+    if (activeLocalPartners.length > 0) setLocalPartnerSlides(activeLocalPartners);
   };
 
   useEffect(() => {
@@ -325,6 +332,15 @@ const HomeScreen = () => {
       return () => clearInterval(interval);
     }
   }, [banners.length]);
+
+  useEffect(() => {
+    if (localPartnerSlides.length > 1) {
+      const interval = setInterval(() => {
+        setCurrentLocalPartnerIndex((prev) => (prev + 1) % localPartnerSlides.length);
+      }, 5000);
+      return () => clearInterval(interval);
+    }
+  }, [localPartnerSlides.length]);
 
   // Auto-slide Bottom Admin Services & Marketplace Ad Slider
   useEffect(() => {
@@ -2134,6 +2150,162 @@ const HomeScreen = () => {
                         cursor: 'pointer',
                         background: idx === safeHillIdx ? '#0284c7' : '#bae6fd',
                         transition: 'all 0.2s ease',
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* ── Sponsored Local Partner Stores & Highway Brand Ads Slider (Admin Controlled) ── */}
+        {localPartnerSlides.length > 0 && (() => {
+          const safeLpIdx = currentLocalPartnerIndex % localPartnerSlides.length;
+          const activeLp = localPartnerSlides[safeLpIdx] || DEFAULT_LOCAL_PARTNER_ADS[0];
+          const lpImage = getImageUrl(activeLp.image) || DEFAULT_LOCAL_PARTNER_ADS[0].image;
+          return (
+            <div style={{ marginBottom: '22px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px', flexWrap: 'wrap' }}>
+                <div>
+                  <h2 style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: 0 }}>
+                    🏪 {t('home.localPartnerAdsTitle', 'Local Stores, Pharmacy & Brand Showcase')}
+                  </h2>
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '1px' }}>
+                    {t('home.localPartnerAdsSub', 'Travel medicines, baby essentials, water, kirana & highway brand advertisements')}
+                  </div>
+                </div>
+                {(activeRole === 'admin' || activeRole === 'developer') && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/developer?tab=homeCms')}
+                    style={{
+                      background: '#fffbeb',
+                      border: '1px solid #fcd34d',
+                      color: '#92400e',
+                      borderRadius: '8px',
+                      padding: '4px 9px',
+                      fontSize: '10px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    + Manage Local Ads
+                  </button>
+                )}
+              </div>
+
+              <div style={{
+                position: 'relative',
+                borderRadius: '18px',
+                overflow: 'hidden',
+                height: '205px',
+                boxShadow: '0 8px 20px rgba(15, 23, 42, 0.14)',
+                border: '1.5px solid #fed7aa',
+                background: '#0f172a',
+              }}>
+                <img
+                  src={lpImage}
+                  alt={activeLp.shopName || activeLp.title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_LOCAL_PARTNER_ADS[0].image; }}
+                />
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  background: 'linear-gradient(180deg, rgba(15,23,42,0.22) 0%, rgba(15,23,42,0.92) 100%)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  padding: '14px',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{
+                      background: activeLp.accent || '#d97706',
+                      color: '#ffffff',
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      padding: '4px 9px',
+                      borderRadius: '99px',
+                    }}>
+                      {activeLp.badge || activeLp.shopCategory || 'SPONSORED AD'}
+                    </span>
+                    <span style={{ fontSize: '10px', fontWeight: 800, color: '#fef3c7', background: 'rgba(15,23,42,0.65)', padding: '3px 8px', borderRadius: '99px' }}>
+                      {safeLpIdx + 1} / {localPartnerSlides.length}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#ffffff', lineHeight: 1.25 }}>
+                      {activeLp.shopName || activeLp.title}
+                    </div>
+                    {activeLp.title && activeLp.shopName && activeLp.title !== activeLp.shopName && (
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#fde68a', marginTop: '2px' }}>
+                        {activeLp.title}
+                      </div>
+                    )}
+                    {activeLp.address && (
+                      <div style={{ fontSize: '11.5px', color: '#a7f3d0', fontWeight: 800, marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <MapPin size={12} /> {activeLp.address}
+                      </div>
+                    )}
+                    <div style={{ fontSize: '11px', color: '#e2e8f0', marginTop: '3px', lineHeight: 1.35 }}>
+                      {activeLp.subtitle}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
+                      <span style={{
+                        background: 'rgba(255,255,255,0.18)',
+                        color: '#ffffff',
+                        borderRadius: '99px',
+                        padding: '4px 10px',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                      }}>
+                        {activeLp.shopCategory || 'Local Partner'} • Advertising Partner
+                      </span>
+
+                      {localPartnerSlides.length > 1 && (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <button
+                            type="button"
+                            aria-label="Previous Local Partner slide"
+                            onClick={() => setCurrentLocalPartnerIndex((prev) => (prev - 1 + localPartnerSlides.length) % localPartnerSlides.length)}
+                            style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(15,23,42,0.65)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Next Local Partner slide"
+                            onClick={() => setCurrentLocalPartnerIndex((prev) => (prev + 1) % localPartnerSlides.length)}
+                            style={{ width: '28px', height: '28px', borderRadius: '50%', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(15,23,42,0.65)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {localPartnerSlides.length > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginTop: '8px' }}>
+                  {localPartnerSlides.map((s, idx) => (
+                    <button
+                      key={s._id || idx}
+                      type="button"
+                      aria-label={`Local partner ad ${idx + 1}`}
+                      onClick={() => setCurrentLocalPartnerIndex(idx)}
+                      style={{
+                        width: idx === safeLpIdx ? '20px' : '7px',
+                        height: '7px',
+                        borderRadius: '99px',
+                        border: 'none',
+                        padding: 0,
+                        cursor: 'pointer',
+                        background: idx === safeLpIdx ? '#d97706' : '#cbd5e1',
                       }}
                     />
                   ))}

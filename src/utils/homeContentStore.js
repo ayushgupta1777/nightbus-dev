@@ -146,6 +146,48 @@ export const DEFAULT_HILL_STATION_SLIDES = [
   },
 ];
 
+export const DEFAULT_LOCAL_PARTNER_ADS = [
+  {
+    _id: 'local_pharma_01',
+    shopCategory: 'Pharmacy & Medical Store',
+    shopName: 'Shree Ganesh Medical & Highway Pharmacy',
+    address: 'Shop 4, Main Bus Stand Square, Katni (MP)',
+    badge: '💊 PHARMACY • TRAVEL MEDS',
+    title: '24×7 Travel Medicines, ORS, Fever & First-Aid',
+    subtitle: 'Verified highway chemist right near boarding point — travel tablets, baby care, bandages & sanitizer ready.',
+    image: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Sponsored Store',
+    accent: '#059669',
+    isActive: true,
+  },
+  {
+    _id: 'local_baby_02',
+    shopCategory: 'Baby & Travel Essentials',
+    shopName: 'Annapurna Kirana & Yatri Needs',
+    address: 'Platform No. 2 Front, ISBT Habibganj, Bhopal',
+    badge: '🍼 DIAPERS • MILK BOTTLE • WATER',
+    title: 'Baby Diapers, Milk Bottles, Mineral Water & Snacks',
+    subtitle: 'Essential family & kid travel items stocked fresh for night bus travelers — clean bottled water, biscuits, tissues & milk bottles.',
+    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Visit Near Gate',
+    accent: '#0284c7',
+    isActive: true,
+  },
+  {
+    _id: 'local_brand_03',
+    shopCategory: 'Putty / Cement / Pipes Brand Ad',
+    shopName: 'Bharat Wall Putty & JK/ACC Cement Distributors',
+    address: 'NH-30 Industrial Highway Zone, Maihar – Rewa Road',
+    badge: '🏭 BRAND AD • INFRASTRUCTURE PARTNER',
+    title: 'Waterproof White Putty, Cement & UPVC Highway Pipes',
+    subtitle: 'Official Highway Brand Showcase — Premium construction putty, cement & plumbing pipes across Central India.',
+    image: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1000&auto=format&fit=crop&q=80',
+    ctaText: 'Authorized Dealer',
+    accent: '#d97706',
+    isActive: true,
+  },
+];
+
 export const DEFAULT_HERO_BANNERS = [
   {
     _id: 'b1',
@@ -173,6 +215,7 @@ export const loadAdminHomeSliders = () => {
         adSlides: DEFAULT_AD_SLIDES,
         greenSlides: DEFAULT_GREEN_SLIDES,
         hillSlides: DEFAULT_HILL_STATION_SLIDES,
+        localPartnerSlides: DEFAULT_LOCAL_PARTNER_ADS,
         heroBanners: DEFAULT_HERO_BANNERS,
       };
     }
@@ -187,6 +230,9 @@ export const loadAdminHomeSliders = () => {
       hillSlides: Array.isArray(parsed?.hillSlides) && parsed.hillSlides.length > 0
         ? parsed.hillSlides
         : DEFAULT_HILL_STATION_SLIDES,
+      localPartnerSlides: Array.isArray(parsed?.localPartnerSlides) && parsed.localPartnerSlides.length > 0
+        ? parsed.localPartnerSlides
+        : DEFAULT_LOCAL_PARTNER_ADS,
       heroBanners: Array.isArray(parsed?.heroBanners) && parsed.heroBanners.length > 0
         ? parsed.heroBanners
         : DEFAULT_HERO_BANNERS,
@@ -196,6 +242,7 @@ export const loadAdminHomeSliders = () => {
       adSlides: DEFAULT_AD_SLIDES,
       greenSlides: DEFAULT_GREEN_SLIDES,
       hillSlides: DEFAULT_HILL_STATION_SLIDES,
+      localPartnerSlides: DEFAULT_LOCAL_PARTNER_ADS,
       heroBanners: DEFAULT_HERO_BANNERS,
     };
   }
@@ -207,6 +254,7 @@ export const saveAdminHomeSliders = (sliders) => {
       adSlides: Array.isArray(sliders?.adSlides) ? sliders.adSlides : DEFAULT_AD_SLIDES,
       greenSlides: Array.isArray(sliders?.greenSlides) ? sliders.greenSlides : DEFAULT_GREEN_SLIDES,
       hillSlides: Array.isArray(sliders?.hillSlides) ? sliders.hillSlides : DEFAULT_HILL_STATION_SLIDES,
+      localPartnerSlides: Array.isArray(sliders?.localPartnerSlides) ? sliders.localPartnerSlides : DEFAULT_LOCAL_PARTNER_ADS,
       heroBanners: Array.isArray(sliders?.heroBanners) ? sliders.heroBanners : DEFAULT_HERO_BANNERS,
       updatedAt: new Date().toISOString(),
     };

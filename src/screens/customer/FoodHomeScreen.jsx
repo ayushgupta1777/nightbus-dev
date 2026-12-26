@@ -78,20 +78,90 @@ const MENU_CATEGORIES = ['All Items', 'Thalis & Combos', 'Biryani & Rice', 'Hot 
 
 const FOOD_JUNCTION_SLIDES = {
   en: [
-    { badge: 'MP SPECIAL • INDORE / BHOPAL', title: 'Hot Indori Poha, Jalebi & Masala Chai', desc: 'Freshly steamed morning poha topped with crunchy sev, crisp jalebi & ginger kulhad chai at highway halts.', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
-    { badge: 'KASHI & NORTH EXPRESS', title: 'Banarasi Kulhad Chai, Samosa & Thali', desc: 'Authentic regional spices prepared fresh in certified dhaba kitchens with zero artificial preservatives.', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
-    { badge: 'SOUTH CORRIDOR FLAVOR', title: 'Filter Coffee, Crispy Dosa & Idli Sambar', desc: 'Aromatic South Indian filter kaapi & light tiffin meals ideal for peaceful overnight sleeper travel.', gradient: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' },
-    { badge: 'WEST EXPRESSWAY DELIGHT', title: 'Mumbai Vada Pav & Kolhapuri Misal', desc: 'Hot garlic chutney vada pav & regional highway platters delivered sealed to your sleeper berth.', gradient: 'linear-gradient(135deg, #7c2d12 0%, #ea580c 100%)' },
+    {
+      badge: 'MP SPECIAL • INDORE / BHOPAL',
+      title: 'Hot Indori Poha, Jalebi & Masala Chai',
+      desc: 'Freshly steamed morning poha topped with crunchy sev, crisp jalebi & ginger kulhad chai at highway halts.',
+      gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 55%, #f59e0b 100%)',
+      image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🫖',
+    },
+    {
+      badge: 'KASHI & NORTH EXPRESS',
+      title: 'Banarasi Kulhad Chai, Samosa & Satvik Thali',
+      desc: 'Authentic Indian spices prepared fresh in certified dhaba kitchens with zero artificial preservatives.',
+      gradient: 'linear-gradient(135deg, #7c2d12 0%, #b45309 55%, #d97706 100%)',
+      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🍛',
+    },
+    {
+      badge: 'SOUTH CORRIDOR FLAVOR',
+      title: 'Filter Coffee, Crispy Dosa & Idli Sambar',
+      desc: 'Aromatic South Indian filter kaapi & light tiffin meals ideal for peaceful overnight sleeper travel.',
+      gradient: 'linear-gradient(135deg, #065f46 0%, #059669 55%, #10b981 100%)',
+      image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700&auto=format&fit=crop&q=80',
+      cartoon: '☕',
+    },
+    {
+      badge: 'WEST EXPRESSWAY DELIGHT',
+      title: 'Mumbai Vada Pav & Rajasthani Dal Baati',
+      desc: 'Traditional regional platters sealed hot in food-grade packs and hand-delivered right to your sleeper berth.',
+      gradient: 'linear-gradient(135deg, #881337 0%, #be123c 55%, #e11d48 100%)',
+      image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🍱',
+    },
   ],
   hi: [
-    { badge: 'एमपी स्पेशल • इंदौर / भोपाल', title: 'गरमागरम इंदौरी पोहा, जलेबी और अदरक चाय', desc: 'ताज़ा भाप से बना पोहा, क्रिस्पी सेव, जलेबी और कुल्हड़ मसाला चाय सीधे आपकी सीट पर।', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
-    { badge: 'काशी व नॉर्थ फूड जंक्शन', title: 'बनारसी कुल्हड़ चाय, समोसा और शुद्ध थाली', desc: 'भारत के हर क्षेत्र का असली स्वाद — प्रमाणित हाईवे रसोई से ताज़ा और शुद्ध भोजन।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
-    { badge: 'साउथ कॉरिडोर स्पेशल', title: 'फ़िल्टर कॉफ़ी, मसाला डोसा और इडली सांभर', desc: 'हल्का, सुपाच्य और ताज़ा दक्षिण भारतीय स्वाद जो रात्रि सफ़र को आरामदायक बनाता है।', gradient: 'linear-gradient(135deg, #065f46 0%, #10b981 100%)' },
-    { badge: 'वेस्ट एक्सप्रेस स्पेशल', title: 'गरमागरम वड़ा पाव और क्षेत्रीय ढाबा व्यंजन', desc: 'हाईवे फ़ूड जंक्शन से सील्ड पैकेट में सीधे आपके बर्थ तक।', gradient: 'linear-gradient(135deg, #7c2d12 0%, #ea580c 100%)' },
+    {
+      badge: 'एमपी स्पेशल • इंदौर / भोपाल',
+      title: 'गरमागरम इंदौरी पोहा, जलेबी और अदरक चाय',
+      desc: 'ताज़ा भाप से बना पोहा, क्रिस्पी सेव, जलेबी और कुल्हड़ मसाला चाय सीधे आपकी सीट पर।',
+      gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 55%, #f59e0b 100%)',
+      image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🫖',
+    },
+    {
+      badge: 'काशी व नॉर्थ फूड जंक्शन',
+      title: 'बनारसी कुल्हड़ चाय, समोसा और शुद्ध सात्विक थाली',
+      desc: 'भारत के हर क्षेत्र का असली पारंपरिक स्वाद — प्रमाणित हाईवे रसोई से ताज़ा और शुद्ध भोजन।',
+      gradient: 'linear-gradient(135deg, #7c2d12 0%, #b45309 55%, #d97706 100%)',
+      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🍛',
+    },
+    {
+      badge: 'साउथ कॉरिडोर स्पेशल',
+      title: 'फ़िल्टर कॉफ़ी, मसाला डोसा और इडली सांभर',
+      desc: 'हल्का, सुपाच्य और ताज़ा दक्षिण भारतीय स्वाद जो रात्रि सफ़र को आरामदायक बनाता है।',
+      gradient: 'linear-gradient(135deg, #065f46 0%, #059669 55%, #10b981 100%)',
+      image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=700&auto=format&fit=crop&q=80',
+      cartoon: '☕',
+    },
+    {
+      badge: 'देसी परंपरा विशेष',
+      title: 'गरमागरम वड़ा पाव और क्षेत्रीय ढाबा व्यंजन',
+      desc: 'हाईवे फ़ूड जंक्शन से सील्ड पैकेट में सीधे आपके बर्थ तक।',
+      gradient: 'linear-gradient(135deg, #881337 0%, #be123c 55%, #e11d48 100%)',
+      image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🍱',
+    },
   ],
   bho: [
-    { badge: 'फ़ूड जंक्शन स्पेशल', title: 'कुल्हड़ अदरक चाय, समोसा आ गरमागरम थाली', desc: 'देसी स्वाद के असली आनंद — साफ़ हाईवे रसोई से ताज़ा खाना सीधे राउर बर्थ पर।', gradient: 'linear-gradient(135deg, #b45309 0%, #f59e0b 100%)' },
-    { badge: 'सुबह के ताज़ा नाश्ता', title: 'पोहा, जलेबी आ फ़िल्टर कॉफ़ी', desc: 'हल्का आ बढ़िया नाश्ता जेकरा से सफर मजेदार हो जाला।', gradient: 'linear-gradient(135deg, #9a3412 0%, #ef4444 100%)' },
+    {
+      badge: 'फ़ूड जंक्शन स्पेशल',
+      title: 'कुल्हड़ अदरक चाय, समोसा आ गरमागरम थाली',
+      desc: 'देसी स्वाद के असली आनंद — साफ़ हाईवे रसोई से ताज़ा खाना सीधे राउर बर्थ पर।',
+      gradient: 'linear-gradient(135deg, #9a3412 0%, #ea580c 55%, #f59e0b 100%)',
+      image: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🍛',
+    },
+    {
+      badge: 'सुबह के ताज़ा नाश्ता',
+      title: 'पोहा, जलेबी आ फ़िल्टर कॉफ़ी',
+      desc: 'हल्का आ बढ़िया नाश्ता जेकरा से सफर मजेदार हो जाला।',
+      gradient: 'linear-gradient(135deg, #7c2d12 0%, #b45309 55%, #d97706 100%)',
+      image: 'https://images.unsplash.com/photo-1601050690597-df0568f70950?w=700&auto=format&fit=crop&q=80',
+      cartoon: '🫖',
+    },
   ],
 };
 
@@ -259,7 +329,7 @@ const FoodHomeScreen = () => {
       setJunctionSlideIdx((i) => i + 1);
       setCleanSlideIdx((i) => i + 1);
       setVendorSlideIdx((i) => i + 1);
-    }, 4500);
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
   const isVendorDefault = activeRole === 'vendor';
@@ -732,61 +802,86 @@ const FoodHomeScreen = () => {
 
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {/* Indian Regional Food Junction Slider */}
+              {/* Traditional Indian Regional Food Junction Slider with Photo & Visual Symbol */}
               <div style={{
                 background: activeJ.gradient,
-                borderRadius: '18px',
-                padding: '15px 16px',
+                borderRadius: '20px',
+                overflow: 'hidden',
                 color: '#ffffff',
-                boxShadow: '0 8px 18px rgba(180, 83, 9, 0.22)',
+                boxShadow: '0 10px 24px rgba(154, 52, 18, 0.25)',
+                border: '1.5px solid rgba(253, 224, 71, 0.45)',
               }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '9.5px', fontWeight: 900, background: 'rgba(255,255,255,0.22)', padding: '3px 8px', borderRadius: '99px' }}>
-                    🍛 {activeJ.badge}
-                  </span>
-                  <span style={{ fontSize: '10px', fontWeight: 800, opacity: 0.9 }}>NightBus Food Junction</span>
-                </div>
-                <div style={{ fontSize: '15.5px', fontWeight: 900, margin: '8px 0 3px' }}>{activeJ.title}</div>
-                <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.92)', lineHeight: 1.4 }}>{activeJ.desc}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
-                  <div style={{ display: 'flex', gap: '5px' }}>
-                    {jSlides.map((_, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => setJunctionSlideIdx(idx)}
-                        style={{
-                          width: idx === junctionSlideIdx % jSlides.length ? '18px' : '7px',
-                          height: '7px',
-                          borderRadius: '99px',
-                          border: 'none',
-                          background: idx === junctionSlideIdx % jSlides.length ? '#ffffff' : 'rgba(255,255,255,0.4)',
-                          cursor: 'pointer',
-                        }}
-                      />
-                    ))}
+                {activeJ.image && (
+                  <div style={{ position: 'relative', height: '122px', overflow: 'hidden' }}>
+                    <img
+                      src={activeJ.image}
+                      alt={activeJ.title}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      background: 'linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(124,45,18,0.88) 100%)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      padding: '10px 12px',
+                    }}>
+                      <span style={{ fontSize: '9.5px', fontWeight: 900, background: 'rgba(15,23,42,0.72)', padding: '3px 9px', borderRadius: '99px', color: '#fde68a' }}>
+                        {activeJ.cartoon || '🍛'} {activeJ.badge}
+                      </span>
+                      <span style={{ fontSize: '10px', fontWeight: 800, background: 'rgba(255,255,255,0.2)', padding: '3px 8px', borderRadius: '99px' }}>
+                        🇮🇳 Swadeshi Food Junction • 5s Slide
+                      </span>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setJunctionSlideIdx((i) => i + 1)}
-                    style={{ background: 'rgba(255,255,255,0.2)', border: 'none', color: '#ffffff', borderRadius: '8px', padding: '4px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
-                  >
-                    Next Flavor →
-                  </button>
+                )}
+                <div style={{ padding: '12px 15px 14px' }}>
+                  <div style={{ fontSize: '16px', fontWeight: 900, margin: '0 0 4px' }}>{activeJ.title}</div>
+                  <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.94)', lineHeight: 1.45 }}>{activeJ.desc}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                      {jSlides.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setJunctionSlideIdx(idx)}
+                          style={{
+                            width: idx === junctionSlideIdx % jSlides.length ? '18px' : '7px',
+                            height: '7px',
+                            borderRadius: '99px',
+                            border: 'none',
+                            background: idx === junctionSlideIdx % jSlides.length ? '#ffffff' : 'rgba(255,255,255,0.4)',
+                            cursor: 'pointer',
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setJunctionSlideIdx((i) => i + 1)}
+                      style={{ background: 'rgba(255,255,255,0.22)', border: 'none', color: '#ffffff', borderRadius: '8px', padding: '4px 10px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      Next Flavor →
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Clean Bus / Zero-Littering Motivation Slider */}
+              {/* Clean Bus / Zero-Littering Visual Instruction Card */}
               <div style={{
-                backgroundColor: activeC.bg,
+                background: `linear-gradient(135deg, ${activeC.bg} 0%, #ffffff 100%)`,
                 border: `1.5px solid ${activeC.accent}`,
-                borderRadius: '16px',
+                borderRadius: '18px',
                 padding: '13px 15px',
                 boxShadow: '0 4px 12px rgba(15, 23, 42, 0.05)',
               }}>
-                <span style={{ fontSize: '9.5px', fontWeight: 900, color: '#ffffff', backgroundColor: activeC.accent, padding: '2px 8px', borderRadius: '99px' }}>
-                  🗑️ {activeC.badge}
-                </span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '9.5px', fontWeight: 900, color: '#ffffff', backgroundColor: activeC.accent, padding: '3px 9px', borderRadius: '99px' }}>
+                    🗑️ {activeC.badge}
+                  </span>
+                  <span style={{ fontSize: '18px' }}>🚌 ✨ 🚮</span>
+                </div>
                 <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#0f172a', margin: '7px 0 3px' }}>{activeC.title}</div>
                 <div style={{ fontSize: '12px', color: '#334155', lineHeight: 1.45, fontWeight: 600 }}>{activeC.desc}</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
@@ -812,7 +907,7 @@ const FoodHomeScreen = () => {
                     onClick={() => setCleanSlideIdx((i) => i + 1)}
                     style={{ background: '#ffffff', border: `1px solid ${activeC.accent}`, color: activeC.accent, borderRadius: '8px', padding: '3px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
                   >
-                    Next Pledge →
+                    Next Guide →
                   </button>
                 </div>
               </div>
@@ -1267,6 +1362,50 @@ const FoodHomeScreen = () => {
                 );
               })}
             </div>
+
+            {/* ── Bottom Traditional Indian Taste & Made in India Pride Banner (Right below menu selection) ── */}
+            <footer
+              style={{
+                marginTop: '14px',
+                borderRadius: '22px',
+                overflow: 'hidden',
+                background: 'linear-gradient(135deg, #fff7ed 0%, #fefce8 35%, #fef3c7 70%, #ecfdf5 100%)',
+                border: '1.5px solid #fdba74',
+                boxShadow: '0 8px 22px rgba(234, 88, 12, 0.14)',
+              }}
+            >
+              <div style={{ height: '5px', background: 'linear-gradient(90deg, #f97316 0%, #ffffff 50%, #10b981 100%)' }} />
+              <div style={{ padding: '18px 16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                  <span style={{
+                    background: 'linear-gradient(135deg, #b45309 0%, #ea580c 100%)',
+                    color: '#ffffff',
+                    fontSize: '10.5px',
+                    fontWeight: 900,
+                    padding: '4px 10px',
+                    borderRadius: '99px',
+                  }}>
+                    🇮🇳 {language === 'hi' || language === 'bho' ? 'मेड इन इंडिया • भारत का पारंपरिक स्वाद' : 'Made in India • Local Indian Traditional Taste'}
+                  </span>
+                  <span style={{ fontSize: '18px' }}>🍛 🫖 🪔</span>
+                </div>
+                <div style={{ fontSize: '21px', fontWeight: 900, color: '#7c2d12', letterSpacing: '-0.4px', lineHeight: 1.2 }}>
+                  {language === 'hi' || language === 'bho'
+                    ? 'शुद्ध देसी स्वाद, माँ की रसोई सा भरोसा।'
+                    : 'Authentic Local Taste, Crafted Across Bharat.'}
+                </div>
+                <p style={{ fontSize: '12px', color: '#475569', marginTop: '6px', marginBottom: '10px', lineHeight: 1.5, fontWeight: 600 }}>
+                  {language === 'hi' || language === 'bho'
+                    ? 'देश के स्थानीय ढाबों, पारंपरिक मसालों और स्वच्छ रसोई से सीधे आपकी स्लीपर बर्थ तक — स्वच्छ सफ़र और स्वादिष्ट भारतीय भोजन का संगम।'
+                    : 'Prepared by verified local Indian highway dhabas with traditional regional recipes, kulhad chai, and hygienic packaging — delivered warm straight to your sleeper berth.'}
+                </p>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '10.5px', fontWeight: 800, color: '#065f46' }}>
+                  <span style={{ background: '#ffffff', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '99px' }}>🍲 100% Pure Indian Kitchens</span>
+                  <span style={{ background: '#ffffff', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '99px' }}>♻️ Clean Coach • Use Dustbin</span>
+                  <span style={{ background: '#ffffff', border: '1px solid #fed7aa', padding: '4px 9px', borderRadius: '99px' }}>🇮🇳 Proudly Local Bharat Food</span>
+                </div>
+              </div>
+            </footer>
           </>
         )}
       </div>
