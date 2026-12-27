@@ -127,13 +127,28 @@ export const getPolicyForEntity = (entity, isYatra = false) => {
   return getPolicyBundleById(mappedId, defaultId);
 };
 
+const parseTimeTo24Hr = (timeVal = '21:30') => {
+  const str = String(timeVal || '').trim();
+  const match = str.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+  if (!match) return '21:30:00';
+  let hours = Number(match[1]);
+  const mins = Number(match[2]);
+  const mer = (match[3] || '').toUpperCase();
+  if (mer === 'PM' && hours < 12) hours += 12;
+  if (mer === 'AM' && hours === 12) hours = 0;
+  if (Number.isNaN(hours) || Number.isNaN(mins) || hours < 0 || hours > 23 || mins < 0 || mins > 59) {
+    return '21:30:00';
+  }
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:00`;
+};
+
 export const computeDepartureDate = (dateVal, timeVal = '21:30') => {
   if (!dateVal) return new Date(Date.now() + 36 * 3600 * 1000);
   const str = String(dateVal).trim();
   let parsed = null;
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) {
-    const cleanTime = /^\d{2}:\d{2}/.test(String(timeVal || '')) ? timeVal.slice(0, 5) : '21:30';
-    parsed = new Date(`${str.slice(0, 10)}T${cleanTime}:00`);
+    const cleanTime = parseTimeTo24Hr(timeVal);
+    parsed = new Date(`${str.slice(0, 10)}T${cleanTime}`);
   } else {
     parsed = new Date(`${str} ${timeVal || ''}`.trim());
   }
@@ -147,16 +162,22 @@ export const calculateRefundBreakdown = (policyBundle, departureDateVal, departu
   const policy = policyBundle && Array.isArray(policyBundle.slabs) ? policyBundle : DEFAULT_ADMIN_POLICY_BUNDLES[0];
   const amount = Math.max(0, Number(totalAmount) || 0);
   const depDate = computeDepartureDate(departureDateVal, departureTimeVal);
-  const hoursRemaining = Math.max(0, (depDate.getTime() - Date.now()) / (1000 * 60 * 60));
+  const rawHours = (depDate.getTime() - Date.now()) / (1000 * 60 * 60);
+  const hoursRemaining = Math.max(0, rawHours);
 
-  const sortedSlabs = [...policy.slabs].sort((a, b) => Number(b.minHours || 0) - Number(a.minHours || 0));
-  let matchedSlab = sortedSlabs[sortedSlabs.length - 1];
-  for (const slab of sortedSlabs) {
-    const minH = Number(slab.minHours || 0);
-    const maxH = slab.maxHours !== null && slab.maxHours !== undefined ? Number(slab.maxHours) : Infinity;
-    if (hoursRemaining >= minH && hoursRemaining <= maxH) {
-      matchedSlab = slab;
-      break;
+  let matchedSlab = null;
+  if (rawHours < 0) {
+    matchedSlab = { label: 'After departure (No refund)', refundPercent: 0, note: 'Departure time has passed' };
+  } else {
+    const sortedSlabs = [...policy.slabs].sort((a, b) => Number(b.minHours || 0) - Number(a.minHours || 0));
+    matchedSlab = sortedSlabs[sortedSlabs.length - 1];
+    for (const slab of sortedSlabs) {
+      const minH = Number(slab.minHours || 0);
+      const maxH = slab.maxHours !== null && slab.maxHours !== undefined ? Number(slab.maxHours) : Infinity;
+      if (rawHours >= minH && rawHours <= maxH) {
+        matchedSlab = slab;
+        break;
+      }
     }
   }
 
