@@ -24,6 +24,13 @@ import {
 import { verifyBoarding, verifyDrop } from '../services/staffService';
 import { verifyPilgrimBoarding, verifyPilgrimDrop } from '../services/yatraService';
 import { hasLiveBackendToken } from '../services/api';
+import BusLayoutPricePainter from './BusLayoutPricePainter';
+import { buildSeatConfigFromPreset, inferPresetIdFromBusType, getLayoutPresetById } from '../utils/coachLayoutBuilder';
+import {
+  BUSES_STORAGE_KEY,
+  loadCrewAuthorityRequests,
+  decideCrewAuthorityRequest,
+} from '../utils/fleetComplianceStore';
 
 const FALLBACK_CREW_OPS = {
   crew: [
@@ -83,16 +90,35 @@ const ROLE_COLORS = {
 const OwnerCrewOperationsHub = () => {
   const [opsData, setOpsData] = useState(FALLBACK_CREW_OPS);
   const [loading, setLoading] = useState(false);
-  const [subTab, setSubTab] = useState('crew'); // 'crew' | 'manifest' | 'buses'
+  const [subTab, setSubTab] = useState('crew'); // 'crew' | 'rates' | 'manifest' | 'buses'
   const [manifestFilter, setManifestFilter] = useState('all'); // 'all' | 'yatra' | 'bus' | 'boarded' | 'dropped' | 'pending'
   const [searchQ, setSearchQ] = useState('');
   const [toast, setToast] = useState('');
+  const [copiedCredId, setCopiedCredId] = useState('');
+  const [crewPins, setCrewPins] = useState({});
+  const [crewAuthReqs, setCrewAuthReqs] = useState(() => loadCrewAuthorityRequests());
+  const [selectedRateBusId, setSelectedRateBusId] = useState('');
+  const [rateDraft, setRateDraft] = useState({
+    layoutPreset: '1x2_sleeper',
+    busType: '1+2 Sleeper',
+    totalSeats: 36,
+    fare: 700,
+    lowerFare: 700,
+    upperFare: 600,
+    seatConfiguration: buildSeatConfigFromPreset({
+      layoutPreset: '1x2_sleeper',
+      totalSeats: 36,
+      lowerFare: 700,
+      upperFare: 600,
+    }),
+  });
   const [showAddModal, setShowAddModal] = useState(false);
   const [assigningMember, setAssigningMember] = useState(null);
   const [assignForm, setAssignForm] = useState({ busId: '', role: 'conductor', shiftStartTime: '06:00', shiftEndTime: '22:00' });
   const [newCrewForm, setNewCrewForm] = useState({
     name: '',
     phone: '',
+    email: '',
     password: 'Staff@123',
     staffRole: 'conductor',
     assignedBus: '',
@@ -139,44 +165,139 @@ const OwnerCrewOperationsHub = () => {
     loadOperations();
   }, []);
 
+  const loadLocalFleetBuses = () => {
+    try {
+      const raw = localStorage.getItem(BUSES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const handleSelectRateBus = (busObj) => {
+    if (!busObj) return;
+    setSelectedRateBusId(busObj._id);
+    const presetId = inferPresetIdFromBusType(busObj.busType, busObj.layoutPreset);
+    const meta = getLayoutPresetById(presetId);
+    const lFare = Number(busObj.lowerFare || busObj.fare || meta.lowerFareDefault);
+    const uFare = Number(busObj.upperFare || Math.max(200, lFare - 100));
+    const seats =
+      Array.isArray(busObj.seatConfiguration) && busObj.seatConfiguration.length > 0
+        ? busObj.seatConfiguration
+        : buildSeatConfigFromPreset({
+            layoutPreset: presetId,
+            totalSeats: busObj.totalSeats || meta.defaultSeats,
+            lowerFare: lFare,
+            upperFare: uFare,
+          });
+    setRateDraft({
+      layoutPreset: presetId,
+      busType: meta.busType,
+      totalSeats: seats.length,
+      fare: lFare,
+      lowerFare: lFare,
+      upperFare: uFare,
+      seatConfiguration: seats,
+    });
+  };
+
+  const handleSaveTripRates = () => {
+    const targetId = selectedRateBusId || opsData.buses?.[0]?._id;
+    try {
+      const existing = loadLocalFleetBuses();
+      const updated = existing.map((b) =>
+        String(b._id) === String(targetId)
+          ? {
+              ...b,
+              layoutPreset: rateDraft.layoutPreset,
+              busType: rateDraft.busType,
+              totalSeats: rateDraft.seatConfiguration.length || rateDraft.totalSeats,
+              fare: rateDraft.lowerFare || rateDraft.fare,
+              lowerFare: rateDraft.lowerFare,
+              upperFare: rateDraft.upperFare,
+              seatConfiguration: rateDraft.seatConfiguration,
+            }
+          : b
+      );
+      localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(updated));
+    } catch {}
+    showNotice('✅ Trip Seat Rate Chart & Layout saved across Fleet & Bus Portal!');
+  };
+
+  const handleToggleCrewPermission = async (member, permKey) => {
+    const currentVal = Boolean(member.permissions?.[permKey]);
+    const nextPerms = { ...(member.permissions || {}), [permKey]: !currentVal };
+    setOpsData((prev) => ({
+      ...prev,
+      crew: (prev.crew || []).map((c) =>
+        c._id === member._id ? { ...c, permissions: nextPerms } : c
+      ),
+    }));
+    if (hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(member._id || '')) && member.assignedBus?._id) {
+      try {
+        await assignOwnerStaff({
+          staffId: member._id,
+          busId: member.assignedBus._id,
+          role: member.staffRole || 'conductor',
+          permissions: nextPerms,
+        });
+      } catch {}
+    }
+    showNotice(`✅ Updated permission (${permKey}) for ${member.name}!`);
+  };
+
   const handleCreateCrew = async (e) => {
     e.preventDefault();
     if (!newCrewForm.name.trim() || !newCrewForm.phone.trim()) return;
+    const crewPayload = {
+      name: newCrewForm.name.trim(),
+      phone: newCrewForm.phone.trim(),
+      email: newCrewForm.email.trim() || undefined,
+      password: newCrewForm.password || 'Staff@123',
+      staffRole: newCrewForm.staffRole,
+      assignedBus: newCrewForm.assignedBus || opsData.buses?.[0]?._id || undefined,
+      permissions: {
+        verify_ticket: newCrewForm.verify_ticket,
+        manage_boarding: newCrewForm.manage_boarding,
+        verify_drop: newCrewForm.verify_drop,
+        update_location: newCrewForm.update_location,
+        view_manifest: newCrewForm.view_manifest,
+      },
+    };
     try {
-      const res = await addStaffMember({
-        name: newCrewForm.name.trim(),
-        phone: newCrewForm.phone.trim(),
-        password: newCrewForm.password || 'Staff@123',
-        staffRole: newCrewForm.staffRole,
-        assignedBus: newCrewForm.assignedBus || opsData.buses?.[0]?._id || undefined,
-        permissions: {
-          verify_ticket: newCrewForm.verify_ticket,
-          manage_boarding: newCrewForm.manage_boarding,
-          verify_drop: newCrewForm.verify_drop,
-          update_location: newCrewForm.update_location,
-          view_manifest: newCrewForm.view_manifest,
-        },
-      });
+      const res = await addStaffMember(crewPayload);
       if (res?.success) {
-        showNotice(`✅ Added ${newCrewForm.name} (${newCrewForm.staffRole}) to your fleet crew!`);
+        showNotice(`✅ Added ${newCrewForm.name} (${newCrewForm.staffRole}) — share Login ID/Phone & PIN!`);
         setShowAddModal(false);
-        setNewCrewForm({
-          name: '',
-          phone: '',
-          password: 'Staff@123',
-          staffRole: 'conductor',
-          assignedBus: '',
-          verify_ticket: true,
-          manage_boarding: true,
-          verify_drop: true,
-          update_location: true,
-          view_manifest: true,
-        });
         loadOperations();
+        return;
       }
-    } catch (err) {
-      showNotice(`⚠️ ${err?.response?.data?.message || err?.message || 'Could not add crew member'}`);
-    }
+    } catch {}
+    const localMember = {
+      _id: `crew_${Date.now()}`,
+      ...crewPayload,
+      isActive: true,
+      assignedBus: opsData.buses?.find((b) => String(b._id) === String(crewPayload.assignedBus)) || opsData.buses?.[0] || null,
+      session: { status: 'assigned', shiftStartTime: '06:00', shiftEndTime: '22:00', boardingsVerifiedCount: 0, dropsVerifiedCount: 0 },
+    };
+    setOpsData((prev) => ({ ...prev, crew: [localMember, ...(prev.crew || [])] }));
+    setCrewPins((prev) => ({ ...prev, [localMember._id]: crewPayload.password }));
+    setShowAddModal(false);
+    setNewCrewForm({
+      name: '',
+      phone: '',
+      email: '',
+      password: 'Staff@123',
+      staffRole: 'conductor',
+      assignedBus: '',
+      verify_ticket: true,
+      manage_boarding: true,
+      verify_drop: true,
+      update_location: true,
+      view_manifest: true,
+    });
+    showNotice(`✅ Added ${localMember.name} to Crew Hub — use Share ID & Pass below for mobile login!`);
   };
 
   const handleAssignSubmit = async (e) => {
@@ -349,10 +470,11 @@ const OwnerCrewOperationsHub = () => {
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', background: '#ffedd5', padding: '4px', borderRadius: '12px', marginBottom: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px', background: '#ffedd5', padding: '4px', borderRadius: '12px', marginBottom: '12px' }}>
         {[
-          { id: 'crew', label: `Crew Sessions (${crew.length})` },
-          { id: 'manifest', label: `Manifest & OTP (${manifest.length})` },
+          { id: 'crew', label: `Crew (${crew.length})` },
+          { id: 'rates', label: '🪑 Trip Rates' },
+          { id: 'manifest', label: `Manifest (${manifest.length})` },
           { id: 'buses', label: `By Bus (${buses.length})` },
         ].map((tab) => (
           <button
@@ -360,10 +482,10 @@ const OwnerCrewOperationsHub = () => {
             type="button"
             onClick={() => setSubTab(tab.id)}
             style={{
-              padding: '8px 6px',
+              padding: '8px 4px',
               borderRadius: '9px',
               border: 'none',
-              fontSize: '11px',
+              fontSize: '10.5px',
               fontWeight: 900,
               cursor: 'pointer',
               background: subTab === tab.id ? '#ffffff' : 'transparent',
@@ -375,6 +497,61 @@ const OwnerCrewOperationsHub = () => {
           </button>
         ))}
       </div>
+
+      {/* ── TAB 1B: SELECTIVE TRIP SEAT & BERTH RATE CHART (1x1, 1x2, 2x2, 2x3, Double Decker) ── */}
+      {subTab === 'rates' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
+          <div style={{ background: '#fff', borderRadius: '14px', padding: '11px 12px', border: '1px solid #fed7aa' }}>
+            <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#9a3412', marginBottom: '6px' }}>
+              Select Coach For Selective Trip Pricing (1+1 / 1+2 / 2+2 / 2+3 / Double Decker)
+            </div>
+            <select
+              value={selectedRateBusId || buses[0]?._id || ''}
+              onChange={(e) => {
+                const allBusesList = [...buses, ...loadLocalFleetBuses()];
+                const picked = allBusesList.find((b) => String(b._id) === String(e.target.value));
+                if (picked) handleSelectRateBus(picked);
+              }}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: '9px', border: '1px solid #fdba74', fontSize: '12.5px', fontWeight: 700 }}
+            >
+              {[...buses, ...loadLocalFleetBuses()]
+                .filter((b, idx, arr) => b && arr.findIndex((x) => String(x._id) === String(b._id)) === idx)
+                .map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.busName || b.operatorName} ({b.busNumber || b.registrationNumber || b.chassisNumber})
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <BusLayoutPricePainter
+            layoutPreset={rateDraft.layoutPreset}
+            totalSeats={rateDraft.totalSeats}
+            lowerFare={rateDraft.lowerFare}
+            upperFare={rateDraft.upperFare}
+            seatConfiguration={rateDraft.seatConfiguration}
+            busName={(buses.find((b) => String(b._id) === String(selectedRateBusId)) || buses[0])?.busName || 'Fleet Coach'}
+            onChange={(patch) => setRateDraft((prev) => ({ ...prev, ...patch }))}
+          />
+
+          <button
+            type="button"
+            onClick={handleSaveTripRates}
+            style={{
+              background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '11px',
+              fontSize: '13px',
+              fontWeight: 900,
+              cursor: 'pointer',
+            }}
+          >
+            💾 Save Trip Seat Rates & Coach Layout
+          </button>
+        </div>
+      )}
 
       {/* ── TAB 1: CREW MEMBERS & COMPLETE SESSION OVERVIEW ── */}
       {subTab === 'crew' && (
@@ -443,7 +620,7 @@ const OwnerCrewOperationsHub = () => {
                     </button>
                   </div>
 
-                  {/* Complete Session Activity Box */}
+                  {/* Complete Session Activity + Shareable Credentials + Permission Switches */}
                   <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '9px 10px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '11px' }}>
                     <div>
                       <div style={{ fontSize: '9.5px', color: '#64748b', fontWeight: 700 }}>SHIFT SESSION</div>
@@ -462,10 +639,126 @@ const OwnerCrewOperationsHub = () => {
                       <div style={{ fontSize: '14px', fontWeight: 900, color: '#0284c7', marginTop: '1px' }}>{sess.dropsVerifiedCount || 0}</div>
                     </div>
                   </div>
+
+                  {/* Permission Switches + Login Credentials Share */}
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCrewPermission(member, 'verify_ticket')}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '99px',
+                        border: '1px solid #a7f3d0',
+                        backgroundColor: member.permissions?.verify_ticket !== false ? '#059669' : '#f1f5f9',
+                        color: member.permissions?.verify_ticket !== false ? '#ffffff' : '#475569',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {member.permissions?.verify_ticket !== false ? '🎫 OTP Verify: ON' : '🎫 OTP Verify: OFF'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCrewPermission(member, 'manage_boarding')}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '99px',
+                        border: '1px solid #c7d2fe',
+                        backgroundColor: member.permissions?.manage_boarding !== false ? '#4f46e5' : '#f1f5f9',
+                        color: member.permissions?.manage_boarding !== false ? '#ffffff' : '#475569',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {member.permissions?.manage_boarding !== false ? '📷 Scan QR: ON' : '📷 Scan QR: OFF'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCrewPermission(member, 'update_location')}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '99px',
+                        border: '1px solid #bae6fd',
+                        backgroundColor: member.permissions?.update_location !== false ? '#0284c7' : '#f1f5f9',
+                        color: member.permissions?.update_location !== false ? '#ffffff' : '#475569',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {member.permissions?.update_location !== false ? '📍 Location: ON' : '📍 Location: OFF'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pin = crewPins[member._id] || 'Staff@123';
+                        const msg = `NightBus Crew Login\nName: ${member.name} (${member.staffRole})\nPhone/ID: ${member.phone}\nEmail: ${member.email || 'Optional'}\nPass/PIN: ${pin}`;
+                        try { navigator.clipboard?.writeText(msg); } catch {}
+                        setCopiedCredId(member._id);
+                        setTimeout(() => setCopiedCredId(''), 2000);
+                      }}
+                      style={{
+                        marginLeft: 'auto',
+                        padding: '4px 9px',
+                        borderRadius: '8px',
+                        border: 'none',
+                        backgroundColor: '#7c2d12',
+                        color: '#ffffff',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {copiedCredId === member._id ? '✅ ID/Pass Copied!' : '📤 Share ID & Pass'}
+                    </button>
+                  </div>
                 </div>
               );
             })
           )}
+
+          {/* Pending Emergency Phone Issue Requests from Staff */}
+          {crewAuthReqs.filter((r) => r.status === 'pending').map((req) => (
+            <div
+              key={req.id}
+              style={{
+                background: '#fef2f2',
+                border: '1.5px solid #fca5a5',
+                borderRadius: '14px',
+                padding: '10px 12px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#991b1b' }}>
+                  📱 Emergency Mobile OTP Request • {req.busNumber} ({req.issueType})
+                </div>
+                <div style={{ fontSize: '10.5px', color: '#7f1d1d' }}>
+                  Driver: {req.driverName} | Conductor: {req.conductorName}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = decideCrewAuthorityRequest(req.id, 'approved');
+                  setCrewAuthReqs(next);
+                  showNotice(`✅ Granted Driver Emergency OTP/Scan Authority for ${req.busNumber}!`);
+                }}
+                style={{ background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', padding: '6px 10px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                ✅ Approve Driver OTP
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -679,7 +972,8 @@ const OwnerCrewOperationsHub = () => {
               </button>
             </div>
             <input type="text" required placeholder="Crew Member Name (e.g. Suresh Yadav)" value={newCrewForm.name} onChange={(e) => setNewCrewForm({ ...newCrewForm, name: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
-            <input type="tel" required placeholder="10-Digit Phone Number" value={newCrewForm.phone} onChange={(e) => setNewCrewForm({ ...newCrewForm, phone: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+            <input type="tel" required placeholder="10-Digit Phone Number (Login ID)" value={newCrewForm.phone} onChange={(e) => setNewCrewForm({ ...newCrewForm, phone: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+            <input type="email" placeholder="Staff Email ID (Optional — for Login Share)" value={newCrewForm.email} onChange={(e) => setNewCrewForm({ ...newCrewForm, email: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
             <select value={newCrewForm.staffRole} onChange={(e) => setNewCrewForm({ ...newCrewForm, staffRole: e.target.value })} style={{ padding: '10px', borderRadius: '10px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}>
               <option value="captain">Tour Captain</option>
               <option value="driver">Driver</option>
