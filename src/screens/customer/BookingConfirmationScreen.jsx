@@ -7,6 +7,7 @@ import { createBooking, createRazorpayOrder, verifyRazorpayPayment } from '../..
 import { hasLiveBackendToken } from '../../services/api';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
+import BusSwitchRatingWidget from '../../components/BusSwitchRatingWidget';
 import { RAZORPAY_KEY_ID } from '../../config';
 import confetti from 'canvas-confetti';
 import { 
@@ -452,6 +453,15 @@ const BookingConfirmationScreen = () => {
           >
             Back to Home
           </button>
+
+          <BusSwitchRatingWidget
+            customerName={passengers?.[0]?.name || user?.name || 'Passenger'}
+            customerPhone={contact?.phone || user?.phone || ''}
+            customerEmail={contact?.email || user?.email || ''}
+            contextType="Bus Ticket"
+            bookingRef={successBooking.pnr}
+            routeOrService={`${from} ➔ ${to}`}
+          />
         </div>
       </div>
     );

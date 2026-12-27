@@ -13,6 +13,7 @@ import CancellationPolicyHighlightCard from '../../components/CancellationPolicy
 import YatraShareModal from '../../components/YatraShareModal';
 import { getYatraBookingWindowInfo, formatTourDate } from '../../utils/tripLifecycle';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
+import BusSwitchRatingWidget from '../../components/BusSwitchRatingWidget';
 import confetti from 'canvas-confetti';
 import { 
   ArrowLeft, 
@@ -138,17 +139,19 @@ const buildYatraSeatMap = (pkg) => {
     const code = isUpper ? `U${idx - half + 1}` : `L${idx + 1}`;
     bookedSet.add(code);
   }
+  const lowerFare = Number(pkg?.pricePerPerson) || 9500;
+  const upperFare = Number(pkg?.upperPrice || pkg?.deckFares?.upper || Math.max(1, lowerFare - 100));
   const built = buildCoachSeats({
     totalSeats: total,
-    baseFare: Number(pkg?.pricePerPerson) || 9500,
+    baseFare: lowerFare,
     busType: pkg?.coachType || 'Multi-Axle Volvo Sleeper 2+1',
     bookedSet,
   });
   return {
     ...built,
     bookedSet,
-    lower: built.lower.map((s) => ({ ...s, booked: s.isBooked })),
-    upper: built.upper.map((s) => ({ ...s, booked: s.isBooked })),
+    lower: built.lower.map((s) => ({ ...s, price: lowerFare, booked: s.isBooked })),
+    upper: built.upper.map((s) => ({ ...s, price: upperFare, booked: s.isBooked })),
   };
 };
 
@@ -314,13 +317,6 @@ const YatraDetailsScreen = () => {
 
     setBookingLoading(true);
 
-    const totalAmount = pkg.pricePerPerson * passengers.length;
-    const pnrNumber = 'YT' + Math.floor(10000000 + Math.random() * 90000000);
-    const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const activePolicy = getPolicyForEntity(pkg, true);
-    const confirmationMode = pkg.confirmationMode === 'manual' ? 'manual' : 'auto';
-    const initialStatus = confirmationMode === 'manual' ? 'pending_approval' : 'confirmed';
     const seatMap = buildYatraSeatMap(pkg);
     const availablePool = [...seatMap.lower, ...seatMap.upper].filter((s) => !s.booked).map((s) => s.code);
     const finalSeats =
@@ -330,6 +326,19 @@ const YatraDetailsScreen = () => {
             ...selectedSeats,
             ...availablePool.filter((c) => !selectedSeats.includes(c)),
           ].slice(0, passengers.length);
+
+    const upperFareVal = Number(pkg?.upperPrice || pkg?.deckFares?.upper || Math.max(1, (Number(pkg?.pricePerPerson) || 9500) - 100));
+    const lowerFareVal = Number(pkg?.pricePerPerson) || 9500;
+    const totalAmount = finalSeats.reduce(
+      (sum, code) => sum + (String(code).startsWith('U') ? upperFareVal : lowerFareVal),
+      0
+    );
+    const pnrNumber = 'YT' + Math.floor(10000000 + Math.random() * 90000000);
+    const boardingOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    const activePolicy = getPolicyForEntity(pkg, true);
+    const confirmationMode = pkg.confirmationMode === 'manual' ? 'manual' : 'auto';
+    const initialStatus = confirmationMode === 'manual' ? 'pending_approval' : 'confirmed';
 
     const normalizedPassengersForApi = passengers.map((p, idx) => ({
       ...p,
@@ -630,12 +639,26 @@ const YatraDetailsScreen = () => {
           >
             Back to Yatra List
           </button>
+
+          <BusSwitchRatingWidget
+            customerName={bookingSuccess.passengers?.[0]?.name || user?.name || 'Pilgrim'}
+            customerPhone={bookingSuccess.contact?.phone || user?.phone || ''}
+            customerEmail={user?.email || ''}
+            contextType="Yatra Tour"
+            bookingRef={bookingSuccess.pnr}
+            routeOrService={bookingSuccess.title}
+          />
         </div>
       </div>
     );
   }
 
-  const totalAmount = pkg.pricePerPerson * passengers.length;
+  const lowerDeckFare = Number(pkg.pricePerPerson) || 9500;
+  const upperDeckFare = Number(pkg.upperPrice || pkg.deckFares?.upper || Math.max(1, lowerDeckFare - 100));
+  const totalAmount =
+    selectedSeats.length > 0
+      ? selectedSeats.reduce((s, code) => s + (String(code).startsWith('U') ? upperDeckFare : lowerDeckFare), 0)
+      : lowerDeckFare * passengers.length;
   const seatsLeft = pkg.totalSeats - (pkg.bookedSeats || 0);
 
   return (

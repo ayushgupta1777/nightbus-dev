@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useLanguage } from '../context/LanguageContext';
 import { getRentalUi } from '../i18n/rentalTranslations';
+import BusSwitchRatingWidget from './BusSwitchRatingWidget';
 import {
   X,
   Send,
@@ -1046,6 +1047,11 @@ const RentalChatModal = ({ thread, onClose, onUpdateThread }) => {
                 <div style={{ fontSize: '11.5px', color: '#047857', marginTop: '2px' }}>
                   Amount: ₹{agreedAmount.toLocaleString('en-IN')} • Ref: {thread.paymentRef}
                 </div>
+                <BusSwitchRatingWidget
+                  contextType="Marketplace Service"
+                  bookingRef={thread.id}
+                  routeOrService={thread.title}
+                />
               </div>
             ) : (
               <div>

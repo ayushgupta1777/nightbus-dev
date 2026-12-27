@@ -227,6 +227,7 @@ const OwnerYatraScreen = () => {
     startDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
     endDate: new Date(Date.now() + 86400000 * 8).toISOString().split('T')[0],
     pricePerPerson: 9500,
+    upperPrice: 8800,
     totalSeats: 40,
     contactPhone: '8765432109',
     description: '',
@@ -238,9 +239,17 @@ const OwnerYatraScreen = () => {
     extraMidDrops: [],
     inclusions: ['AC Sleeper Coach Travel', 'Pure Veg Satvik Lunch', 'Pure Veg Satvik Dinner'],
     exclusions: ['Personal Shopping & Own Expenses', 'Special VIP Abhishek / Puja Samagri'],
+    assignedCrew: [],
     cancellationPolicyId: 'pol_pilgrim_easy',
     confirmationMode: 'auto', // 'auto' | 'manual'
   });
+  const [ownerStaffPool, setOwnerStaffPool] = useState([
+    { id: 'st_01', name: 'Suresh Tiwari', phone: '9826101122', role: 'Conductor', loginId: 'STF-982610', pin: '482910', canVerifyQr: true, canSendManualLocation: true },
+    { id: 'st_02', name: 'Ramesh Yadav', phone: '9893044556', role: 'Captain / Driver', loginId: 'DRV-989304', pin: '639204', canVerifyQr: false, canSendManualLocation: true },
+    { id: 'st_03', name: 'Karan Sahu', phone: '9754123490', role: 'Conductor / Attendant', loginId: 'STF-975412', pin: '715308', canVerifyQr: true, canSendManualLocation: false },
+  ]);
+  const [quickCrewDraft, setQuickCrewDraft] = useState({ name: '', phone: '', role: 'Conductor' });
+  const [copiedCrewId, setCopiedCrewId] = useState('');
   const [customInclusionText, setCustomInclusionText] = useState('');
   const [customExclusionText, setCustomExclusionText] = useState('');
   const [extraDropText, setExtraDropText] = useState('');
@@ -438,7 +447,28 @@ const OwnerYatraScreen = () => {
     } catch {}
 
     try {
-      const res = await api.get('/bus-owner/buses');
+      const [busRes, staffRes] = await Promise.allSettled([
+        api.get('/bus-owner/buses'),
+        api.get('/bus-owner/staff'),
+      ]);
+      if (staffRes.status === 'fulfilled') {
+        const remoteStaff = staffRes.value?.data?.staff || staffRes.value?.staff || [];
+        if (Array.isArray(remoteStaff) && remoteStaff.length > 0) {
+          setOwnerStaffPool(
+            remoteStaff.map((s) => ({
+              id: s._id || s.id,
+              name: s.name || 'Staff Member',
+              phone: s.phone || '',
+              role: s.staffRole || 'Conductor',
+              loginId: `NB-${String(s.phone || s._id || '1001').slice(-6)}`,
+              pin: String(100000 + (Math.abs(String(s._id || s.name).length * 9137) % 899999)),
+              canVerifyQr: s.permissions?.canVerifyQr !== false,
+              canSendManualLocation: s.permissions?.canSendManualLocation !== false,
+            }))
+          );
+        }
+      }
+      const res = busRes.status === 'fulfilled' ? busRes.value : null;
       const busList = res?.data?.buses || res?.buses || res?.data || [];
       if (Array.isArray(busList) && busList.length > 0) {
         const merged = [...busList, ...localBuses];
@@ -687,6 +717,12 @@ const OwnerYatraScreen = () => {
         startDate: newTour.startDate,
         endDate: newTour.endDate,
         pricePerPerson: Math.max(1, Number(newTour.pricePerPerson) || 9500),
+        upperPrice: Math.max(1, Number(newTour.upperPrice || newTour.pricePerPerson) || 8800),
+        deckFares: {
+          lower: Math.max(1, Number(newTour.pricePerPerson) || 9500),
+          upper: Math.max(1, Number(newTour.upperPrice || newTour.pricePerPerson) || 8800),
+        },
+        assignedCrew: newTour.assignedCrew || [],
         totalSeats: Math.max(20, Math.min(48, Number(newTour.totalSeats) || 40)),
         status: 'active',
         contactPhone: newTour.contactPhone || '8765432109',
@@ -1714,13 +1750,20 @@ const OwnerYatraScreen = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                    Price / Pilgrim (₹)
+                    Lower Berth Price / Pilgrim (₹)
                   </label>
                   <input
                     type="number"
                     min="1"
                     value={newTour.pricePerPerson}
-                    onChange={(e) => setNewTour({ ...newTour, pricePerPerson: e.target.value })}
+                    onChange={(e) => {
+                      const val = Number(e.target.value) || 0;
+                      setNewTour({
+                        ...newTour,
+                        pricePerPerson: e.target.value,
+                        upperPrice: newTour.upperPrice ? newTour.upperPrice : Math.max(1, val - 200),
+                      });
+                    }}
                     style={{
                       width: '100%',
                       padding: '11px',
@@ -1753,6 +1796,294 @@ const OwnerYatraScreen = () => {
                     }}
                     required
                   />
+                </div>
+              </div>
+
+              {/* Selective Upper Deck / Berth Budget Pricing Panel (Keeps Lower untouched, selective Upper presets!) */}
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%)',
+                  border: '1.5px solid #6ee7b7',
+                  borderRadius: '14px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#065f46', textTransform: 'uppercase' }}>
+                    🛏️ Upper Deck Selective Budget Fare (₹)
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, background: '#ffffff', color: '#059669', padding: '2px 8px', borderRadius: '99px', border: '1px solid #a7f3d0' }}>
+                    Lower ₹{newTour.pricePerPerson || 0} • Upper ₹{newTour.upperPrice || newTour.pricePerPerson || 0}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {[
+                    { label: 'Save ₹100 (Upper)', val: Math.max(1, (Number(newTour.pricePerPerson) || 9500) - 100) },
+                    { label: 'Budget -₹300', val: Math.max(1, (Number(newTour.pricePerPerson) || 9500) - 300) },
+                    { label: 'Pilgrim ₹700 Saver', val: Math.min(Number(newTour.pricePerPerson) || 700, 700) },
+                    { label: 'Same as Lower', val: Number(newTour.pricePerPerson) || 9500 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setNewTour((p) => ({ ...p, upperPrice: preset.val }))}
+                      style={{
+                        padding: '4px 9px',
+                        borderRadius: '99px',
+                        border: Number(newTour.upperPrice) === preset.val ? '1.5px solid #059669' : '1px solid #a7f3d0',
+                        backgroundColor: Number(newTour.upperPrice) === preset.val ? '#059669' : '#ffffff',
+                        color: Number(newTour.upperPrice) === preset.val ? '#ffffff' : '#065f46',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {preset.label} (₹{preset.val})
+                    </button>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: '#065f46' }}>Custom Upper ₹:</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={newTour.upperPrice}
+                    onChange={(e) => setNewTour((p) => ({ ...p, upperPrice: e.target.value }))}
+                    style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1.5px solid #34d399', fontSize: '12.5px', fontWeight: 800, background: '#ffffff' }}
+                  />
+                </div>
+              </div>
+
+              {/* Instant Registered Crew Selection + ID/Password Share + Permission Switches (QR Verify / Manual Location) */}
+              <div
+                style={{
+                  background: 'linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%)',
+                  border: '1.5px solid #c7d2fe',
+                  borderRadius: '14px',
+                  padding: '12px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 900, color: '#312e81', textTransform: 'uppercase' }}>
+                    👥 Assign Crew, Share Login ID/Pass & Permission Switches
+                  </span>
+                  <span style={{ fontSize: '10px', fontWeight: 800, color: '#4338ca' }}>
+                    {(newTour.assignedCrew || []).length} Assigned
+                  </span>
+                </div>
+
+                {/* Pick from Registered Owner Staff */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {ownerStaffPool.map((st) => {
+                    const selected = (newTour.assignedCrew || []).some((c) => c.id === st.id);
+                    const crewItem = (newTour.assignedCrew || []).find((c) => c.id === st.id) || st;
+                    return (
+                      <div
+                        key={st.id}
+                        style={{
+                          backgroundColor: '#ffffff',
+                          border: selected ? '1.5px solid #4f46e5' : '1px solid #cbd5e1',
+                          borderRadius: '11px',
+                          padding: '9px 10px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '7px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <div>
+                            <div style={{ fontSize: '12px', fontWeight: 900, color: '#0f172a' }}>
+                              {st.name} • <span style={{ color: '#4f46e5' }}>{st.role}</span>
+                            </div>
+                            <div style={{ fontSize: '10.5px', color: '#64748b' }}>
+                              ID: <code>{crewItem.loginId}</code> • PIN: <code>{crewItem.pin}</code> • 📞 {st.phone || 'On File'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNewTour((prev) => ({
+                                ...prev,
+                                assignedCrew: selected
+                                  ? prev.assignedCrew.filter((c) => c.id !== st.id)
+                                  : [...(prev.assignedCrew || []), { ...st }],
+                              }))
+                            }
+                            style={{
+                              padding: '5px 10px',
+                              borderRadius: '8px',
+                              border: 'none',
+                              backgroundColor: selected ? '#4f46e5' : '#e2e8f0',
+                              color: selected ? '#ffffff' : '#334155',
+                              fontSize: '11px',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {selected ? '✓ Assigned' : '+ Assign'}
+                          </button>
+                        </div>
+
+                        {selected && (
+                          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px dashed #e2e8f0', alignItems: 'center' }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewTour((prev) => ({
+                                  ...prev,
+                                  assignedCrew: prev.assignedCrew.map((c) =>
+                                    c.id === st.id ? { ...c, canVerifyQr: !c.canVerifyQr } : c
+                                  ),
+                                }))
+                              }
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: '99px',
+                                border: '1px solid #a7f3d0',
+                                backgroundColor: crewItem.canVerifyQr ? '#059669' : '#f1f5f9',
+                                color: crewItem.canVerifyQr ? '#ffffff' : '#475569',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {crewItem.canVerifyQr ? '🎫 QR Verify: ON' : '🎫 QR Verify: OFF'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewTour((prev) => ({
+                                  ...prev,
+                                  assignedCrew: prev.assignedCrew.map((c) =>
+                                    c.id === st.id ? { ...c, canSendManualLocation: !c.canSendManualLocation } : c
+                                  ),
+                                }))
+                              }
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: '99px',
+                                border: '1px solid #bae6fd',
+                                backgroundColor: crewItem.canSendManualLocation ? '#0284c7' : '#f1f5f9',
+                                color: crewItem.canSendManualLocation ? '#ffffff' : '#475569',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {crewItem.canSendManualLocation ? '📍 Manual Location: ON' : '📍 Manual Location: OFF'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const freshPin = String(Math.floor(100000 + Math.random() * 900000));
+                                setNewTour((prev) => ({
+                                  ...prev,
+                                  assignedCrew: prev.assignedCrew.map((c) =>
+                                    c.id === st.id ? { ...c, pin: freshPin } : c
+                                  ),
+                                }));
+                                setOwnerStaffPool((prev) =>
+                                  prev.map((s) => (s.id === st.id ? { ...s, pin: freshPin } : s))
+                                );
+                              }}
+                              style={{
+                                padding: '4px 8px',
+                                borderRadius: '99px',
+                                border: '1px solid #fcd34d',
+                                backgroundColor: '#fffbeb',
+                                color: '#92400e',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              🔄 Refresh PIN
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const creds = `NightBus Staff Login\nName: ${crewItem.name} (${crewItem.role})\nID: ${crewItem.loginId}\nPIN: ${crewItem.pin}\nPermissions: QR Verify=${crewItem.canVerifyQr ? 'ON' : 'OFF'}, Manual Location=${crewItem.canSendManualLocation ? 'ON' : 'OFF'}`;
+                                try { navigator.clipboard?.writeText(creds); } catch {}
+                                setCopiedCrewId(st.id);
+                                setTimeout(() => setCopiedCrewId(''), 2000);
+                              }}
+                              style={{
+                                marginLeft: 'auto',
+                                padding: '4px 8px',
+                                borderRadius: '8px',
+                                border: 'none',
+                                backgroundColor: '#4338ca',
+                                color: '#ffffff',
+                                fontSize: '10px',
+                                fontWeight: 800,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              {copiedCrewId === st.id ? '✅ Copied ID/Pass!' : '📤 Share ID & Pass'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Add Quick New Crew Member On The Spot */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 100px auto', gap: '5px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    placeholder="New crew name"
+                    value={quickCrewDraft.name}
+                    onChange={(e) => setQuickCrewDraft((p) => ({ ...p, name: e.target.value }))}
+                    style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid #c7d2fe', fontSize: '11px', background: '#fff' }}
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Mobile No."
+                    value={quickCrewDraft.phone}
+                    onChange={(e) => setQuickCrewDraft((p) => ({ ...p, phone: e.target.value }))}
+                    style={{ padding: '6px 8px', borderRadius: '7px', border: '1px solid #c7d2fe', fontSize: '11px', background: '#fff' }}
+                  />
+                  <select
+                    value={quickCrewDraft.role}
+                    onChange={(e) => setQuickCrewDraft((p) => ({ ...p, role: e.target.value }))}
+                    style={{ padding: '6px 5px', borderRadius: '7px', border: '1px solid #c7d2fe', fontSize: '10.5px', background: '#fff' }}
+                  >
+                    <option value="Conductor">Conductor</option>
+                    <option value="Captain">Captain</option>
+                    <option value="Cleaner">Cleaner</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!quickCrewDraft.name.trim()) return;
+                      const createdCrew = {
+                        id: `st_${Date.now()}`,
+                        name: quickCrewDraft.name.trim(),
+                        phone: quickCrewDraft.phone.trim() || 'Pending',
+                        role: quickCrewDraft.role,
+                        loginId: `NB-${(quickCrewDraft.phone.trim() || String(Date.now())).slice(-6)}`,
+                        pin: String(Math.floor(100000 + Math.random() * 900000)),
+                        canVerifyQr: quickCrewDraft.role === 'Conductor',
+                        canSendManualLocation: true,
+                      };
+                      setOwnerStaffPool((p) => [createdCrew, ...p]);
+                      setNewTour((p) => ({ ...p, assignedCrew: [createdCrew, ...(p.assignedCrew || [])] }));
+                      setQuickCrewDraft({ name: '', phone: '', role: 'Conductor' });
+                    }}
+                    style={{ background: '#4f46e5', color: '#fff', border: 'none', borderRadius: '7px', padding: '7px 9px', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    + Add
+                  </button>
                 </div>
               </div>
 

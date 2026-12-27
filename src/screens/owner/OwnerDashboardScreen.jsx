@@ -17,6 +17,11 @@ import {
   loadAdminBusDecisions,
   formatSlaRemaining,
 } from '../../utils/fleetComplianceStore';
+import {
+  loadCustomerRatings,
+  loadAdminMarketplaceDeals,
+  loadAdminFoodVendorTelemetry,
+} from '../../utils/adminFeedbackStore';
 import { 
   Bus, 
   Wallet, 
@@ -98,6 +103,10 @@ const OwnerDashboardScreen = () => {
   const [adminSearch, setAdminSearch] = useState('');
   const [adminToast, setAdminToast] = useState('');
   const [allCompanyBuses, setAllCompanyBuses] = useState(SEEDED_COMPANIES_BUSES);
+  const [adminMarketplaceDeals, setAdminMarketplaceDeals] = useState(() => loadAdminMarketplaceDeals());
+  const [adminFoodTelemetry, setAdminFoodTelemetry] = useState(() => loadAdminFoodVendorTelemetry());
+  const [customerRatings, setCustomerRatings] = useState(() => loadCustomerRatings());
+  const [marketDealFilter, setMarketDealFilter] = useState('all'); // 'all' | 'cash' | 'online'
   const [payoutRequests, setPayoutRequests] = useState(() => {
     try {
       const savedDecisions = JSON.parse(localStorage.getItem('nightbus_admin_payout_decisions') || '{}');
@@ -323,6 +332,9 @@ const OwnerDashboardScreen = () => {
     };
 
     loadAdminData();
+    setAdminMarketplaceDeals(loadAdminMarketplaceDeals());
+    setAdminFoodTelemetry(loadAdminFoodVendorTelemetry());
+    setCustomerRatings(loadCustomerRatings());
   }, [isAdmin]);
 
   const handleAdminBusDecision = async (busItem, decision, reason = '') => {
@@ -541,7 +553,7 @@ const OwnerDashboardScreen = () => {
         <div style={{ padding: '14px 16px 6px' }}>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            gridTemplateColumns: 'repeat(5, 1fr)',
             backgroundColor: '#e2e8f0',
             borderRadius: '14px',
             padding: '4px',
@@ -555,8 +567,8 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'companies' ? '#0f172a' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 4px',
-                fontSize: '11px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -571,13 +583,29 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'bus_approvals' ? '#059669' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 4px',
-                fontSize: '11px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
             >
-              Bus Verify ({allCompanyBuses.filter((b) => b.verificationStatus === 'pending_approval').length})
+              Verify ({allCompanyBuses.filter((b) => b.verificationStatus === 'pending_approval').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('market_ops')}
+              style={{
+                backgroundColor: adminTab === 'market_ops' ? '#ffffff' : 'transparent',
+                color: adminTab === 'market_ops' ? '#7c3aed' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Market ({adminMarketplaceDeals.length})
             </button>
             <button
               type="button"
@@ -587,8 +615,8 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'payouts' ? '#b91c1c' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 4px',
-                fontSize: '11px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -603,8 +631,8 @@ const OwnerDashboardScreen = () => {
                 color: adminTab === 'policies' ? '#4f46e5' : '#64748b',
                 border: 'none',
                 borderRadius: '10px',
-                padding: '9px 4px',
-                fontSize: '11px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
                 fontWeight: 800,
                 cursor: 'pointer',
               }}
@@ -613,6 +641,198 @@ const OwnerDashboardScreen = () => {
             </button>
           </div>
         </div>
+
+        {/* ── Tab 1C: Admin Marketplace Deals, Food Vendors & Customer Ratings Oversight ── */}
+        {adminTab === 'market_ops' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Privacy Notice: Outcomes & Registrations Shown, Private Chats Never Exposed */}
+            <div style={{ backgroundColor: '#f5f3ff', border: '1.5px solid #c4b5fd', borderRadius: '14px', padding: '12px 14px' }}>
+              <div style={{ fontSize: '11px', fontWeight: 900, color: '#5b21b6', textTransform: 'uppercase' }}>
+                🛒 Admin Marketplace, Food Vendor & Rating Oversight
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#4c1d95', marginTop: '3px', fontWeight: 600 }}>
+                Tracks Provider & Customer registrations (Name, Phone, Email), Deal confirmation, Cash/Online/QR payment status, Food kitchen dispatches & Customer 5-Star Ratings (private chats stay encrypted/hidden).
+              </div>
+            </div>
+
+            {/* Marketplace Cash / Online Deals */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>
+                  Marketplace Service Deals ({adminMarketplaceDeals.length})
+                </span>
+                <div style={{ display: 'flex', gap: '5px' }}>
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'cash', label: '💵 Cash' },
+                    { id: 'online', label: '💳 Online/QR' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setMarketDealFilter(f.id)}
+                      style={{
+                        borderRadius: '99px',
+                        padding: '4px 10px',
+                        fontSize: '10.5px',
+                        fontWeight: 800,
+                        border: marketDealFilter === f.id ? '1.5px solid #6d28d9' : '1px solid #cbd5e1',
+                        backgroundColor: marketDealFilter === f.id ? '#6d28d9' : '#ffffff',
+                        color: marketDealFilter === f.id ? '#ffffff' : '#475569',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                {adminMarketplaceDeals
+                  .filter((d) => {
+                    if (marketDealFilter === 'all') return true;
+                    if (marketDealFilter === 'cash') return d.paymentMethod === 'cash';
+                    return d.paymentMethod !== 'cash';
+                  })
+                  .map((deal) => (
+                    <div
+                      key={deal.id}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '14px',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '7px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <div>
+                          <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>{deal.serviceName}</div>
+                          <div style={{ fontSize: '10.5px', color: '#64748b' }}>{deal.id} • 📍 {deal.location}</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '14.5px', fontWeight: 900, color: '#059669' }}>
+                            ₹{Number(deal.amount || 0).toLocaleString('en-IN')}
+                          </div>
+                          <span style={{
+                            fontSize: '9.5px',
+                            fontWeight: 900,
+                            padding: '2px 7px',
+                            borderRadius: '99px',
+                            backgroundColor: deal.paymentMethod === 'cash' ? '#fef3c7' : '#dcfce7',
+                            color: deal.paymentMethod === 'cash' ? '#92400e' : '#065f46',
+                          }}>
+                            {deal.payoutStatus}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', background: '#f8fafc', borderRadius: '10px', padding: '8px 10px', fontSize: '11px' }}>
+                        <div>
+                          <div style={{ fontWeight: 900, color: '#4338ca' }}>PROVIDER REGISTERED</div>
+                          <div style={{ fontWeight: 800, color: '#0f172a' }}>{deal.providerBusiness}</div>
+                          <div style={{ color: '#475569' }}>{deal.providerName}</div>
+                          <div style={{ color: '#64748b' }}>📞 {deal.providerPhone} • ✉️ {deal.providerEmail}</div>
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 900, color: '#059669' }}>CUSTOMER REGISTERED</div>
+                          <div style={{ fontWeight: 800, color: '#0f172a' }}>{deal.customerName}</div>
+                          <div style={{ color: '#64748b' }}>📞 {deal.customerPhone} • ✉️ {deal.customerEmail}</div>
+                          <div style={{ color: '#7c3aed', fontWeight: 700, marginTop: '2px' }}>📄 {deal.docVerified}</div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            {/* Food Vendor Orders & Confirmation Status */}
+            <div>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a', marginBottom: '8px' }}>
+                🍲 Food Vendor Dispatch & Confirmation Log ({adminFoodTelemetry.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {adminFoodTelemetry.map((fv) => (
+                  <div
+                    key={fv.id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #fed7aa',
+                      borderRadius: '14px',
+                      padding: '11px 12px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 900, color: '#9a3412' }}>
+                        {fv.vendorName} • ₹{fv.total}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#475569' }}>
+                        Vendor: {fv.vendorOwner} (📞 {fv.vendorPhone} • {fv.vendorEmail})
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#334155', fontWeight: 700 }}>
+                        Customer: {fv.customerName} (📞 {fv.customerPhone}) • Berth {fv.berth} on {fv.busNumber}
+                      </div>
+                    </div>
+                    <span style={{
+                      fontSize: '10px',
+                      fontWeight: 900,
+                      padding: '3px 8px',
+                      borderRadius: '99px',
+                      backgroundColor: fv.confirmationStatus === 'delivered' ? '#dcfce7' : '#ffedd5',
+                      color: fv.confirmationStatus === 'delivered' ? '#065f46' : '#9a3412',
+                      textTransform: 'uppercase',
+                    }}>
+                      {fv.confirmationStatus}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Customer Interactive Bus-Switch Ratings & Reviews */}
+            <div>
+              <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a', marginBottom: '8px' }}>
+                ⭐ Customer Bus-Switch 5-Star Ratings & Feedback ({customerRatings.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {customerRatings.map((rt) => (
+                  <div
+                    key={rt.id}
+                    style={{
+                      backgroundColor: '#ffffff',
+                      border: '1px solid #c7d2fe',
+                      borderRadius: '14px',
+                      padding: '11px 12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <span style={{ fontSize: '12.5px', fontWeight: 900, color: '#0f172a' }}>
+                        {rt.customerName} • <span style={{ color: '#4f46e5' }}>{rt.contextType}</span>
+                      </span>
+                      <span style={{ background: '#0f172a', color: '#fde047', fontSize: '11px', fontWeight: 900, padding: '2px 8px', borderRadius: '99px' }}>
+                        {'★'.repeat(rt.stars)} ({rt.stars}/5)
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#334155', fontStyle: 'italic' }}>
+                      &ldquo;{rt.feedback || 'Lit up NightBus Cabin Switches!'}&rdquo;
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '4px' }}>
+                      Ref: {rt.bookingRef} • {rt.routeOrService} • 📞 {rt.customerPhone} • ✉️ {rt.customerEmail}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Tab 1B: Admin 24-72h Fleet & Document Verification Queue ── */}
         {adminTab === 'bus_approvals' && (
