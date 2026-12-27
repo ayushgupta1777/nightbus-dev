@@ -194,7 +194,14 @@ const YatraDetailsScreen = () => {
   const [contactPhone, setContactPhone] = useState(user?.phone || '8765432109');
   const [mealPreference, setMealPreference] = useState('veg'); // 'veg' | 'jain'
   const [needAssistance, setNeedAssistance] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('online'); // 'online' | 'wallet'
+  const [paymentMethod, setPaymentMethod] = useState('online'); // 'online' | 'wallet' (wallet only exposed on Dev/QA testing hosts)
+  const isDevYatraWalletAllowed = typeof window !== 'undefined' && (
+    import.meta.env.DEV ||
+    window.location.pathname.startsWith('/dev') ||
+    window.location.hostname.includes('github.io') ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
 
   useEffect(() => {
     loadDetails();
@@ -396,6 +403,10 @@ const YatraDetailsScreen = () => {
                 packageId: pkg._id,
                 title: pkg.title,
                 seatsRequested: passengers.length,
+                seatsBooked: passengers.length,
+                selectedSeats: bookingPayload.selectedSeats,
+                passengers: bookingPayload.passengers,
+                mealPreference,
                 totalAmount,
                 paymentMethod: 'razorpay',
               },
@@ -470,8 +481,15 @@ const YatraDetailsScreen = () => {
         rzp.open();
         return;
       } catch (err) {
-        console.warn('Razorpay open fallback:', err);
+        console.warn('Razorpay open failed:', err);
+        setBookingLoading(false);
+        alert(err?.message || 'Unable to launch Razorpay Online Gateway. Please check your connection and try again.');
+        return;
       }
+    } else if (paymentMethod === 'online' && isLivePkg) {
+      setBookingLoading(false);
+      alert('Razorpay Checkout SDK is still loading. Please retry in a moment.');
+      return;
     }
 
     // Live backend checkout vs local demo fallback
@@ -1440,28 +1458,30 @@ const YatraDetailsScreen = () => {
                   <input type="radio" checked={paymentMethod === 'online'} readOnly style={{ accentColor: '#4f46e5' }} />
                 </div>
 
-                <div
-                  onClick={() => setPaymentMethod('wallet')}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 12px',
-                    borderRadius: '10px',
-                    border: paymentMethod === 'wallet' ? '1.5px solid #4f46e5' : '1px solid #e2e8f0',
-                    backgroundColor: paymentMethod === 'wallet' ? '#eef2ff' : '#ffffff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Wallet size={18} color="#4f46e5" />
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>Night Bus Wallet</div>
-                      <div style={{ fontSize: '11px', color: '#64748b' }}>Available: ₹{walletBalance}</div>
+                {isDevYatraWalletAllowed && (
+                  <div
+                    onClick={() => setPaymentMethod('wallet')}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: paymentMethod === 'wallet' ? '1.5px solid #4f46e5' : '1px solid #e2e8f0',
+                      backgroundColor: paymentMethod === 'wallet' ? '#eef2ff' : '#ffffff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <Wallet size={18} color="#4f46e5" />
+                      <div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>Night Bus Wallet (Dev Testing Only)</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>QA shortcut balance: ₹{walletBalance}</div>
+                      </div>
                     </div>
+                    <input type="radio" checked={paymentMethod === 'wallet'} readOnly style={{ accentColor: '#4f46e5' }} />
                   </div>
-                  <input type="radio" checked={paymentMethod === 'wallet'} readOnly style={{ accentColor: '#4f46e5' }} />
-                </div>
+                )}
               </div>
             </div>
 
