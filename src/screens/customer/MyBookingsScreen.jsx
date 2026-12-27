@@ -1269,6 +1269,22 @@ const MyBookingsScreen = () => {
                 lastUpdated: new Date()
               };
               const announcements = pkg.announcements || yatra.announcements || [];
+              const yatraDetailPayload = {
+                ...yatra,
+                pnr,
+                title,
+                city,
+                fromCity,
+                count,
+                amount,
+                status,
+                isBoarded,
+                boardingOtp,
+                pkg,
+                tourStatus,
+                currentLocation,
+                announcements,
+              };
 
               return (
                 <div
@@ -1351,14 +1367,18 @@ const MyBookingsScreen = () => {
                     </div>
                   </div>
 
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '10px 0',
-                    borderTop: '1px solid #f1f5f9',
-                    borderBottom: '1px solid #f1f5f9',
-                  }}>
+                  <div
+                    onClick={() => setSelectedYatraDetails(yatraDetailPayload)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '10px 0',
+                      borderTop: '1px solid #f1f5f9',
+                      borderBottom: '1px solid #f1f5f9',
+                      cursor: 'pointer',
+                    }}
+                  >
                     <div style={{
                       width: '38px',
                       height: '38px',
@@ -1463,19 +1483,38 @@ const MyBookingsScreen = () => {
 
                   <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
                     {status === 'cancelled' || status === 'rejected' ? (
-                      <RefundTrackerBadge
-                        booking={yatra}
-                        bookingType="yatra"
-                        onRefundUpdated={(updated) => {
-                          setBackendYatraBookings((prev) =>
-                            prev.map((row) =>
-                              String(row._id) === String(yatra._id)
-                                ? { ...row, refundStatus: updated.status, bankReferenceNumber: updated.bankTransactionId }
-                                : row
-                            )
-                          );
-                        }}
-                      />
+                      <>
+                        <RefundTrackerBadge
+                          booking={yatra}
+                          bookingType="yatra"
+                          onRefundUpdated={(updated) => {
+                            setBackendYatraBookings((prev) =>
+                              prev.map((row) =>
+                                String(row._id) === String(yatra._id)
+                                  ? { ...row, refundStatus: updated.status, bankReferenceNumber: updated.bankTransactionId }
+                                  : row
+                              )
+                            );
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSelectedYatraDetails(yatraDetailPayload)}
+                          style={{
+                            flexBasis: '100%',
+                            backgroundColor: '#eef2ff',
+                            color: '#4338ca',
+                            border: '1px solid #c7d2fe',
+                            borderRadius: '12px',
+                            padding: '9px 12px',
+                            fontSize: '12px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Details & Refund Log
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
@@ -1549,22 +1588,7 @@ const MyBookingsScreen = () => {
 
                         <button
                           type="button"
-                          onClick={() => setSelectedYatraDetails({
-                            ...yatra,
-                            pnr,
-                            title,
-                            city,
-                            fromCity,
-                            count,
-                            amount,
-                            status,
-                            isBoarded,
-                            boardingOtp,
-                            pkg,
-                            tourStatus,
-                            currentLocation,
-                            announcements,
-                          })}
+                          onClick={() => setSelectedYatraDetails(yatraDetailPayload)}
                           style={{
                             backgroundColor: '#eef2ff',
                             color: '#4338ca',
@@ -2191,6 +2215,25 @@ const MyBookingsScreen = () => {
                 <strong>{selectedYatraDetails.pkg?.busId?.busNumber || 'YATRA-COACH'}</strong>
               </div>
             </div>
+
+            {/* Pickup / Drop Points & Inclusions */}
+            {((Array.isArray(selectedYatraDetails.pkg?.pickupPoints) && selectedYatraDetails.pkg.pickupPoints.length > 0) ||
+              (Array.isArray(selectedYatraDetails.pkg?.dropPoints) && selectedYatraDetails.pkg.dropPoints.length > 0) ||
+              (Array.isArray(selectedYatraDetails.pkg?.highlights) && selectedYatraDetails.pkg.highlights.length > 0) ||
+              (Array.isArray(selectedYatraDetails.pkg?.inclusions) && selectedYatraDetails.pkg.inclusions.length > 0)) && (
+              <div style={{ backgroundColor: '#f8fafc', borderRadius: '14px', padding: '12px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#334155', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: '2px' }}>Pickup, Drop & Inclusions</div>
+                {Array.isArray(selectedYatraDetails.pkg?.pickupPoints) && selectedYatraDetails.pkg.pickupPoints.length > 0 && (
+                  <div><strong>Pickup:</strong> {selectedYatraDetails.pkg.pickupPoints.map((pt) => (typeof pt === 'string' ? pt : `${pt.city || pt.name || ''} ${pt.time ? `(${pt.time})` : ''}`)).join(', ')}</div>
+                )}
+                {Array.isArray(selectedYatraDetails.pkg?.dropPoints) && selectedYatraDetails.pkg.dropPoints.length > 0 && (
+                  <div><strong>Drop:</strong> {selectedYatraDetails.pkg.dropPoints.join(', ')}</div>
+                )}
+                {((selectedYatraDetails.pkg?.inclusions?.length || 0) > 0 || (selectedYatraDetails.pkg?.highlights?.length || 0) > 0) && (
+                  <div><strong>Included:</strong> {(selectedYatraDetails.pkg.inclusions?.length ? selectedYatraDetails.pkg.inclusions : selectedYatraDetails.pkg.highlights).join(' • ')}</div>
+                )}
+              </div>
+            )}
 
             <CancellationPolicyHighlightCard policy={getPolicyForEntity(selectedYatraDetails, true)} compact />
 
