@@ -328,6 +328,7 @@ const MyBookingsScreen = () => {
   const [loading, setLoading] = useState(false);
   const [selectedQRBooking, setSelectedQRBooking] = useState(null);
   const [liveTrackingTour, setLiveTrackingTour] = useState(null);
+  const [selectedYatraDetails, setSelectedYatraDetails] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelMemberIndices, setCancelMemberIndices] = useState([]);
   const [cancelReason, setCancelReason] = useState('Change of travel plans');
@@ -1294,23 +1295,6 @@ const MyBookingsScreen = () => {
                     </div>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      {isBoarded && status !== 'cancelled' && status !== 'rejected' && (
-                        <span style={{
-                          backgroundColor: '#ecfdf5',
-                          color: '#059669',
-                          padding: '3px 8px',
-                          borderRadius: '10px',
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}>
-                          <CheckCircle2 size={12} />
-                          Boarded
-                        </span>
-                      )}
-
                       <span style={{
                         backgroundColor:
                           status === 'cancelled'
@@ -1319,22 +1303,25 @@ const MyBookingsScreen = () => {
                               ? '#fffbeb'
                               : status === 'rejected'
                                 ? '#fee2e2'
-                                : tourStatus === 'in_progress' || status === 'in_transit'
+                                : isBoarded || tourStatus === 'in_progress' || status === 'in_transit' || status === 'completed'
                                   ? '#ecfdf5'
-                                  : '#f1f5f9',
+                                  : '#eef2ff',
                         color:
                           status === 'cancelled' || status === 'rejected'
                             ? '#dc2626'
                             : status === 'pending_approval' || status === 'missed' || status === 'departed_not_boarded'
                               ? '#b45309'
-                              : tourStatus === 'in_progress' || status === 'in_transit'
+                              : isBoarded || tourStatus === 'in_progress' || status === 'in_transit' || status === 'completed'
                                 ? '#059669'
-                                : '#475569',
+                                : '#4338ca',
                         padding: '4px 10px',
                         borderRadius: '12px',
                         fontSize: '11px',
                         fontWeight: 800,
                         textTransform: 'uppercase',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
                       }}>
                         {status === 'cancelled'
                           ? 'Cancelled'
@@ -1342,15 +1329,24 @@ const MyBookingsScreen = () => {
                             ? '⏳ Owner Approval'
                             : status === 'rejected'
                               ? 'Rejected'
-                              : status === 'missed'
-                                ? 'Missed / No-Show'
-                                : status === 'departed_not_boarded'
-                                  ? 'Departed • Not Boarded'
-                                  : status === 'in_transit'
-                                    ? '● In Transit'
-                                    : tourStatus === 'in_progress'
-                                      ? '● In Progress'
-                                      : status}
+                              : status === 'completed'
+                                ? '✓ Completed'
+                                : isBoarded
+                                  ? (
+                                      <>
+                                        <CheckCircle2 size={12} />
+                                        <span>{tourStatus === 'in_progress' || status === 'in_transit' ? 'Boarded • In Transit' : 'Boarded'}</span>
+                                      </>
+                                    )
+                                  : status === 'missed'
+                                    ? 'Missed / No-Show'
+                                    : status === 'departed_not_boarded'
+                                      ? 'Departed • Not Boarded'
+                                      : status === 'in_transit'
+                                        ? '● In Transit'
+                                        : tourStatus === 'in_progress'
+                                          ? '● In Progress'
+                                          : 'Confirmed'}
                       </span>
                     </div>
                   </div>
@@ -1426,29 +1422,42 @@ const MyBookingsScreen = () => {
                       borderRadius: '12px',
                       padding: '8px 12px',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
+                      flexDirection: 'column',
+                      gap: '4px',
                     }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <KeyRound size={14} color={isBoarded ? '#059669' : '#d97706'} />
-                        <span style={{ fontSize: '11.5px', fontWeight: 800, color: isBoarded ? '#065f46' : '#92400e' }}>
-                          {isBoarded ? 'Pilgrim Boarded & Verified' : 'Yatra Boarding OTP'}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <KeyRound size={14} color={isBoarded ? '#059669' : '#d97706'} />
+                          <span style={{ fontSize: '11.5px', fontWeight: 800, color: isBoarded ? '#065f46' : '#92400e' }}>
+                            {isBoarded ? 'Pilgrim Boarded & Verified' : 'Yatra Boarding OTP'}
+                          </span>
+                        </div>
+                        <span style={{
+                          backgroundColor: '#ffffff',
+                          color: isBoarded ? '#059669' : '#4f46e5',
+                          border: `1px solid ${isBoarded ? '#a7f3d0' : '#c7d2fe'}`,
+                          padding: '3px 10px',
+                          borderRadius: '8px',
+                          fontSize: '14px',
+                          fontWeight: 900,
+                          fontFamily: 'monospace',
+                          letterSpacing: '2px',
+                        }}>
+                          {boardingOtp}
                         </span>
                       </div>
-                      <span style={{
-                        backgroundColor: '#ffffff',
-                        color: isBoarded ? '#059669' : '#4f46e5',
-                        border: `1px solid ${isBoarded ? '#a7f3d0' : '#c7d2fe'}`,
-                        padding: '3px 10px',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: 900,
-                        fontFamily: 'monospace',
-                        letterSpacing: '2px',
-                      }}>
-                        {boardingOtp}
-                      </span>
+                      {isBoarded && (
+                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#047857', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
+                          <span>
+                            Verified by: {yatra.boardedBy?.staffName || 'Assigned Crew'}
+                            {yatra.boardedBy?.staffRole ? ` (${yatra.boardedBy.staffRole})` : ''}
+                            {yatra.boardedBy?.method ? ` • ${String(yatra.boardedBy.method).toUpperCase().replace('_', ' ')}` : ''}
+                          </span>
+                          {yatra.boardedAt && (
+                            <span>{new Date(yatra.boardedAt).toLocaleString()}</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1539,11 +1548,27 @@ const MyBookingsScreen = () => {
                         </button>
 
                         <button
-                          onClick={() => navigate(pkg._id ? `/yatra/${pkg._id}` : '/yatra')}
+                          type="button"
+                          onClick={() => setSelectedYatraDetails({
+                            ...yatra,
+                            pnr,
+                            title,
+                            city,
+                            fromCity,
+                            count,
+                            amount,
+                            status,
+                            isBoarded,
+                            boardingOtp,
+                            pkg,
+                            tourStatus,
+                            currentLocation,
+                            announcements,
+                          })}
                           style={{
-                            backgroundColor: '#f1f5f9',
-                            color: '#475569',
-                            border: 'none',
+                            backgroundColor: '#eef2ff',
+                            color: '#4338ca',
+                            border: '1px solid #c7d2fe',
                             borderRadius: '12px',
                             padding: '10px 12px',
                             fontSize: '12px',
@@ -1560,7 +1585,7 @@ const MyBookingsScreen = () => {
                           status !== 'cancelled' &&
                           status !== 'rejected' &&
                           status !== 'completed' &&
-                          status !== 'missed' && (
+                          status !== 'missed' ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -1598,6 +1623,20 @@ const MyBookingsScreen = () => {
                                 : 'Cancel Ticket'}
                             </span>
                           </button>
+                        ) : (isBoarded || tourStatus === 'in_progress') && status !== 'cancelled' && status !== 'rejected' && (
+                          <div style={{
+                            flexBasis: '100%',
+                            backgroundColor: '#f8fafc',
+                            color: '#475569',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '10px',
+                            padding: '7px 10px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            textAlign: 'center',
+                          }}>
+                            🔒 Cancel locked — {isBoarded ? `Already boarded (verified by ${yatra.boardedBy?.staffName || 'crew'})` : 'Tour already in progress'}. Tap Details for full log.
+                          </div>
                         )}
                       </>
                     )}
@@ -2016,6 +2055,240 @@ const MyBookingsScreen = () => {
           </div>
         </div>
       )}
+      {/* ── Yatra Booking Full Details Modal ─────────────────────────────── */}
+      {selectedYatraDetails && (
+        <div
+          onClick={() => setSelectedYatraDetails(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.72)',
+            zIndex: 999990,
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            padding: '12px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '22px',
+              width: '100%',
+              maxWidth: '460px',
+              maxHeight: '88vh',
+              overflowY: 'auto',
+              padding: '18px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '12px',
+              boxShadow: '0 20px 48px rgba(15, 23, 42, 0.35)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+              <div>
+                <div style={{ fontSize: '10.5px', fontWeight: 800, color: '#6366f1', textTransform: 'uppercase' }}>
+                  YATRA BOOKING RECEIPT • {selectedYatraDetails.pnr}
+                </div>
+                <h3 style={{ margin: '2px 0 0', fontSize: '17px', fontWeight: 900, color: '#0f172a' }}>
+                  {selectedYatraDetails.title}
+                </h3>
+                <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
+                  {selectedYatraDetails.fromCity} → {selectedYatraDetails.city} • {formatTourDate(selectedYatraDetails.startDate || selectedYatraDetails.pkg?.startDate)} → {formatTourDate(selectedYatraDetails.endDate || selectedYatraDetails.pkg?.endDate)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedYatraDetails(null)}
+                style={{ backgroundColor: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+              >
+                <X size={16} color="#475569" />
+              </button>
+            </div>
+
+            {/* Single Clean Status + Verifier Audit Box */}
+            <div style={{
+              backgroundColor: selectedYatraDetails.status === 'cancelled' || selectedYatraDetails.status === 'rejected' ? '#fef2f2' : selectedYatraDetails.isBoarded ? '#ecfdf5' : '#eef2ff',
+              border: `1px solid ${selectedYatraDetails.status === 'cancelled' || selectedYatraDetails.status === 'rejected' ? '#fecaca' : selectedYatraDetails.isBoarded ? '#a7f3d0' : '#c7d2fe'}`,
+              borderRadius: '14px',
+              padding: '12px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '6px',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#334155' }}>Current Ticket Status</span>
+                <span style={{ fontSize: '12px', fontWeight: 900, color: selectedYatraDetails.status === 'cancelled' ? '#dc2626' : selectedYatraDetails.isBoarded ? '#059669' : '#4338ca', textTransform: 'uppercase' }}>
+                  {selectedYatraDetails.status === 'cancelled'
+                    ? 'Cancelled'
+                    : selectedYatraDetails.status === 'completed'
+                      ? '✓ Completed'
+                      : selectedYatraDetails.isBoarded
+                        ? '✓ Boarded & Verified'
+                        : selectedYatraDetails.status}
+                </span>
+              </div>
+              {selectedYatraDetails.isBoarded && (
+                <div style={{ fontSize: '11.5px', color: '#065f46', fontWeight: 600 }}>
+                  <div>
+                    <strong>Verified By:</strong> {selectedYatraDetails.boardedBy?.staffName || 'Assigned Crew'}
+                    {selectedYatraDetails.boardedBy?.staffRole ? ` (${selectedYatraDetails.boardedBy.staffRole})` : ''}
+                    {selectedYatraDetails.boardedBy?.method ? ` via ${String(selectedYatraDetails.boardedBy.method).toUpperCase().replace('_', ' ')}` : ''}
+                  </div>
+                  {selectedYatraDetails.boardedAt && (
+                    <div><strong>Boarded At:</strong> {new Date(selectedYatraDetails.boardedAt).toLocaleString()}</div>
+                  )}
+                  {selectedYatraDetails.exitOtp && (
+                    <div><strong>Exit / Drop OTP:</strong> <code style={{ fontWeight: 900 }}>{selectedYatraDetails.exitOtp}</code></div>
+                  )}
+                </div>
+              )}
+              {selectedYatraDetails.isDropped && (
+                <div style={{ fontSize: '11.5px', color: '#047857', fontWeight: 600 }}>
+                  <strong>Drop Verified By:</strong> {selectedYatraDetails.droppedBy?.staffName || 'Crew'}
+                  {selectedYatraDetails.droppedAt ? ` at ${new Date(selectedYatraDetails.droppedAt).toLocaleString()}` : ''}
+                </div>
+              )}
+            </div>
+
+            {/* Pilgrims & Selected Berths */}
+            <div style={{ backgroundColor: '#f8fafc', borderRadius: '14px', padding: '12px', border: '1px solid #e2e8f0' }}>
+              <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                Pilgrims & Assigned Berths ({selectedYatraDetails.count})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {(selectedYatraDetails.passengers || []).map((p, idx) => (
+                  <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: '#334155', fontWeight: 600 }}>
+                    <span>{idx + 1}. {p.name} ({p.age || '—'}y, {p.gender || 'Pilgrim'})</span>
+                    <span style={{ fontWeight: 800, color: '#4338ca' }}>
+                      {p.seatNumber || selectedYatraDetails.selectedSeats?.[idx] || `Seat ${idx + 1}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Payment Breakdown */}
+            <div style={{ backgroundColor: '#f8fafc', borderRadius: '14px', padding: '12px', border: '1px solid #e2e8f0', fontSize: '12px', color: '#334155', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div style={{ fontWeight: 800, color: '#0f172a', marginBottom: '2px' }}>Payment & Verification</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Payment Mode</span>
+                <strong style={{ textTransform: 'uppercase' }}>{selectedYatraDetails.paymentMethod || 'Razorpay'} ({selectedYatraDetails.paymentStatus || 'paid'})</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Total Amount</span>
+                <strong style={{ color: '#059669' }}>₹{Number(selectedYatraDetails.amount || 0).toLocaleString()}</strong>
+              </div>
+              {(selectedYatraDetails.razorpayPaymentId || selectedYatraDetails.transactionId) && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
+                  <span>Payment / Txn ID</span>
+                  <code style={{ fontSize: '11px' }}>{selectedYatraDetails.razorpayPaymentId || selectedYatraDetails.transactionId}</code>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span>Coach Number</span>
+                <strong>{selectedYatraDetails.pkg?.busId?.busNumber || 'YATRA-COACH'}</strong>
+              </div>
+            </div>
+
+            <CancellationPolicyHighlightCard policy={getPolicyForEntity(selectedYatraDetails, true)} compact />
+
+            {/* Action Bar */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const d = selectedYatraDetails;
+                  setSelectedYatraDetails(null);
+                  setSelectedQRBooking({
+                    pnr: d.pnr,
+                    busName: d.title,
+                    busNumber: d.pkg?.busId?.busNumber || 'YATRA-COACH',
+                    from: d.fromCity,
+                    to: d.city,
+                    seats: [`${d.count} Pilgrims (${d.mealPreference || 'Satvik Veg'})`],
+                    amount: d.amount,
+                    boardingOtp: d.boardingOtp,
+                    isBoarded: d.isBoarded,
+                    isYatra: true,
+                  });
+                }}
+                style={{ backgroundColor: '#4f46e5', color: '#fff', border: 'none', borderRadius: '12px', padding: '10px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                QR Pass & OTP
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const d = selectedYatraDetails;
+                  setSelectedYatraDetails(null);
+                  setLiveTrackingTour({
+                    pnr: d.pnr,
+                    title: d.title,
+                    fromCity: d.fromCity,
+                    city: d.city,
+                    tourStatus: d.tourStatus,
+                    currentLocation: d.currentLocation,
+                    announcements: d.announcements,
+                    boardingOtp: d.boardingOtp,
+                    isBoarded: d.isBoarded,
+                    count: d.count,
+                    mealPreference: d.mealPreference || 'Satvik Veg',
+                    busNumber: d.pkg?.busId?.busNumber || 'YATRA-COACH',
+                    packageId: d.pkg?._id || d.packageId,
+                  });
+                }}
+                style={{ backgroundColor: '#0f172a', color: '#fff', border: 'none', borderRadius: '12px', padding: '10px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                Live GPS & Chat
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const pkgIdTarget = selectedYatraDetails.pkg?._id;
+                  setSelectedYatraDetails(null);
+                  navigate(pkgIdTarget ? `/yatra/${pkgIdTarget}` : '/yatra');
+                }}
+                style={{ backgroundColor: '#f1f5f9', color: '#0f172a', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '10px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                View Tour Page
+              </button>
+              {!selectedYatraDetails.isBoarded &&
+              selectedYatraDetails.tourStatus !== 'completed' &&
+              selectedYatraDetails.tourStatus !== 'in_progress' &&
+              selectedYatraDetails.status !== 'cancelled' &&
+              selectedYatraDetails.status !== 'rejected' &&
+              selectedYatraDetails.status !== 'completed' &&
+              selectedYatraDetails.status !== 'missed' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const d = selectedYatraDetails;
+                    setSelectedYatraDetails(null);
+                    handleOpenCancelModal(
+                      { ...d, displayPnr: d.pnr, title: d.title, amount: d.amount, startDate: d.startDate || d.pkg?.startDate },
+                      true
+                    );
+                  }}
+                  style={{ backgroundColor: '#fef2f2', color: '#dc2626', border: '1.5px solid #fca5a5', borderRadius: '12px', padding: '10px', fontSize: '12px', fontWeight: 900, cursor: 'pointer' }}
+                >
+                  Cancel Ticket
+                </button>
+              ) : (
+                <div style={{ backgroundColor: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', fontSize: '11px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
+                  {selectedYatraDetails.status === 'cancelled'
+                    ? 'Already Cancelled'
+                    : selectedYatraDetails.isBoarded
+                      ? '🔒 Cancel Locked (Boarded)'
+                      : '🔒 Cancel Unavailable'}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bottom clearance spacer + Cancel Toast + Cancel Modal */}
       <div style={{ height: '100px', flexShrink: 0 }} />
 
