@@ -12,7 +12,7 @@ const KEYFRAMES = `
 }
 @keyframes nightbusBounce {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-1.4px); }
+  50% { transform: translateY(-0.6px); }
 }
 @keyframes nightbusCruise {
   0% { transform: translateX(-14px); }
@@ -64,11 +64,13 @@ export const NightBusHighwayStrip = ({
   const isSaffron = skyMode === 'saffron';
 
   const bgGradient = isSaffron
-    ? 'linear-gradient(135deg, #7c2d12 0%, #c2410c 52%, #ea580c 100%)'
+    ? 'linear-gradient(180deg, #431407 0%, #9a3412 45%, #ea580c 100%)'
     : isDay
-    ? 'linear-gradient(180deg, #0284c7 0%, #38bdf8 52%, #fef3c7 100%)'
-    : 'linear-gradient(180deg, #030712 0%, #0f172a 50%, #1e1b4b 100%)';
+    ? 'linear-gradient(180deg, #0284c7 0%, #38bdf8 50%, #bae6fd 82%, #dcfce7 100%)'
+    : 'linear-gradient(180deg, #020617 0%, #0f172a 52%, #1e1b4b 100%)';
 
+  const roadSurface = isDay ? '#334155' : '#1e293b';
+  const shoulderColor = isSaffron ? '#7c2d12' : isDay ? '#15803d' : '#0f172a';
   const busBody = isSaffron ? '#fff7ed' : '#f8fafc';
   const busStripe = isSaffron ? '#f97316' : isDay ? '#0284c7' : '#f59e0b';
   const busAccent = isSaffron ? '#ea580c' : isDay ? '#0f172a' : '#4f46e5';
@@ -185,15 +187,15 @@ export const NightBusHighwayStrip = ({
       </div>
 
       {/* Scenic 38-Second Multi-Landmark Highway Scene */}
-      <div style={{ position: 'relative', height: isLoader ? '72px' : '96px', width: '100%' }}>
+      <div style={{ position: 'relative', height: isLoader ? '78px' : '102px', width: '100%' }}>
         <svg
-          viewBox="0 0 460 96"
-          preserveAspectRatio="none"
-          style={{ width: '100%', height: '100%', overflow: 'hidden' }}
+          viewBox="0 0 460 100"
+          preserveAspectRatio="xMidYMid slice"
+          style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '10px' }}
         >
           <defs>
             <linearGradient id="headlightGlow" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#fef08a" stopOpacity={isDay ? '0.2' : '0.72'} />
+              <stop offset="0%" stopColor="#fef08a" stopOpacity={isDay ? '0.18' : '0.72'} />
               <stop offset="100%" stopColor="#fef08a" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="coachShell" x1="0" y1="0" x2="0" y2="1">
@@ -211,20 +213,20 @@ export const NightBusHighwayStrip = ({
           {/* Celestial Sun (Day) or Crescent Moon & Stars (Night) */}
           {isDay ? (
             <g>
-              <circle cx="408" cy="18" r="11" fill="#fde047" opacity="0.95" />
-              <circle cx="408" cy="18" r="15" fill="#fef08a" opacity="0.28" />
-              <ellipse cx="95" cy="15" rx="22" ry="6" fill="#ffffff" opacity="0.65" />
-              <ellipse cx="260" cy="12" rx="28" ry="7" fill="#ffffff" opacity="0.55" />
+              <circle cx="362" cy="17" r="10.5" fill="#fde047" opacity="0.95" />
+              <circle cx="362" cy="17" r="14.5" fill="#fef08a" opacity="0.28" />
+              <ellipse cx="105" cy="14" rx="22" ry="6" fill="#ffffff" opacity="0.68" />
+              <ellipse cx="255" cy="11" rx="26" ry="6.5" fill="#ffffff" opacity="0.58" />
             </g>
           ) : (
             <g>
-              <circle cx="408" cy="17" r="8.5" fill="#fef3c7" opacity="0.92" />
-              <circle cx="412" cy="15" r="7.5" fill={isSaffron ? '#9a3412' : '#0f172a'} />
-              <circle cx="48" cy="12" r="1.2" fill="#e0e7ff" opacity="0.8" />
-              <circle cx="132" cy="9" r="1.5" fill="#fde68a" opacity="0.85" />
-              <circle cx="215" cy="14" r="1.1" fill="#e0e7ff" opacity="0.7" />
+              <circle cx="362" cy="16" r="8.5" fill="#fef3c7" opacity="0.92" />
+              <circle cx="366" cy="14" r="7.5" fill={isSaffron ? '#7c2d12' : '#0f172a'} />
+              <circle cx="84" cy="11" r="1.2" fill="#e0e7ff" opacity="0.8" />
+              <circle cx="142" cy="9" r="1.5" fill="#fde68a" opacity="0.85" />
+              <circle cx="215" cy="13" r="1.1" fill="#e0e7ff" opacity="0.7" />
               <circle cx="298" cy="9" r="1.4" fill="#fde68a" opacity="0.85" />
-              <circle cx="355" cy="15" r="1.1" fill="#ffffff" opacity="0.65" />
+              <circle cx="332" cy="15" r="1.1" fill="#ffffff" opacity="0.65" />
             </g>
           )}
 
@@ -233,7 +235,7 @@ export const NightBusHighwayStrip = ({
             {[0, 960].map((offset) => (
               <g key={offset} transform={`translate(${offset}, 0)`}>
                 {/* 1. Scenic Misty Hills & Cascading Waterfall */}
-                <g transform="translate(8, 0)">
+                <g transform="translate(8, -6)">
                   <path
                     d="M0 70 L46 24 L94 60 L138 18 L188 70 Z"
                     fill={isDay ? '#065f46' : isSaffron ? 'rgba(124, 45, 18, 0.8)' : '#1e293b'}
@@ -257,7 +259,7 @@ export const NightBusHighwayStrip = ({
                 </g>
 
                 {/* 2. Futuristic Expressway Toll Plaza */}
-                <g transform="translate(230, 28)">
+                <g transform="translate(230, 22)">
                   <rect x="0" y="12" width="76" height="7" rx="2" fill="#4f46e5" />
                   <rect x="8" y="19" width="6" height="23" fill="#e2e8f0" />
                   <rect x="62" y="19" width="6" height="23" fill="#e2e8f0" />
@@ -268,7 +270,7 @@ export const NightBusHighwayStrip = ({
                 </g>
 
                 {/* 3. NightBus Food Junction Plaza */}
-                <g transform="translate(368, 26)">
+                <g transform="translate(368, 20)">
                   <rect x="0" y="14" width="84" height="30" rx="4" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.2" />
                   <rect x="4" y="4" width="76" height="9" rx="2.5" fill="#ea580c" />
                   <text x="8" y="10.2" fill="#ffffff" fontSize="5" fontWeight="bold">NIGHTBUS FOOD JUNCTION</text>
@@ -278,7 +280,7 @@ export const NightBusHighwayStrip = ({
                 </g>
 
                 {/* 4. Sacred Temple / Shri Mandir */}
-                <g transform="translate(532, 16)">
+                <g transform="translate(532, 10)">
                   <path d="M24 4 L42 28 H6 Z" fill="#f97316" />
                   <path d="M46 11 L60 28 H32 Z" fill="#fb923c" />
                   <line x1="24" y1="0" x2="24" y2="5" stroke="#fde047" strokeWidth="1.6" />
@@ -289,47 +291,53 @@ export const NightBusHighwayStrip = ({
                 </g>
 
                 {/* 5. Ganga Ji River Steel Arch Bridge */}
-                <g transform="translate(682, 22)">
-                  <path d="M0 44 Q48 16 96 44 T192 44" stroke="#93c5fd" strokeWidth="2.4" fill="none" />
-                  <line x1="0" y1="44" x2="192" y2="44" stroke="#e2e8f0" strokeWidth="2.4" />
-                  <line x1="34" y1="28" x2="34" y2="44" stroke="#cbd5e1" strokeWidth="1.5" />
-                  <line x1="96" y1="16" x2="96" y2="44" stroke="#cbd5e1" strokeWidth="1.5" />
-                  <line x1="158" y1="28" x2="158" y2="44" stroke="#cbd5e1" strokeWidth="1.5" />
-                  <rect x="4" y="46" width="184" height="11" rx="2" fill="url(#riverGrad)" style={{ animation: 'nightbusWaterShimmer 2.4s ease-in-out infinite' }} />
-                  <text x="64" y="13" fill={isDay ? '#0369a1' : '#7dd3fc'} fontSize="5.2" fontWeight="bold">GANGA JI BRIDGE</text>
+                <g transform="translate(682, 12)">
+                  <path d="M0 42 Q48 14 96 42 T192 42" stroke="#93c5fd" strokeWidth="2.4" fill="none" />
+                  <line x1="0" y1="42" x2="192" y2="42" stroke="#e2e8f0" strokeWidth="2.4" />
+                  <line x1="34" y1="26" x2="34" y2="42" stroke="#cbd5e1" strokeWidth="1.5" />
+                  <line x1="96" y1="14" x2="96" y2="42" stroke="#cbd5e1" strokeWidth="1.5" />
+                  <line x1="158" y1="26" x2="158" y2="42" stroke="#cbd5e1" strokeWidth="1.5" />
+                  <rect x="4" y="43" width="184" height="9" rx="2" fill="url(#riverGrad)" style={{ animation: 'nightbusWaterShimmer 2.4s ease-in-out infinite' }} />
+                  <text x="64" y="11" fill={isDay ? '#0369a1' : '#7dd3fc'} fontSize="5.2" fontWeight="bold">GANGA JI BRIDGE</text>
                 </g>
               </g>
             ))}
           </g>
 
-          {/* Asphalt Road Surface & Shoulder Line */}
-          <rect x="0" y="69" width="460" height="27" rx="3" fill="#0f172a" />
-          <line x1="0" y1="69" x2="460" y2="69" stroke="rgba(255,255,255,0.34)" strokeWidth="1.4" />
+          {/* Highway Shoulder & Guardrail Strip */}
+          <rect x="0" y="64" width="460" height="4" fill={shoulderColor} />
+          <line x1="0" y1="65.5" x2="460" y2="65.5" stroke={isDay ? '#cbd5e1' : 'rgba(203, 213, 225, 0.42)'} strokeWidth="1" />
 
-          {/* Moving Highway Lane Markings */}
+          {/* Asphalt Expressway Surface */}
+          <rect x="0" y="68" width="460" height="32" fill={roadSurface} />
+          {/* Top & Bottom Highway Shoulder White Markings */}
+          <line x1="0" y1="68.8" x2="460" y2="68.8" stroke="rgba(255,255,255,0.45)" strokeWidth="1.2" />
+          <line x1="0" y1="97" x2="460" y2="97" stroke="rgba(255,255,255,0.28)" strokeWidth="1.1" />
+
+          {/* Moving Center Expressway Lane Markings */}
           <g style={{ animation: `nightbusRoadScroll ${Math.max(0.65, durationSec * 0.36)}s linear infinite` }}>
             {Array.from({ length: 12 }).map((_, idx) => (
               <rect
                 key={idx}
                 x={idx * 64 - 24}
-                y="80"
+                y="81"
                 width="32"
-                height="3.2"
-                rx="1.6"
+                height="2.8"
+                rx="1.4"
                 fill={isSaffron ? '#fdba74' : '#fbbf24'}
                 opacity="0.92"
               />
             ))}
           </g>
 
-          {/* Realistic 3D-Shaded Luxury Volvo Sleeper Cruiser */}
+          {/* Realistic 3D-Shaded Luxury Volvo Sleeper Cruiser Grounded Firmly on Road (Wheels sit at y=91) */}
           <g style={{ animation: `nightbusCruise ${Math.max(2.6, durationSec)}s ease-in-out infinite` }}>
-            <g transform="translate(132, 24)" style={{ animation: 'nightbusBounce 0.55s ease-in-out infinite' }}>
-              {/* Bright Headlight Cone */}
-              <polygon points="184,35 288,16 288,52" fill="url(#headlightGlow)" />
+            <g transform="translate(132, 35)" style={{ animation: 'nightbusBounce 0.55s ease-in-out infinite' }}>
+              {/* Bright Headlight Cone Shined Ahead Along Road */}
+              <polygon points="184,35 288,20 288,54" fill="url(#headlightGlow)" />
 
-              {/* Coach Road Shadow */}
-              <ellipse cx="94" cy="49" rx="88" ry="4.5" fill="rgba(0,0,0,0.48)" />
+              {/* Coach Tire-Contact Shadow Grounded Directly on Asphalt (y = 35 + 56 = 91) */}
+              <ellipse cx="94" cy="56" rx="91" ry="4.2" fill="rgba(0,0,0,0.62)" />
 
               {/* Coach Body */}
               <rect x="3" y="6" width="182" height="42" rx="9" fill="url(#coachShell)" stroke="#cbd5e1" strokeWidth="0.9" />
