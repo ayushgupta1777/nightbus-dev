@@ -9,6 +9,7 @@ import {
 } from '../../utils/cancellationPolicies';
 import { PolicyDetailsModal } from '../../components/CancellationPolicyCard';
 import YatraShareModal from '../../components/YatraShareModal';
+import BusLayoutPricePainter from '../../components/BusLayoutPricePainter';
 import { compressImageFileToDataUrl } from '../../utils/qaImageHelper';
 import { getLocalYmd, formatTourDate } from '../../utils/tripLifecycle';
 import { 
@@ -229,6 +230,9 @@ const OwnerYatraScreen = () => {
     pricePerPerson: 9500,
     upperPrice: 8800,
     totalSeats: 40,
+    layoutPreset: '1x2_sleeper',
+    coachType: 'AC Sleeper (2+1)',
+    seatConfiguration: [],
     contactPhone: '8765432109',
     description: '',
     bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
@@ -723,7 +727,10 @@ const OwnerYatraScreen = () => {
           upper: Math.max(1, Number(newTour.upperPrice || newTour.pricePerPerson) || 8800),
         },
         assignedCrew: newTour.assignedCrew || [],
-        totalSeats: Math.max(20, Math.min(48, Number(newTour.totalSeats) || 40)),
+        layoutPreset: newTour.layoutPreset || '1x2_sleeper',
+        coachType: newTour.coachType || 'AC Sleeper (2+1)',
+        seatConfiguration: Array.isArray(newTour.seatConfiguration) ? newTour.seatConfiguration : [],
+        totalSeats: Math.max(12, Math.min(80, Number(newTour.seatConfiguration?.length || newTour.totalSeats) || 40)),
         status: 'active',
         contactPhone: newTour.contactPhone || '8765432109',
       };
@@ -757,7 +764,11 @@ const OwnerYatraScreen = () => {
         startDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
         endDate: new Date(Date.now() + 86400000 * 8).toISOString().split('T')[0],
         pricePerPerson: 9500,
+        upperPrice: 8800,
         totalSeats: 40,
+        layoutPreset: '1x2_sleeper',
+        coachType: 'AC Sleeper (2+1)',
+        seatConfiguration: [],
         contactPhone: '8765432109',
         description: '',
         bannerImage: 'https://images.unsplash.com/photo-1596178065887-1198b6148b2b?w=1200&auto=format&fit=crop&q=80',
@@ -1857,6 +1868,31 @@ const OwnerYatraScreen = () => {
                 </div>
               </div>
 
+              {/* Interactive Yatra Coach Layout & Seater vs Sleeper Designer */}
+              <BusLayoutPricePainter
+                layoutPreset={newTour.layoutPreset || '1x2_sleeper'}
+                totalSeats={newTour.totalSeats || 40}
+                lowerFare={newTour.pricePerPerson || 9500}
+                upperFare={newTour.upperPrice || newTour.pricePerPerson || 8800}
+                seatConfiguration={newTour.seatConfiguration || []}
+                busName={newTour.title || 'Yatra Coach'}
+                onChange={(patch) =>
+                  setNewTour((prev) => ({
+                    ...prev,
+                    ...(patch.layoutPreset ? { layoutPreset: patch.layoutPreset } : {}),
+                    ...(patch.busType ? { coachType: patch.busType } : {}),
+                    ...(patch.lowerFare ? { pricePerPerson: patch.lowerFare } : {}),
+                    ...(patch.upperFare ? { upperPrice: patch.upperFare } : {}),
+                    ...(patch.seatConfiguration
+                      ? {
+                          seatConfiguration: patch.seatConfiguration,
+                          totalSeats: patch.seatConfiguration.length,
+                        }
+                      : {}),
+                  }))
+                }
+              />
+
               {/* Instant Registered Crew Selection + ID/Password Share + Permission Switches (QR Verify / Manual Location) */}
               <div
                 style={{
@@ -2512,7 +2548,7 @@ const OwnerYatraScreen = () => {
 
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>
-                  Tour Details & Itinerary Summary
+                  Tour Summary (Optional)
                 </label>
                 <textarea
                   rows={2}

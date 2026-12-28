@@ -42,6 +42,8 @@ const SeatSelectionScreen = () => {
     totalSeats: Number(selectedBus.totalSeats) || 40,
     baseFare: Number(selectedBus.fare) || 899,
     busType: selectedBus.busType || 'Multi-Axle Volvo Sleeper 2+1',
+    layoutPreset: selectedBus.layoutPreset || '',
+    seatConfiguration: selectedBus.seatConfiguration || null,
     bookedSet: new Set(bookedSeatNumbers),
   });
   const lowerDeckSeats = builtCoach.lower;
@@ -143,7 +145,8 @@ const SeatSelectionScreen = () => {
           selectedNumbers={selectedSeatList.map((s) => s.number)}
           onSeatTap={handleSeatClick}
           isSeaterOnly={builtCoach.isSeaterOnly}
-          coachTitle={`${selectedBus.operatorName || 'Night Bus Royal Star'} • ${lowerDeckSeats.length + upperDeckSeats.length} ${builtCoach.isSeaterOnly ? 'Seats' : 'Berths'}`}
+          layoutPreset={builtCoach.layoutPreset}
+          coachTitle={`${selectedBus.operatorName || 'Night Bus Royal Star'} • ${lowerDeckSeats.length + upperDeckSeats.length} ${builtCoach.isSeaterOnly ? 'Seats' : 'Berths/Seats'}`}
         />
       </div>
 

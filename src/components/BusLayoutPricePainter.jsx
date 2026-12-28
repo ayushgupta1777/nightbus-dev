@@ -26,6 +26,7 @@ const BusLayoutPricePainter = ({
 }) => {
   const [activeDeck, setActiveDeck] = useState('lower');
   const [paintFare, setPaintFare] = useState('600');
+  const [paintSeatType, setPaintSeatType] = useState('keep'); // 'keep' | 'seat' | 'sleeper'
   const [lastStampedSeat, setLastStampedSeat] = useState('');
 
   const preset = getLayoutPresetById(layoutPreset);
@@ -41,6 +42,8 @@ const BusLayoutPricePainter = ({
 
   const lowerSeats = currentSeats.filter((s) => s.deck !== 'upper');
   const upperSeats = currentSeats.filter((s) => s.deck === 'upper');
+  const seaterCount = currentSeats.filter((s) => s.type === 'seat').length;
+  const sleeperCount = currentSeats.length - seaterCount;
 
   const handlePresetPick = (nextPresetId) => {
     const meta = getLayoutPresetById(nextPresetId);
@@ -82,10 +85,13 @@ const BusLayoutPricePainter = ({
   const handleTapSeatToPaint = (seat) => {
     const targetCode = seat.seatNumber || seat.number;
     const cleanFare = Math.max(50, Number(String(paintFare).replace(/[^\d]/g, '')) || 600);
-    const nextSeats = currentSeats.map((s) =>
-      (s.seatNumber || s.number) === targetCode ? { ...s, price: cleanFare } : s
-    );
-    setLastStampedSeat(`${targetCode} ➔ ₹${cleanFare}`);
+    const nextSeats = currentSeats.map((s) => {
+      if ((s.seatNumber || s.number) !== targetCode) return s;
+      const nextType = paintSeatType === 'keep' ? (s.type || 'sleeper') : paintSeatType;
+      return { ...s, type: nextType, price: cleanFare };
+    });
+    const typeLabel = paintSeatType === 'seat' ? 'Seater • ' : paintSeatType === 'sleeper' ? 'Sleeper • ' : '';
+    setLastStampedSeat(`${targetCode} ➔ ${typeLabel}₹${cleanFare}`);
     onChange({
       seatConfiguration: nextSeats,
     });
@@ -94,14 +100,31 @@ const BusLayoutPricePainter = ({
   const handlePaintAllInActiveDeck = () => {
     const cleanFare = Math.max(50, Number(String(paintFare).replace(/[^\d]/g, '')) || 600);
     const targetDeck = preset.isDoubleDecker ? activeDeck : 'lower';
-    const nextSeats = currentSeats.map((s) =>
-      s.deck === targetDeck ? { ...s, price: cleanFare } : s
-    );
-    setLastStampedSeat(`${targetDeck.toUpperCase()} DECK ➔ ₹${cleanFare}`);
+    const nextSeats = currentSeats.map((s) => {
+      if (s.deck !== targetDeck) return s;
+      const nextType = paintSeatType === 'keep' ? (s.type || 'sleeper') : paintSeatType;
+      return { ...s, type: nextType, price: cleanFare };
+    });
+    const typeLabel = paintSeatType === 'seat' ? 'SEATER • ' : paintSeatType === 'sleeper' ? 'SLEEPER • ' : '';
+    setLastStampedSeat(`${targetDeck.toUpperCase()} DECK ➔ ${typeLabel}₹${cleanFare}`);
     onChange({
       ...(targetDeck === 'upper' ? { upperFare: cleanFare } : { lowerFare: cleanFare, fare: cleanFare }),
       seatConfiguration: nextSeats,
     });
+  };
+
+  const handleApplyHybrid10SeaterSplit = () => {
+    let lowerIdx = 0;
+    const nextSeats = currentSeats.map((s) => {
+      if (s.deck === 'upper') {
+        return { ...s, type: 'sleeper' };
+      }
+      const isFrontSeater = lowerIdx < 10;
+      lowerIdx += 1;
+      return { ...s, type: isFrontSeater ? 'seat' : 'sleeper' };
+    });
+    setLastStampedSeat('10 Front Seater + Rear & Upper Sleeper Applied');
+    onChange({ seatConfiguration: nextSeats });
   };
 
   return (
@@ -119,10 +142,10 @@ const BusLayoutPricePainter = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
         <span style={{ fontSize: '11px', fontWeight: 900, color: '#1e1b4b', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '5px' }}>
           <Layers size={14} color="#4f46e5" />
-          Bus Deck Layout & Single-Edit Seat Fares
+          Bus Deck Layout & Seater / Sleeper Designer
         </span>
         <span style={{ fontSize: '10px', fontWeight: 800, color: '#4338ca', backgroundColor: '#eef2ff', padding: '2px 8px', borderRadius: '99px' }}>
-          {preset.badge}
+          🪑 {seaterCount} Seater • 🛏️ {sleeperCount} Sleeper
         </span>
       </div>
 
@@ -205,6 +228,74 @@ const BusLayoutPricePainter = ({
               <CheckCircle2 size={10} /> {lastStampedSeat}
             </span>
           )}
+        </div>
+
+        {/* Dedicated Seater vs Sleeper Paint Mode Buttons (Tap button -> tap seats to convert between Chair & Pillowed Sleeper) */}
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            onClick={() => setPaintSeatType((m) => (m === 'seat' ? 'keep' : 'seat'))}
+            style={{
+              flex: 1,
+              minWidth: '105px',
+              padding: '7px 10px',
+              borderRadius: '10px',
+              border: paintSeatType === 'seat' ? '2px solid #4338ca' : '1px solid #cbd5e1',
+              backgroundColor: paintSeatType === 'seat' ? '#4f46e5' : '#ffffff',
+              color: paintSeatType === 'seat' ? '#ffffff' : '#1e293b',
+              fontSize: '11px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+            }}
+          >
+            <span>🪑</span>
+            <span>{paintSeatType === 'seat' ? '✓ Marking SEATER' : 'Seater Seat'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPaintSeatType((m) => (m === 'sleeper' ? 'keep' : 'sleeper'))}
+            style={{
+              flex: 1,
+              minWidth: '105px',
+              padding: '7px 10px',
+              borderRadius: '10px',
+              border: paintSeatType === 'sleeper' ? '2px solid #047857' : '1px solid #cbd5e1',
+              backgroundColor: paintSeatType === 'sleeper' ? '#059669' : '#ffffff',
+              color: paintSeatType === 'sleeper' ? '#ffffff' : '#065f46',
+              fontSize: '11px',
+              fontWeight: 900,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '5px',
+            }}
+          >
+            <span>🛏️</span>
+            <span>{paintSeatType === 'sleeper' ? '✓ Marking SLEEPER (Pillow)' : 'Sleeper Berth'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleApplyHybrid10SeaterSplit}
+            style={{
+              padding: '7px 9px',
+              borderRadius: '10px',
+              border: '1px solid #f59e0b',
+              backgroundColor: '#ffffff',
+              color: '#92400e',
+              fontSize: '10px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            10 Front Seater + Rear Sleeper
+          </button>
         </div>
 
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>

@@ -2551,10 +2551,6 @@ const BusManagementScreen = () => {
                 setAddBusError('Insurance Policy Number is mandatory.');
                 return;
               }
-              if (!newBus.captainName.trim() || !newBus.conductorName.trim()) {
-                setAddBusError('Minimum 2 compulsory crew members required: Captain (Driver) AND Conductor (Ticket/OTP Authority).');
-                return;
-              }
               if (companyNameVal) {
                 try {
                   localStorage.setItem('nightbus_owner_company_name', companyNameVal);
@@ -3100,7 +3096,7 @@ const BusManagementScreen = () => {
                 onChange={(patch) => setNewBus((prev) => ({ ...prev, ...patch }))}
               />
 
-              {/* Mandatory Crew Assignment (Captain + Conductor Compulsory, Cleaner Optional) */}
+              {/* Optional Crew Assignment (Bus registers cleanly first; add/assign Captain, Conductor, Cleaner anytime from Crew Hub) */}
               <div
                 style={{
                   backgroundColor: '#eef2ff',
@@ -3114,25 +3110,24 @@ const BusManagementScreen = () => {
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
                   <span style={{ fontSize: '11px', fontWeight: 900, color: '#312e81', textTransform: 'uppercase' }}>
-                    Assigned Bus Crew (Min 2 Compulsory: Captain + Conductor)
+                    Bus Crew Assignment (Optional — Can Add Later)
                   </span>
                   <span style={{ fontSize: '10px', fontWeight: 800, color: '#059669', backgroundColor: '#dcfce7', padding: '2px 7px', borderRadius: '99px' }}>
-                    Conductor = Primary OTP Authority
+                    Ticket Verifier / Conductor / Driver
                   </span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <div>
                     <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
-                      👑 Captain / Driver Name <span style={{ color: '#dc2626' }}>*</span>
+                      👑 Captain / Driver Name (Optional)
                     </label>
                     <input
                       type="text"
-                      required
-                      placeholder="Driver Full Name"
+                      placeholder="Optional — Driver Name"
                       value={newBus.captainName}
                       onChange={(e) => setNewBus({ ...newBus, captainName: e.target.value })}
-                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #a5b4fc', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
                     />
                   </div>
                   <div>
@@ -3152,15 +3147,14 @@ const BusManagementScreen = () => {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <div>
                     <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>
-                      🎫 Conductor (Ticket/OTP Authority) <span style={{ color: '#dc2626' }}>*</span>
+                      🎫 Conductor / Verifier (Optional)
                     </label>
                     <input
                       type="text"
-                      required
-                      placeholder="Conductor Full Name"
+                      placeholder="Optional — Conductor Name"
                       value={newBus.conductorName}
                       onChange={(e) => setNewBus({ ...newBus, conductorName: e.target.value })}
-                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #a5b4fc', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                      style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
                     />
                   </div>
                   <div>

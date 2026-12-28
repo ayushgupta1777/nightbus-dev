@@ -129,14 +129,19 @@ const SEEDED_PACKAGES = {
 };
 
 const buildYatraSeatMap = (pkg) => {
-  const total = Math.max(24, Math.min(48, Number(pkg?.totalSeats) || 40));
-  const bookedTarget = Math.min(total - 4, Number(pkg?.bookedSeats) || 14);
+  const hasCustomCfg = Array.isArray(pkg?.seatConfiguration) && pkg.seatConfiguration.length > 0;
+  const total = hasCustomCfg
+    ? pkg.seatConfiguration.length
+    : Math.max(20, Math.min(64, Number(pkg?.totalSeats) || 40));
+  const bookedTarget = Math.min(total - 4, Number(pkg?.bookedSeats) || 0);
   const half = Math.ceil(total / 2);
   const bookedSet = new Set();
   for (let i = 0; i < bookedTarget; i++) {
     const idx = (i * 3 + 1) % total;
     const isUpper = idx >= half;
-    const code = isUpper ? `U${idx - half + 1}` : `L${idx + 1}`;
+    const code = hasCustomCfg
+      ? (pkg.seatConfiguration[idx]?.seatNumber || pkg.seatConfiguration[idx]?.number || `${isUpper ? 'U' : 'L'}${i + 1}`)
+      : (isUpper ? `U${idx - half + 1}` : `L${idx + 1}`);
     bookedSet.add(code);
   }
   const lowerFare = Number(pkg?.pricePerPerson) || 9500;
@@ -144,14 +149,16 @@ const buildYatraSeatMap = (pkg) => {
   const built = buildCoachSeats({
     totalSeats: total,
     baseFare: lowerFare,
-    busType: pkg?.coachType || 'Multi-Axle Volvo Sleeper 2+1',
+    busType: pkg?.busId?.busType || pkg?.coachType || 'Multi-Axle Volvo Sleeper 2+1',
+    layoutPreset: pkg?.layoutPreset || '',
+    seatConfiguration: hasCustomCfg ? pkg.seatConfiguration : null,
     bookedSet,
   });
   return {
     ...built,
     bookedSet,
-    lower: built.lower.map((s) => ({ ...s, price: lowerFare, booked: s.isBooked })),
-    upper: built.upper.map((s) => ({ ...s, price: upperFare, booked: s.isBooked })),
+    lower: built.lower.map((s) => ({ ...s, price: hasCustomCfg && s.price ? Number(s.price) : lowerFare, booked: s.isBooked })),
+    upper: built.upper.map((s) => ({ ...s, price: hasCustomCfg && s.price ? Number(s.price) : upperFare, booked: s.isBooked })),
   };
 };
 
@@ -336,8 +343,12 @@ const YatraDetailsScreen = () => {
 
     const upperFareVal = Number(pkg?.upperPrice || pkg?.deckFares?.upper || Math.max(1, (Number(pkg?.pricePerPerson) || 9500) - 100));
     const lowerFareVal = Number(pkg?.pricePerPerson) || 9500;
+    const seatMapForTotal = buildYatraSeatMap(pkg);
+    const seatPriceByCode = new Map(
+      [...seatMapForTotal.lower, ...seatMapForTotal.upper].map((s) => [s.code, Number(s.price || lowerFareVal)])
+    );
     const totalAmount = finalSeats.reduce(
-      (sum, code) => sum + (String(code).startsWith('U') ? upperFareVal : lowerFareVal),
+      (sum, code) => sum + (seatPriceByCode.get(code) ?? (String(code).startsWith('U') ? upperFareVal : lowerFareVal)),
       0
     );
     const pnrNumber = 'YT' + Math.floor(10000000 + Math.random() * 90000000);
@@ -673,9 +684,16 @@ const YatraDetailsScreen = () => {
 
   const lowerDeckFare = Number(pkg.pricePerPerson) || 9500;
   const upperDeckFare = Number(pkg.upperPrice || pkg.deckFares?.upper || Math.max(1, lowerDeckFare - 100));
+  const activeSeatMap = buildYatraSeatMap(pkg);
+  const activeSeatPriceMap = new Map(
+    [...activeSeatMap.lower, ...activeSeatMap.upper].map((s) => [s.code, Number(s.price || lowerDeckFare)])
+  );
   const totalAmount =
     selectedSeats.length > 0
-      ? selectedSeats.reduce((s, code) => s + (String(code).startsWith('U') ? upperDeckFare : lowerDeckFare), 0)
+      ? selectedSeats.reduce(
+          (s, code) => s + (activeSeatPriceMap.get(code) ?? (String(code).startsWith('U') ? upperDeckFare : lowerDeckFare)),
+          0
+        )
       : lowerDeckFare * passengers.length;
   const seatsLeft = pkg.totalSeats - (pkg.bookedSeats || 0);
 
@@ -961,8 +979,9 @@ const YatraDetailsScreen = () => {
                     selectedNumbers={selectedSeats}
                     onSeatTap={toggleYatraSeat}
                     isSeaterOnly={seatMap.isSeaterOnly}
-                    showPrices={false}
-                    coachTitle={`${pkg.coachType || 'Volvo 9600 Multi-Axle'} • ${seatMap.lower.length + seatMap.upper.length} Berths`}
+                    layoutPreset={seatMap.layoutPreset}
+                    showPrices
+                    coachTitle={`${pkg.coachType || 'Volvo 9600 Multi-Axle'} • ${seatMap.lower.length + seatMap.upper.length} Berths & Seats`}
                   />
                 </div>
               );

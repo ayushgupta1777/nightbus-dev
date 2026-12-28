@@ -10,12 +10,40 @@ export const buildCoachSeats = ({
   baseFare = 899,
   busType = 'Multi-Axle Volvo Sleeper 1+2',
   layoutPreset = '',
+  seatConfiguration = null,
   bookedSet = new Set(),
   ladiesSet = new Set(['L3', 'L6', 'L12', 'U3', 'U6', 'U12']),
 } = {}) => {
   const safeTotal = Math.max(12, Math.min(80, Number(totalSeats) || 40));
   const resolvedPresetId = inferPresetIdFromBusType(busType, layoutPreset);
   const preset = getLayoutPresetById(resolvedPresetId);
+
+  if (Array.isArray(seatConfiguration) && seatConfiguration.length > 0) {
+    const lower = [];
+    const upper = [];
+    seatConfiguration.forEach((s, idx) => {
+      const code = s.seatNumber || s.number || `${s.deck === 'upper' ? 'U' : 'L'}${idx + 1}`;
+      const item = {
+        ...s,
+        number: code,
+        code,
+        deck: s.deck === 'upper' ? 'upper' : 'lower',
+        type: s.type || (s.deck === 'upper' ? 'sleeper' : !preset.isDoubleDecker ? 'seat' : 'sleeper'),
+        price: Number(s.price || baseFare) || 600,
+        isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
+        isLadies: Boolean(s.isLadies) || (ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code])),
+      };
+      if (item.deck === 'upper') upper.push(item);
+      else lower.push(item);
+    });
+    return {
+      isSeaterOnly: upper.length === 0 && !preset.isDoubleDecker,
+      lower,
+      upper,
+      layoutPreset: resolvedPresetId,
+    };
+  }
+
   const isSeaterOnly = !preset.isDoubleDecker || (/seater/i.test(busType) && !/sleeper/i.test(busType) && !/double/i.test(busType));
 
   if (isSeaterOnly) {
@@ -25,6 +53,7 @@ export const buildCoachSeats = ({
         number: code,
         code,
         deck: 'lower',
+        type: 'seat',
         price: Number(baseFare) || 600,
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
@@ -36,23 +65,33 @@ export const buildCoachSeats = ({
   const lowerCount = preset.id === 'dd_hybrid' ? Math.min(40, Math.ceil(safeTotal * 0.55)) : Math.ceil(safeTotal / 2);
   const upperCount = Math.max(4, safeTotal - lowerCount);
 
-  const makeDeck = (count, prefix, deckName, fareDelta = 0) =>
+  const makeDeck = (count, prefix, deckName, fareDelta = 0, typeResolver = 'sleeper') =>
     Array.from({ length: count }, (_, idx) => {
       const code = `${prefix}${idx + 1}`;
+      const seatType = typeof typeResolver === 'function' ? typeResolver(idx) : typeResolver;
       return {
         number: code,
         code,
         deck: deckName,
+        type: seatType,
         price: Math.max(100, (Number(baseFare) || 800) + fareDelta),
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
       };
     });
 
+  const lowerType =
+    preset.id === '2x2_hybrid_52'
+      ? (i) => (i < 10 ? 'seat' : 'sleeper')
+      : preset.id === 'dd_hybrid' || preset.id === 'dd_seater'
+      ? 'seat'
+      : 'sleeper';
+  const upperType = preset.id === 'dd_seater' ? 'seat' : 'sleeper';
+
   return {
     isSeaterOnly: false,
-    lower: makeDeck(lowerCount, 'L', 'lower', 0),
-    upper: makeDeck(upperCount, 'U', 'upper', -100),
+    lower: makeDeck(lowerCount, 'L', 'lower', 0, lowerType),
+    upper: makeDeck(upperCount, 'U', 'upper', -100, upperType),
     layoutPreset: resolvedPresetId,
   };
 };
@@ -105,6 +144,24 @@ const SteeringWheelIcon = () => (
     <path d="M12 3v6.8" />
     <path d="M4.2 15.5l5.8-2.6" />
     <path d="M19.8 15.5l-5.8-2.6" />
+  </svg>
+);
+
+const SeaterChairIcon = ({ color = '#4f46e5' }) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M7 5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v8H7V5z" />
+    <path d="M5 13h14a2 2 0 0 1 2 2v3H3v-3a2 2 0 0 1 2-2z" />
+    <path d="M6 18v3" />
+    <path d="M18 18v3" />
+  </svg>
+);
+
+const SleeperPillowBedIcon = ({ color = '#059669' }) => (
+  <svg width="16" height="12" viewBox="0 0 26 16" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="1.5" y="2" width="23" height="12" rx="3" />
+    <rect x="3.5" y="4" width="6.5" height="8" rx="1.5" fill={color} fillOpacity="0.22" />
+    <line x1="12" y1="5.5" x2="22" y2="5.5" />
+    <line x1="12" y1="10.5" x2="22" y2="10.5" />
   </svg>
 );
 
@@ -212,7 +269,9 @@ const LuxuryCoachSeatMap = ({
       }
     }
 
-    const tileHeight = compact ? (isSeaterOnly ? '42px' : '48px') : (isSeaterOnly ? '48px' : '60px');
+    const seatIsSleeper = seat.type ? seat.type === 'sleeper' : !effectiveSeaterOnly;
+    const tileHeight = compact ? (seatIsSleeper ? '56px' : '42px') : (seatIsSleeper ? '66px' : '49px');
+    const iconColor = isSelected ? '#ffffff' : isBooked ? '#94a3b8' : seatIsSleeper ? '#059669' : '#4338ca';
 
     return (
       <button
@@ -224,32 +283,36 @@ const LuxuryCoachSeatMap = ({
           height: tileHeight,
           width: '100%',
           minWidth: 0,
-          borderRadius: isSeaterOnly ? '10px 10px 6px 6px' : '10px',
+          borderRadius: seatIsSleeper ? '10px' : '10px 10px 6px 6px',
           background: bg,
           border: `1.5px solid ${borderColor}`,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: compact ? '4px 3px' : '5px 4px',
+          padding: compact ? '3px 3px' : '4px 4px',
           cursor: mode === 'customer' && isBooked ? 'not-allowed' : 'pointer',
           boxShadow: isSelected ? '0 4px 12px rgba(79, 70, 229, 0.32)' : '0 1px 2px rgba(15,23,42,0.04)',
           transition: 'all 0.14s ease',
           boxSizing: 'border-box',
         }}
       >
-        {/* Contour Pillow / Headrest Strip */}
+        {/* Top Pillow (for Sleeper) or Headrest Bar (for Seater) */}
         <div
           style={{
-            width: isSeaterOnly ? '72%' : '62%',
-            height: compact ? '4px' : '5px',
-            borderRadius: '3px',
+            width: seatIsSleeper ? '74%' : '62%',
+            height: seatIsSleeper ? (compact ? '6px' : '7px') : (compact ? '3.5px' : '4px'),
+            borderRadius: seatIsSleeper ? '3px' : '2px',
             backgroundColor: pillowBg,
+            border: seatIsSleeper ? `1px solid ${isSelected ? 'rgba(255,255,255,0.6)' : borderColor}` : 'none',
           }}
         />
-        <span style={{ fontSize: compact ? '11.5px' : '12.5px', fontWeight: 900, color: textColor, lineHeight: 1 }}>
-          {code}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+          {seatIsSleeper ? <SleeperPillowBedIcon color={iconColor} /> : <SeaterChairIcon color={iconColor} />}
+          <span style={{ fontSize: compact ? '10.5px' : '11.5px', fontWeight: 900, color: textColor, lineHeight: 1 }}>
+            {code}
+          </span>
+        </div>
         <span
           style={{
             fontSize: compact ? '8.5px' : '9px',

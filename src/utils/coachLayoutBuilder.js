@@ -80,6 +80,22 @@ export const COACH_LAYOUT_PRESETS = [
     badge: '40 Seater Lower + Upper Berths',
   },
   {
+    id: '2x2_hybrid_52',
+    label: '2×2 Mix (10 Seater + Sleeper • 52)',
+    short: '2+2 Mix 52',
+    busType: 'Double Decker',
+    isDoubleDecker: true,
+    isSeaterOnly: false,
+    lowerLeft: 2,
+    lowerRight: 2,
+    upperLeft: 2,
+    upperRight: 2,
+    defaultSeats: 52,
+    lowerFareDefault: 600,
+    upperFareDefault: 750,
+    badge: '10 Front Seater + Rear & Upper Sleeper',
+  },
+  {
     id: 'dd_seater',
     label: 'Double Decker (Seater Lower + Seater Upper)',
     short: 'Double Decker Seater',
@@ -144,7 +160,7 @@ export const buildSeatConfigFromPreset = ({
         row,
         column,
         position: column === 1 || column === perRow ? 'window' : 'aisle',
-        type: 'seat',
+        type: prev?.type || 'seat',
         deck: 'lower',
         price: prev?.price ?? lFare,
         isLadies: Boolean(prev?.isLadies),
@@ -157,20 +173,21 @@ export const buildSeatConfigFromPreset = ({
   const lowerCount = preset.id === 'dd_hybrid' ? Math.min(40, Math.ceil(safeTotal * 0.55)) : Math.ceil(safeTotal / 2);
   const upperCount = Math.max(4, safeTotal - lowerCount);
 
-  const buildDeck = (count, prefix, deckName, leftCols, rightCols, defaultFare, seatType) => {
+  const buildDeck = (count, prefix, deckName, leftCols, rightCols, defaultFare, seatTypeResolver) => {
     const perRow = leftCols + rightCols;
     return Array.from({ length: count }, (_, i) => {
       const code = `${prefix}${i + 1}`;
       const row = Math.floor(i / perRow) + 1;
       const column = (i % perRow) + 1;
       const prev = existingMap.get(code);
+      const resolvedType = typeof seatTypeResolver === 'function' ? seatTypeResolver(i) : seatTypeResolver;
       return {
         seatNumber: code,
         number: code,
         row,
         column,
         position: column === 1 || column === perRow ? 'window' : 'aisle',
-        type: seatType,
+        type: prev?.type || resolvedType,
         deck: deckName,
         price: prev?.price ?? defaultFare,
         isLadies: Boolean(prev?.isLadies),
@@ -179,7 +196,12 @@ export const buildSeatConfigFromPreset = ({
     });
   };
 
-  const lowerType = preset.id === 'dd_hybrid' || preset.id === 'dd_seater' ? 'seat' : 'sleeper';
+  const lowerType =
+    preset.id === '2x2_hybrid_52'
+      ? (idx) => (idx < 10 ? 'seat' : 'sleeper')
+      : preset.id === 'dd_hybrid' || preset.id === 'dd_seater'
+      ? 'seat'
+      : 'sleeper';
   const upperType = preset.id === 'dd_seater' ? 'seat' : 'sleeper';
 
   return [
