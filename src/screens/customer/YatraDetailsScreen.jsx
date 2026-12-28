@@ -698,7 +698,7 @@ const YatraDetailsScreen = () => {
   const seatsLeft = pkg.totalSeats - (pkg.bookedSeats || 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', minHeight: '100%', position: 'relative' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', backgroundColor: '#f9fafb', minHeight: '100%' }}>
       
       {/* ── Native Purple Header with Back & Share ──────────────────────── */}
       <div style={{
@@ -1001,7 +1001,7 @@ const YatraDetailsScreen = () => {
               <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 10px' }}>
                 📍 Pickup & Drop Points
               </h3>
-              {pkg.description && (
+              {pkg.description && !/^\d{6,}$/.test(String(pkg.description).trim()) && (
                 <p style={{ fontSize: '12px', color: '#475569', lineHeight: 1.45, margin: '0 0 10px' }}>
                   {pkg.description}
                 </p>
@@ -1032,47 +1032,57 @@ const YatraDetailsScreen = () => {
               </div>
             </div>
 
-            {/* Inclusions Card */}
-            <div style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              padding: '16px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-              border: '1px solid #f1f5f9',
-            }}>
-              <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 12px' }}>
-                ✓ What's Included in Package
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {(pkg.inclusions || []).map((inc, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#334155' }}>
-                    <CheckCircle2 size={16} color="#059669" style={{ flexShrink: 0, marginTop: '1px' }} />
-                    <span>{inc}</span>
+            {/* Inclusions Card (falls back to highlights; hidden when empty so no blank card appears) */}
+            {(() => {
+              const inclusionItems = (Array.isArray(pkg.inclusions) && pkg.inclusions.length > 0)
+                ? pkg.inclusions
+                : (Array.isArray(pkg.highlights) ? pkg.highlights : []);
+              if (inclusionItems.length === 0) return null;
+              return (
+                <div style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '16px',
+                  padding: '16px',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                  border: '1px solid #f1f5f9',
+                }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 12px' }}>
+                    ✓ What&apos;s Included in Package
+                  </h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {inclusionItems.map((inc, i) => (
+                      <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#334155' }}>
+                        <CheckCircle2 size={16} color="#059669" style={{ flexShrink: 0, marginTop: '1px' }} />
+                        <span>{inc}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
+              );
+            })()}
 
-            {/* Exclusions Card */}
-            <div style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '16px',
-              padding: '16px',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-              border: '1px solid #f1f5f9',
-            }}>
-              <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 12px' }}>
-                ✕ Not Included
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {(pkg.exclusions || []).map((exc, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#64748b' }}>
-                    <X size={15} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
-                    <span>{exc}</span>
-                  </div>
-                ))}
+            {/* Exclusions Card (only shown when exclusions exist) */}
+            {Array.isArray(pkg.exclusions) && pkg.exclusions.length > 0 && (
+              <div style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '16px',
+                padding: '16px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                border: '1px solid #f1f5f9',
+              }}>
+                <h3 style={{ fontSize: '14px', fontWeight: 800, color: '#0f172a', margin: '0 0 12px' }}>
+                  ✕ Not Included
+                </h3>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {pkg.exclusions.map((exc, i) => (
+                    <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12px', color: '#64748b' }}>
+                      <X size={15} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>{exc}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
 
@@ -1171,25 +1181,27 @@ const YatraDetailsScreen = () => {
 
       </div>
 
-      {/* ── Sticky Bottom Action Bar ─────────────────────────────────────── */}
+      {/* ── Fixed Above-BottomNav Action Bar (Never overlaps BottomNav or leaves empty gap) ── */}
       <div style={{
-        position: 'sticky',
-        bottom: 0,
+        position: 'absolute',
+        bottom: 'calc(60px + env(safe-area-inset-bottom, 0px))',
+        left: 0,
+        right: 0,
         backgroundColor: '#ffffff',
         borderTop: '1px solid #e5e7eb',
-        padding: '14px 20px',
+        padding: '12px 18px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        boxShadow: '0 -4px 15px rgba(0,0,0,0.05)',
-        zIndex: 50,
+        boxShadow: '0 -4px 16px rgba(15,23,42,0.08)',
+        zIndex: 85,
       }}>
         <div>
-          <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
-            Price Per Pilgrim
+          <div style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>
+            {selectedSeats.length > 0 ? `Selected (${selectedSeats.length} Berth${selectedSeats.length > 1 ? 's' : ''})` : 'Price Per Pilgrim'}
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 900, color: '#059669' }}>
-            ₹{pkg.pricePerPerson?.toLocaleString()}
+          <div style={{ fontSize: '20px', fontWeight: 900, color: '#059669', lineHeight: 1.15 }}>
+            ₹{(selectedSeats.length > 0 ? totalAmount : pkg.pricePerPerson)?.toLocaleString()}
           </div>
         </div>
 
