@@ -31,6 +31,12 @@ import {
   loadCrewAuthorityRequests,
   decideCrewAuthorityRequest,
 } from '../utils/fleetComplianceStore';
+import {
+  DEFAULT_SYNC_BUSES,
+  loadOwnerBusesStore,
+  upsertOwnerBusPricing,
+} from '../utils/fleetSyncStore';
+import { api } from '../services/api';
 
 const FALLBACK_CREW_OPS = {
   crew: [
@@ -166,22 +172,28 @@ const OwnerCrewOperationsHub = () => {
   }, []);
 
   const loadLocalFleetBuses = () => {
-    try {
-      const raw = localStorage.getItem(BUSES_STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
+    const stored = loadOwnerBusesStore();
+    return stored.length > 0 ? stored : DEFAULT_SYNC_BUSES;
   };
+
+  useEffect(() => {
+    const mergedList = [...(opsData.buses || []), ...loadLocalFleetBuses()].filter(
+      (b, idx, arr) => b && arr.findIndex((x) => String(x._id) === String(b._id)) === idx
+    );
+    if (mergedList.length > 0 && !selectedRateBusId) {
+      handleSelectRateBus(mergedList[0]);
+    }
+  }, [opsData.buses]);
 
   const handleSelectRateBus = (busObj) => {
     if (!busObj) return;
     setSelectedRateBusId(busObj._id);
     const presetId = inferPresetIdFromBusType(busObj.busType, busObj.layoutPreset);
     const meta = getLayoutPresetById(presetId);
-    const lFare = Number(busObj.lowerFare || busObj.fare || meta.lowerFareDefault);
-    const uFare = Number(busObj.upperFare || Math.max(200, lFare - 100));
+    const lFare = Number(busObj.lowerFare || busObj.fare) > 0 ? Number(busObj.lowerFare || busObj.fare) : meta.lowerFareDefault;
+    const uFare = Number(busObj.upperFare) > 0
+      ? Number(busObj.upperFare)
+      : Math.max(1, lFare > 150 ? lFare - 100 : lFare);
     const seats =
       Array.isArray(busObj.seatConfiguration) && busObj.seatConfiguration.length > 0
         ? busObj.seatConfiguration
@@ -203,26 +215,37 @@ const OwnerCrewOperationsHub = () => {
   };
 
   const handleSaveTripRates = () => {
-    const targetId = selectedRateBusId || opsData.buses?.[0]?._id;
-    try {
-      const existing = loadLocalFleetBuses();
-      const updated = existing.map((b) =>
-        String(b._id) === String(targetId)
-          ? {
-              ...b,
-              layoutPreset: rateDraft.layoutPreset,
-              busType: rateDraft.busType,
-              totalSeats: rateDraft.seatConfiguration.length || rateDraft.totalSeats,
-              fare: rateDraft.lowerFare || rateDraft.fare,
-              lowerFare: rateDraft.lowerFare,
-              upperFare: rateDraft.upperFare,
-              seatConfiguration: rateDraft.seatConfiguration,
-            }
-          : b
-      );
-      localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(updated));
-    } catch {}
-    showNotice('✅ Trip Seat Rate Chart & Layout saved across Fleet & Bus Portal!');
+    const allBusesList = [...(opsData.buses || []), ...loadLocalFleetBuses()];
+    const targetBus =
+      allBusesList.find((b) => String(b._id) === String(selectedRateBusId)) ||
+      allBusesList[0] ||
+      { _id: selectedRateBusId || 'b1', busName: 'Fleet Coach' };
+    const nextLower = Number(rateDraft.lowerFare || rateDraft.fare) > 0 ? Number(rateDraft.lowerFare || rateDraft.fare) : 50;
+    const nextUpper = Number(rateDraft.upperFare) > 0 ? Number(rateDraft.upperFare) : nextLower;
+    const patch = {
+      layoutPreset: rateDraft.layoutPreset,
+      busType: rateDraft.busType,
+      totalSeats: rateDraft.seatConfiguration.length || rateDraft.totalSeats,
+      fare: nextLower,
+      lowerFare: nextLower,
+      upperFare: nextUpper,
+      seatConfiguration: rateDraft.seatConfiguration,
+      syncLinkedRoutes: true,
+    };
+
+    upsertOwnerBusPricing(targetBus, patch);
+
+    if (hasLiveBackendToken() && /^[0-9a-fA-F]{24}$/.test(String(targetBus._id || ''))) {
+      api.put(`/bus-owner/buses/${targetBus._id}`, patch).catch(() => {});
+    }
+
+    setOpsData((prev) => ({
+      ...prev,
+      buses: (prev.buses || []).map((b) =>
+        String(b._id) === String(targetBus._id) ? { ...b, ...patch } : b
+      ),
+    }));
+    showNotice(`✅ Saved & synced ₹${nextLower} trip seat rates across Fleet, Routes & Customer Portal!`);
   };
 
   const handleToggleCrewPermission = async (member, permKey) => {

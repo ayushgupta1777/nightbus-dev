@@ -8,6 +8,8 @@ import { getLayoutPresetById, inferPresetIdFromBusType } from '../utils/coachLay
 export const buildCoachSeats = ({
   totalSeats = 40,
   baseFare = 899,
+  lowerFare = null,
+  upperFare = null,
   busType = 'Multi-Axle Volvo Sleeper 1+2',
   layoutPreset = '',
   seatConfiguration = null,
@@ -29,7 +31,7 @@ export const buildCoachSeats = ({
         code,
         deck: s.deck === 'upper' ? 'upper' : 'lower',
         type: s.type || (s.deck === 'upper' ? 'sleeper' : !preset.isDoubleDecker ? 'seat' : 'sleeper'),
-        price: Number(s.price || baseFare) || 600,
+        price: Number(s.price) > 0 ? Number(s.price) : (Number(baseFare) > 0 ? Number(baseFare) : 600),
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: Boolean(s.isLadies) || (ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code])),
       };
@@ -46,6 +48,12 @@ export const buildCoachSeats = ({
 
   const isSeaterOnly = !preset.isDoubleDecker || (/seater/i.test(busType) && !/sleeper/i.test(busType) && !/double/i.test(busType));
 
+  const resolvedBase = Number(baseFare) > 0 ? Number(baseFare) : 600;
+  const resolvedLower = Number(lowerFare) > 0 ? Number(lowerFare) : resolvedBase;
+  const resolvedUpper = Number(upperFare) > 0
+    ? Number(upperFare)
+    : (resolvedBase > 150 ? resolvedBase - 100 : resolvedBase);
+
   if (isSeaterOnly) {
     const lower = Array.from({ length: safeTotal }, (_, idx) => {
       const code = `S${idx + 1}`;
@@ -54,7 +62,7 @@ export const buildCoachSeats = ({
         code,
         deck: 'lower',
         type: 'seat',
-        price: Number(baseFare) || 600,
+        price: resolvedLower,
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
       };
@@ -65,7 +73,7 @@ export const buildCoachSeats = ({
   const lowerCount = preset.id === 'dd_hybrid' ? Math.min(40, Math.ceil(safeTotal * 0.55)) : Math.ceil(safeTotal / 2);
   const upperCount = Math.max(4, safeTotal - lowerCount);
 
-  const makeDeck = (count, prefix, deckName, fareDelta = 0, typeResolver = 'sleeper') =>
+  const makeDeck = (count, prefix, deckName, deckFare, typeResolver = 'sleeper') =>
     Array.from({ length: count }, (_, idx) => {
       const code = `${prefix}${idx + 1}`;
       const seatType = typeof typeResolver === 'function' ? typeResolver(idx) : typeResolver;
@@ -74,7 +82,7 @@ export const buildCoachSeats = ({
         code,
         deck: deckName,
         type: seatType,
-        price: Math.max(100, (Number(baseFare) || 800) + fareDelta),
+        price: Math.max(1, Number(deckFare) || resolvedBase),
         isBooked: bookedSet instanceof Set ? bookedSet.has(code) : Boolean(bookedSet[code]),
         isLadies: ladiesSet instanceof Set ? ladiesSet.has(code) : Boolean(ladiesSet[code]),
       };
@@ -90,8 +98,8 @@ export const buildCoachSeats = ({
 
   return {
     isSeaterOnly: false,
-    lower: makeDeck(lowerCount, 'L', 'lower', 0, lowerType),
-    upper: makeDeck(upperCount, 'U', 'upper', -100, upperType),
+    lower: makeDeck(lowerCount, 'L', 'lower', resolvedLower, lowerType),
+    upper: makeDeck(upperCount, 'U', 'upper', resolvedUpper, upperType),
     layoutPreset: resolvedPresetId,
   };
 };

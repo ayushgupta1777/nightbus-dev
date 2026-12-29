@@ -8,12 +8,12 @@ import {
   buildSeatConfigFromPreset,
 } from '../utils/coachLayoutBuilder';
 
-const FARE_STAMP_PRESETS = [450, 500, 600, 700, 850, 1000];
+const FARE_STAMP_PRESETS = [10, 50, 100, 300, 500, 700, 850, 1000];
 
 /**
  * Interactive Bus Layout Selector + Single-Input Click-to-Apply Fare Painter.
- * Owners set Upper (cheaper) / Lower (higher) defaults AND type one amount once,
- * then tap any seats on the 2D layout map to apply ₹500/₹600/₹700 without per-seat inputs.
+ * Owners set Upper (cheaper) / Lower (higher) defaults, tap or multi-select seats,
+ * and apply any amount (starting from ₹1, including ₹10 / ₹50) without clamping.
  */
 const BusLayoutPricePainter = ({
   layoutPreset,
@@ -25,9 +25,25 @@ const BusLayoutPricePainter = ({
   onChange,
 }) => {
   const [activeDeck, setActiveDeck] = useState('lower');
-  const [paintFare, setPaintFare] = useState('600');
+  const [paintFare, setPaintFare] = useState(() => String(lowerFare && Number(lowerFare) > 0 ? lowerFare : 50));
   const [paintSeatType, setPaintSeatType] = useState('keep'); // 'keep' | 'seat' | 'sleeper'
+  const [selectionMode, setSelectionMode] = useState(false); // false = 1-Tap Instant Apply, true = Multi-Select then Apply
+  const [selectedSeatCodes, setSelectedSeatCodes] = useState([]);
   const [lastStampedSeat, setLastStampedSeat] = useState('');
+  const [lowerInput, setLowerInput] = useState(String(lowerFare ?? ''));
+  const [upperInput, setUpperInput] = useState(String(upperFare ?? ''));
+
+  React.useEffect(() => {
+    if (lowerFare !== undefined && lowerFare !== null && String(lowerFare) !== lowerInput && Number(lowerInput) !== Number(lowerFare)) {
+      setLowerInput(String(lowerFare));
+    }
+  }, [lowerFare]);
+
+  React.useEffect(() => {
+    if (upperFare !== undefined && upperFare !== null && String(upperFare) !== upperInput && Number(upperInput) !== Number(upperFare)) {
+      setUpperInput(String(upperFare));
+    }
+  }, [upperFare]);
 
   const preset = getLayoutPresetById(layoutPreset);
   const currentSeats =
@@ -67,41 +83,93 @@ const BusLayoutPricePainter = ({
     });
   };
 
-  const handleApplyDeckDefaults = (nextLowerVal, nextUpperVal) => {
-    const lNum = Number(nextLowerVal) || preset.lowerFareDefault;
-    const uNum = Number(nextUpperVal) || preset.upperFareDefault;
+  const parseFareAmount = (rawVal, fallback = 50) => {
+    const cleaned = String(rawVal ?? '').replace(/[^\d]/g, '');
+    if (!cleaned) return fallback;
+    const num = parseInt(cleaned, 10);
+    return Number.isFinite(num) && num >= 1 ? num : fallback;
+  };
+
+  const handleApplyDeckDefaults = (nextLowerVal, nextUpperVal, changedField) => {
+    if (changedField === 'lower') setLowerInput(String(nextLowerVal ?? ''));
+    if (changedField === 'upper') setUpperInput(String(nextUpperVal ?? ''));
+
+    const rawL = String(nextLowerVal ?? '').trim();
+    const rawU = String(nextUpperVal ?? '').trim();
+    const lNum = rawL === '' ? null : Math.max(1, Number(rawL) || 0);
+    const uNum = rawU === '' ? null : Math.max(1, Number(rawU) || 0);
+
+    if (changedField === 'lower' && (!lNum || lNum < 1)) return;
+    if (changedField === 'upper' && (!uNum || uNum < 1)) return;
+
+    const effectiveL = lNum && lNum >= 1 ? lNum : (Number(lowerFare) >= 1 ? Number(lowerFare) : preset.lowerFareDefault);
+    const effectiveU = uNum && uNum >= 1 ? uNum : (Number(upperFare) >= 1 ? Number(upperFare) : preset.upperFareDefault);
+
     const nextSeats = currentSeats.map((s) => ({
       ...s,
-      price: s.deck === 'upper' ? uNum : lNum,
+      price: s.deck === 'upper' ? effectiveU : effectiveL,
     }));
     onChange({
-      lowerFare: lNum,
-      upperFare: uNum,
-      fare: lNum,
+      lowerFare: effectiveL,
+      upperFare: effectiveU,
+      fare: effectiveL,
       seatConfiguration: nextSeats,
     });
   };
 
   const handleTapSeatToPaint = (seat) => {
     const targetCode = seat.seatNumber || seat.number;
-    const cleanFare = Math.max(50, Number(String(paintFare).replace(/[^\d]/g, '')) || 600);
+    if (selectionMode) {
+      setSelectedSeatCodes((prev) =>
+        prev.includes(targetCode) ? prev.filter((c) => c !== targetCode) : [...prev, targetCode]
+      );
+      return;
+    }
+
+    const cleanFare = parseFareAmount(paintFare, Number(seat.price) >= 1 ? Number(seat.price) : 50);
     const nextSeats = currentSeats.map((s) => {
       if ((s.seatNumber || s.number) !== targetCode) return s;
       const nextType = paintSeatType === 'keep' ? (s.type || 'sleeper') : paintSeatType;
       return { ...s, type: nextType, price: cleanFare };
     });
     const typeLabel = paintSeatType === 'seat' ? 'Seater • ' : paintSeatType === 'sleeper' ? 'Sleeper • ' : '';
+    setSelectedSeatCodes([targetCode]);
     setLastStampedSeat(`${targetCode} ➔ ${typeLabel}₹${cleanFare}`);
     onChange({
       seatConfiguration: nextSeats,
     });
   };
 
+  const handleApplyToSelectedSeats = () => {
+    if (selectedSeatCodes.length === 0) return;
+    const cleanFare = parseFareAmount(paintFare, 50);
+    const selectedSet = new Set(selectedSeatCodes);
+    const nextSeats = currentSeats.map((s) => {
+      const code = s.seatNumber || s.number;
+      if (!selectedSet.has(code)) return s;
+      const nextType = paintSeatType === 'keep' ? (s.type || 'sleeper') : paintSeatType;
+      return { ...s, type: nextType, price: cleanFare };
+    });
+    setLastStampedSeat(`${selectedSeatCodes.length} Selected ➔ ₹${cleanFare}`);
+    onChange({
+      seatConfiguration: nextSeats,
+    });
+  };
+
+  const handleSelectAllInActiveDeck = () => {
+    const targetDeck = preset.isDoubleDecker ? activeDeck : 'lower';
+    const deckCodes = currentSeats
+      .filter((s) => (s.deck || 'lower') === targetDeck)
+      .map((s) => s.seatNumber || s.number);
+    setSelectionMode(true);
+    setSelectedSeatCodes(deckCodes);
+  };
+
   const handlePaintAllInActiveDeck = () => {
-    const cleanFare = Math.max(50, Number(String(paintFare).replace(/[^\d]/g, '')) || 600);
+    const cleanFare = parseFareAmount(paintFare, 50);
     const targetDeck = preset.isDoubleDecker ? activeDeck : 'lower';
     const nextSeats = currentSeats.map((s) => {
-      if (s.deck !== targetDeck) return s;
+      if ((s.deck || 'lower') !== targetDeck) return s;
       const nextType = paintSeatType === 'keep' ? (s.type || 'sleeper') : paintSeatType;
       return { ...s, type: nextType, price: cleanFare };
     });
@@ -182,24 +250,26 @@ const BusLayoutPricePainter = ({
       <div style={{ display: 'grid', gridTemplateColumns: preset.isDoubleDecker ? '1fr 1fr' : '1fr', gap: '8px' }}>
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px' }}>
           <label style={{ fontSize: '10px', fontWeight: 800, color: '#475569', display: 'block' }}>
-            Lower Deck Base Fare (₹ Higher)
+            Lower Deck Base Fare (₹)
           </label>
           <input
             type="number"
-            value={lowerFare}
-            onChange={(e) => handleApplyDeckDefaults(e.target.value, upperFare)}
+            min="1"
+            value={lowerInput}
+            onChange={(e) => handleApplyDeckDefaults(e.target.value, upperInput, 'lower')}
             style={{ width: '100%', padding: '6px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 800, marginTop: '3px', boxSizing: 'border-box' }}
           />
         </div>
         {preset.isDoubleDecker && (
           <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '8px' }}>
             <label style={{ fontSize: '10px', fontWeight: 800, color: '#059669', display: 'block' }}>
-              Upper Deck Base Fare (₹ Cheaper)
+              Upper Deck Base Fare (₹)
             </label>
             <input
               type="number"
-              value={upperFare}
-              onChange={(e) => handleApplyDeckDefaults(lowerFare, e.target.value)}
+              min="1"
+              value={upperInput}
+              onChange={(e) => handleApplyDeckDefaults(lowerInput, e.target.value, 'upper')}
               style={{ width: '100%', padding: '6px 8px', borderRadius: '8px', border: '1px solid #a7f3d0', fontSize: '12.5px', fontWeight: 800, marginTop: '3px', boxSizing: 'border-box' }}
             />
           </div>
@@ -303,9 +373,10 @@ const BusLayoutPricePainter = ({
             <IndianRupee size={13} color="#92400e" style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)' }} />
             <input
               type="number"
+              min="1"
               value={paintFare}
               onChange={(e) => setPaintFare(e.target.value)}
-              placeholder="600"
+              placeholder="50"
               style={{
                 width: '100%',
                 padding: '7px 8px 7px 24px',
@@ -361,6 +432,80 @@ const BusLayoutPricePainter = ({
             <Sparkles size={11} /> Apply All {preset.isDoubleDecker ? activeDeck : 'Seats'}
           </button>
         </div>
+
+        {/* Multi-Select Mode Controls so "Selected" Seats & Bulk Price Application Work Reliably */}
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', paddingTop: '4px', borderTop: '1px dashed #f59e0b' }}>
+          <button
+            type="button"
+            onClick={() => setSelectionMode((prev) => !prev)}
+            style={{
+              padding: '6px 10px',
+              borderRadius: '8px',
+              border: selectionMode ? '1.5px solid #4338ca' : '1px solid #cbd5e1',
+              backgroundColor: selectionMode ? '#4f46e5' : '#ffffff',
+              color: selectionMode ? '#ffffff' : '#334155',
+              fontSize: '10.5px',
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            {selectionMode ? '✓ Multi-Select Active' : 'Select Multiple Seats'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSelectAllInActiveDeck}
+            style={{
+              padding: '6px 9px',
+              borderRadius: '8px',
+              border: '1px solid #cbd5e1',
+              backgroundColor: '#ffffff',
+              color: '#334155',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Select All {preset.isDoubleDecker ? activeDeck : 'Deck'}
+          </button>
+
+          {selectedSeatCodes.length > 0 && (
+            <>
+              <button
+                type="button"
+                onClick={handleApplyToSelectedSeats}
+                style={{
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: '#059669',
+                  color: '#ffffff',
+                  fontSize: '10.5px',
+                  fontWeight: 900,
+                  cursor: 'pointer',
+                }}
+              >
+                ✓ Apply ₹{parseFareAmount(paintFare, 50)} to Selected ({selectedSeatCodes.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedSeatCodes([])}
+                style={{
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  border: '1px solid #fca5a5',
+                  backgroundColor: '#fef2f2',
+                  color: '#dc2626',
+                  fontSize: '10.5px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Clear
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Interactive 2D Seat Map */}
@@ -369,13 +514,14 @@ const BusLayoutPricePainter = ({
         upperSeats={upperSeats}
         activeDeck={activeDeck}
         onDeckChange={setActiveDeck}
+        selectedNumbers={selectedSeatCodes}
         onSeatTap={handleTapSeatToPaint}
         isSeaterOnly={!preset.isDoubleDecker}
         layoutPreset={preset.id}
         showPrices
         compact
         mode="owner"
-        coachTitle={`${busName || 'Coach'} • Tap any seat to stamp ₹${paintFare || 600}`}
+        coachTitle={`${busName || 'Coach'} • ${selectionMode ? 'Tap seats to select, then click Apply' : `Tap any seat to stamp ₹${paintFare || 50}`}`}
       />
     </div>
   );

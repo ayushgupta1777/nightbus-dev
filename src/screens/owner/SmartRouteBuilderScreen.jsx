@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getOwnerRoutes, getOwnerBuses, createRoute, updateRoute, deleteRoute, updateRouteStatus } from '../../services/ownerService';
+import { syncRouteFareToBusStore } from '../../utils/fleetSyncStore';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -257,20 +258,48 @@ const SmartRouteBuilderScreen = () => {
             destination: { city: r.toStop?.city || r.toLocation?.name || r.destination?.city || 'Indore', terminal: r.toStop?.name || r.destination?.terminal || 'Stand' },
             departureTime: r.schedule?.[0]?.departureTime || r.departureTime || '21:30',
             arrivalTime: r.schedule?.[0]?.arrivalTime || r.arrivalTime || '06:00',
-            baseFare: r.basePrice || r.baseFare || 899,
-            pricePerKm: r.pricePerKm || 4.5,
+            baseFare: r.basePrice !== undefined && r.basePrice !== null ? Number(r.basePrice) : (r.baseFare ?? 899),
+            pricePerKm: r.pricePerKm !== undefined && r.pricePerKm !== null ? Number(r.pricePerKm) : 4.5,
             distanceKm: r.totalDistance || r.distance || 194,
             days: Array.isArray(r.days) && r.days.length > 0 ? r.days : [...DAYS_OF_WEEK],
             scheduleType: r.scheduleType || 'daily',
             rounds: Array.isArray(r.rounds) && r.rounds.length > 0 ? r.rounds : [{ startTime: r.departureTime || '21:30', roundLabel: 'Primary Trip' }],
             requiresManualApproval: Boolean(r.requiresManualApproval),
             status: r.status || (r.isActive ? 'active' : 'paused'),
-            intermediateStops: r.stops || [],
+            updatedAt: r.updatedAt || null,
+            intermediateStops: Array.isArray(r.stops)
+              ? r.stops
+                  .filter((s, sIdx, arr) => {
+                    if (arr.length >= 2 && (sIdx === 0 || sIdx === arr.length - 1)) {
+                      const sName = String(s.name || s.stopName || '').toLowerCase();
+                      const orig = String(r.fromLocation?.name || r.source?.city || '').toLowerCase();
+                      const dest = String(r.toLocation?.name || r.destination?.city || '').toLowerCase();
+                      if (sIdx === 0 && orig && sName === orig) return false;
+                      if (sIdx === arr.length - 1 && dest && sName === dest) return false;
+                    }
+                    return true;
+                  })
+                  .map(s => ({
+                    stopName: s.stopName || s.name || '',
+                    km: s.km ?? s.cumDistance ?? '',
+                    haltMins: s.haltMins ?? s.stopDuration ?? 10,
+                    fare: s.fare ?? '',
+                    type: s.type || (s.stopType === 'major' ? 'food' : 'pickup'),
+                  }))
+              : [],
           }));
           setRoutes(prev => {
+            const remoteById = new Map(normalized.map(n => [n._id, n]));
+            const mergedExisting = prev.map(p => {
+              const rem = remoteById.get(p._id);
+              if (!rem) return p;
+              const localTs = Date.parse(p.updatedAt || '') || 0;
+              const remTs = Date.parse(rem.updatedAt || '') || 0;
+              return remTs > localTs ? rem : p;
+            });
             const existingIds = new Set(prev.map(p => p._id));
             const newOnes = normalized.filter(n => !existingIds.has(n._id));
-            return [...prev, ...newOnes];
+            return [...mergedExisting, ...newOnes];
           });
         }
       } catch {
@@ -462,15 +491,16 @@ const SmartRouteBuilderScreen = () => {
     const assignedBus = fleetBuses.find(b => b._id === selectedBusId) || fleetBuses[0] || {};
     const targetId = editingRouteId || ('rt_' + Date.now());
     const parsedDistance = Math.max(1, Number(distanceKm) || 194);
-    const parsedBaseFare = Math.max(50, Number(baseFare) || 899);
-    const parsedPricePerKm = Math.max(0.5, Number(pricePerKm) || 4.5);
+    const parsedBaseFare = Math.max(1, Number(baseFare) > 0 ? Number(baseFare) : 50);
+    const parsedPricePerKm = Math.max(0, Number(pricePerKm) >= 0 && String(pricePerKm).trim() !== '' ? Number(pricePerKm) : 0);
+    const nowIso = new Date().toISOString();
 
     const routeObj = {
       _id: targetId,
       name: routeName.trim(),
       busId: assignedBus._id || selectedBusId || 'b1',
       busName: assignedBus.busName || 'Night Bus Royal Star',
-      busNumber: assignedBus.chassisNumber || 'MP-04-NB-1122',
+      busNumber: assignedBus.chassisNumber || assignedBus.registrationNumber || 'MP-04-NB-1122',
       source: { city: sourceCity.trim(), terminal: sourceTerminal.trim() || `${sourceCity.trim()} Stand` },
       destination: { city: destinationCity.trim(), terminal: destinationTerminal.trim() || `${destinationCity.trim()} Stand` },
       departureTime,
@@ -480,46 +510,113 @@ const SmartRouteBuilderScreen = () => {
       distanceKm: parsedDistance,
       days: [...operatingDays],
       scheduleType,
-      rounds: rounds.filter(r => r.startTime).map(r => ({ ...r })),
+      rounds: rounds.filter(r => r.startTime).map(r => ({ ...r, isActive: true })),
       requiresManualApproval,
       status: editingRouteId ? (routes.find(r => r._id === editingRouteId)?.status || 'active') : 'active',
       intermediateStops: cleanedStops,
+      updatedAt: nowIso,
     };
+
+    const fullStopsPayload = [
+      {
+        name: routeObj.source.city,
+        district: routeObj.source.terminal,
+        sequence: 1,
+        cumDistance: 0,
+        stopDuration: 0,
+        departureTime,
+        arrivalTime: departureTime,
+        stopType: 'major',
+        isPrimaryStop: true,
+        coordinates: { latitude: 23.2599, longitude: 77.4126 },
+      },
+      ...cleanedStops.map((s, idx) => ({
+        name: s.stopName,
+        sequence: idx + 2,
+        cumDistance: s.km,
+        stopDuration: s.haltMins,
+        departureTime,
+        arrivalTime,
+        fare: s.fare,
+        stopType: s.type === 'food' ? 'major' : 'minor',
+        coordinates: { latitude: 23.2599 + (idx + 1) * 0.15, longitude: 77.4126 + (idx + 1) * 0.15 },
+      })),
+      {
+        name: routeObj.destination.city,
+        district: routeObj.destination.terminal,
+        sequence: cleanedStops.length + 2,
+        cumDistance: parsedDistance,
+        stopDuration: 0,
+        departureTime: arrivalTime,
+        arrivalTime,
+        fare: parsedBaseFare,
+        stopType: 'major',
+        isPrimaryStop: true,
+        coordinates: { latitude: 22.7196, longitude: 75.8577 },
+      },
+    ];
+
+    const customPricingPayload = [
+      { fromStop: routeObj.source.city, toStop: routeObj.destination.city, price: parsedBaseFare },
+      ...cleanedStops
+        .filter((s) => Number(s.fare) > 0)
+        .map((s) => ({ fromStop: routeObj.source.city, toStop: s.stopName, price: Number(s.fare) })),
+    ];
+
+    const isMongoId = (val) => /^[0-9a-fA-F]{24}$/.test(String(val || ''));
+    const validMongoBus = isMongoId(routeObj.busId)
+      ? routeObj.busId
+      : (fleetBuses.find((b) => isMongoId(b._id))?._id || undefined);
 
     const apiPayload = {
       routeName: routeObj.name,
-      busId: routeObj.busId,
+      ...(validMongoBus ? { busId: validMongoBus } : {}),
       fromLocation: { name: routeObj.source.city, district: routeObj.source.terminal },
       toLocation: { name: routeObj.destination.city, district: routeObj.destination.terminal },
+      fromStop: { name: routeObj.source.city, district: routeObj.source.terminal },
+      toStop: { name: routeObj.destination.city, district: routeObj.destination.terminal },
       totalDistance: parsedDistance,
+      distance: parsedDistance,
       estimatedDuration: calculateDurationMins(),
       basePrice: parsedBaseFare,
       pricePerKm: parsedPricePerKm,
+      customPricing: customPricingPayload,
       days: routeObj.days,
       scheduleType: routeObj.scheduleType,
       departureTime,
       rounds: routeObj.rounds,
       requiresManualApproval,
-      stops: cleanedStops.map((s, idx) => ({
-        name: s.stopName,
-        sequence: idx + 1,
-        cumDistance: s.km,
-        stopDuration: s.haltMins,
-        stopType: s.type === 'food' ? 'major' : 'minor',
-      })),
+      stops: fullStopsPayload,
     };
 
     if (editingRouteId) {
-      try {
-        await updateRoute(editingRouteId, apiPayload);
-      } catch {}
+      if (isMongoId(editingRouteId)) {
+        try {
+          await updateRoute(editingRouteId, apiPayload);
+        } catch {}
+      } else if (validMongoBus) {
+        try {
+          const createdRes = await createRoute(apiPayload);
+          const createdServerRoute = createdRes?.route || createdRes?.data?.route;
+          if (createdServerRoute?._id) {
+            routeObj._id = createdServerRoute._id;
+          }
+        } catch {}
+      }
       setRoutes(prev => prev.map(r => (r._id === editingRouteId ? routeObj : r)));
-      showToast(`✅ Route settings saved for "${routeObj.name}"!`);
+      syncRouteFareToBusStore(routeObj);
+      showToast(`✅ Route settings & ₹${parsedBaseFare} fare synced for "${routeObj.name}"!`);
       setEditingRouteId(null);
     } else {
-      try {
-        await createRoute(apiPayload);
-      } catch {}
+      if (validMongoBus) {
+        try {
+          const createdRes = await createRoute(apiPayload);
+          const createdServerRoute = createdRes?.route || createdRes?.data?.route;
+          if (createdServerRoute?._id) {
+            routeObj._id = createdServerRoute._id;
+          }
+        } catch {}
+      }
 
       const newItems = [routeObj];
       if (autoGenerateReturn) {
@@ -533,10 +630,11 @@ const SmartRouteBuilderScreen = () => {
         });
       }
       setRoutes(prev => [...newItems, ...prev]);
+      syncRouteFareToBusStore(routeObj);
       showToast(
         autoGenerateReturn
-          ? `🎉 Outbound & Return corridors saved for "${routeObj.name}"!`
-          : `🎉 Route "${routeObj.name}" saved & published!`
+          ? `🎉 Outbound & Return corridors saved at ₹${parsedBaseFare}!`
+          : `🎉 Route "${routeObj.name}" saved & synced at ₹${parsedBaseFare}!`
       );
     }
 
@@ -1901,14 +1999,14 @@ const SmartRouteBuilderScreen = () => {
 
                 <div>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
-                    Base Sleeper Fare (₹)
+                    Base Sleeper / Seat Fare (₹)
                   </label>
                   <div style={{ position: 'relative' }}>
                     <input
                       type="number"
                       required
-                      min="50"
-                      step="10"
+                      min="1"
+                      step="1"
                       value={baseFare}
                       onChange={(e) => setBaseFare(e.target.value)}
                       style={{
@@ -1924,6 +2022,49 @@ const SmartRouteBuilderScreen = () => {
                       }}
                     />
                     <IndianRupee size={16} color="#10b981" style={{ position: 'absolute', left: '10px', top: '12px' }} />
+                  </div>
+                  <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    {[10, 50, 100, 300, 500].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setBaseFare(amt)}
+                        style={{
+                          padding: '3px 7px',
+                          borderRadius: '99px',
+                          border: Number(baseFare) === amt ? '1.5px solid #059669' : '1px solid #cbd5e1',
+                          backgroundColor: Number(baseFare) === amt ? '#059669' : '#ffffff',
+                          color: Number(baseFare) === amt ? '#ffffff' : '#334155',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        ₹{amt}
+                      </button>
+                    ))}
+                    {intermediateStops.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const amt = Math.max(1, Number(baseFare) || 50);
+                          setIntermediateStops((prev) => prev.map((s) => ({ ...s, fare: amt })));
+                          showToast(`Applied ₹${amt} to all ${intermediateStops.length} halts!`);
+                        }}
+                        style={{
+                          padding: '3px 8px',
+                          borderRadius: '99px',
+                          border: '1px solid #f59e0b',
+                          backgroundColor: '#fffbeb',
+                          color: '#92400e',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Apply ₹{baseFare || 50} to All Halts
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1956,7 +2097,7 @@ const SmartRouteBuilderScreen = () => {
                   </label>
                   <input
                     type="number"
-                    min="0.5"
+                    min="0"
                     step="0.5"
                     value={pricePerKm}
                     onChange={(e) => setPricePerKm(e.target.value)}

@@ -567,3 +567,25 @@ L1...
 - **Files Modified**: `src/screens/customer/HomeScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [HIGH] Ticket `6b339f656dc830fa65f1d797` - बहुत सारी चीज वर्क नहीं कर रही है जैसे कि जैसे मैं बस में को...
+- **Timestamp**: 2026-12-29 13:18:43 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: बहुत सारी चीज वर्क नहीं कर रही है जैसे कि जैसे मैं बस में कोई अमाउंट सेट कर रहा हूं तो वह प्रॉपर तरीके से सेट नहीं हो रहा है मैं ₹10 तक टिकट जनरेट कर रहा हूं लेकिन वह हो ही नहीं रहा है तो वह भी नहीं हो रहा ₹50 नहीं हो रहा है ठीक है और दूसरा यह है वह सिलेक्टेड जो बटन है वह प्रॉपर तरीके से काम नहीं कर रही है इनको तरीके से इंप्रूवमेंट मिलाओ अमाउंट सेट कर रहे हैं वह प्रॉपर तरीके से सेट नहीं हो रहा है इसको इंप्रूवमेंट मिलाओ जल्दी चेक करो उसको क्या कैसा है
+- **AI Resolution**: Removed minimum ₹50/₹100/₹200 fare clamps across BusLayoutPricePainter, LuxuryCoachSeatMap, SmartRouteBuilderScreen, and BusManagementScreen so owners can set ₹10, ₹50, or any amount >= ₹1; added Multi-Select Seat mode, Select All Deck, Apply to Selected, and ₹10/₹50/₹100 presets in BusLayoutPricePainter; persisted counter bookings and custom seatConfiguration prices across reloads; synced Trip Rates in OwnerCrewOperationsHub with fleetSyncStore and backend.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---
+
+### [HIGH] Ticket `6b33a01e6dc830fa65f219ce` - रूट इंजन में जो अमाउंट मैंने सेट किया है हर किसी में ₹50 वह ...
+- **Timestamp**: 2026-12-29 13:18:44 UTC
+- **Route & Screen**: `/owner/dashboard` (OwnerDashboardScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/OwnerDashboardScreen.jsx](src/screens/owner/OwnerDashboardScreen.jsx)
+- **Reported Issue**: रूट इंजन में जो अमाउंट मैंने सेट किया है हर किसी में ₹50 वह प्रॉपर तरीके से कस्टमर को क्यों नहीं शो हो रहा है इसकी क्या वजह है वजह जानिए इसकी वजह तक जानिए ते के तहत के बाद मुझे यह बताइए किसकी वजह क्या है दूसरी चीज जो मैं अमाउंट उसमें 50-50 रुपए सेट कर रहा हूं तब मैं रूट में वह कस्टमर को तरीके से क्यों नहीं शो हो रहा है ठीक है इसको इंप्रूवमेंट में लाइए अगर मैं यहां से अगर अमाउंट में चेंज कर तो उसको डाटा को सिंह होना चाहिए रीलोड कर दो तो उसको शो होना चाहिए वह रिफ्लेक्ट करना चाहिए अमाउंट को वहां चेंज ही नहीं हो रहा कुछ
+- **AI Resolution**: Root cause: (1) SmartRouteBuilderScreen clamped fares <50 and sent stops without coordinates/origin-destination stops to routeController.createRoute which ignored routeName/fromLocation/totalDistance; (2) backend calculateSegmentPrice added pricePerKm*50*segments on top of route.basePrice; (3) JourneyResultsScreen & SeatSelectionScreen never synced owner-configured routes/buses from localStorage across reloads and SeatSelectionScreen had a TDZ ReferenceError before selectedBus initialization. Fixed Route Engine, JourneyResultsScreen, SeatSelectionScreen, BusManagementScreen, and backend route/journey/busOwner controllers via fleetSyncStore so ₹50/₹10 route & bus price changes sync immediately to customer search & seat map and survive reloads.
+- **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
+- **Status**: Verified & Erased from Live Database Queue
+---

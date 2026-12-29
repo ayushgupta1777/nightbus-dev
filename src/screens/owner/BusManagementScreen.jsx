@@ -22,6 +22,10 @@ import {
   loadAdminBusDecisions,
   formatSlaRemaining,
 } from '../../utils/fleetComplianceStore';
+import {
+  COUNTER_BOOKINGS_STORAGE_KEY,
+  upsertOwnerBusPricing,
+} from '../../utils/fleetSyncStore';
 import { 
   Bus, 
   Plus, 
@@ -233,7 +237,13 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
   const isFuture = dateStr > today;
 
   const totalSeats = bus.totalSeats || 36;
-  const fare = scheduleConfig.fare || bus.fare || 899;
+  const fare = Number(scheduleConfig.fare || bus.lowerFare || bus.fare) || 899;
+  const upperDefaultFare = Number(bus.upperFare) > 0 ? Number(bus.upperFare) : (fare > 150 ? fare + 50 : fare);
+  const customSeatPriceMap = new Map(
+    Array.isArray(bus.seatConfiguration)
+      ? bus.seatConfiguration.map((s) => [s.seatNumber || s.number, Number(s.price)])
+      : []
+  );
   const isRestDay = scheduleConfig.isRestDay === true;
 
   if (isRestDay) {
@@ -291,6 +301,8 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
   // Lower Deck
   for (let i = 1; i <= lowerCount; i++) {
     const seatNum = isSleeper ? `L${i}` : `S${i}`;
+    const mappedPrice = customSeatPriceMap.get(seatNum);
+    const seatPrice = Number.isFinite(mappedPrice) && mappedPrice > 0 ? mappedPrice : fare;
     const customMatch = customBookings.find(c => c.number === seatNum);
     const seatSeed = pseudoHash(`${bus._id}_${dateStr}_${direction}_${seatNum}`);
     const isBooked = customMatch ? true : ((seatSeed % totalSeats) < bookedCount);
@@ -300,7 +312,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
         number: seatNum,
         deck: 'lower',
         isBooked: true,
-        price: customMatch.fare || fare,
+        price: customMatch.fare || seatPrice,
         isLadies: customMatch.gender === 'F',
         isCustomBooking: true,
         passenger: {
@@ -314,7 +326,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
           boardingTime: scheduleConfig.departureTime || '21:30',
           status: 'confirmed',
           otp: customMatch.otp || '5521',
-          farePaid: customMatch.fare || fare,
+          farePaid: customMatch.fare || seatPrice,
         }
       });
     } else if (isBooked) {
@@ -325,7 +337,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
         number: seatNum,
         deck: 'lower',
         isBooked: true,
-        price: fare,
+        price: seatPrice,
         isLadies: p.gender === 'F',
         passenger: {
           ...p,
@@ -335,7 +347,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
           boardingTime: scheduleConfig.departureTime || '21:30',
           status: isBoarded ? 'boarded' : 'confirmed',
           otp: String(1000 + (seatSeed % 9000)),
-          farePaid: fare,
+          farePaid: seatPrice,
         }
       });
     } else {
@@ -343,7 +355,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
         number: seatNum,
         deck: 'lower',
         isBooked: false,
-        price: fare,
+        price: seatPrice,
         isLadies: false,
         passenger: null,
       });
@@ -354,6 +366,8 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
   if (isSleeper) {
     for (let i = 1; i <= upperCount; i++) {
       const seatNum = `U${i}`;
+      const mappedUpper = customSeatPriceMap.get(seatNum);
+      const upperSeatPrice = Number.isFinite(mappedUpper) && mappedUpper > 0 ? mappedUpper : upperDefaultFare;
       const customMatch = customBookings.find(c => c.number === seatNum);
       const seatSeed = pseudoHash(`${bus._id}_${dateStr}_${direction}_${seatNum}`);
       const isBooked = customMatch ? true : ((seatSeed % totalSeats) < bookedCount);
@@ -363,7 +377,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
           number: seatNum,
           deck: 'upper',
           isBooked: true,
-          price: customMatch.fare || (fare + 50),
+          price: customMatch.fare || upperSeatPrice,
           isLadies: customMatch.gender === 'F',
           isCustomBooking: true,
           passenger: {
@@ -377,7 +391,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
             boardingTime: scheduleConfig.departureTime || '21:30',
             status: 'confirmed',
             otp: customMatch.otp || '5521',
-            farePaid: customMatch.fare || (fare + 50),
+            farePaid: customMatch.fare || upperSeatPrice,
           }
         });
       } else if (isBooked) {
@@ -388,7 +402,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
           number: seatNum,
           deck: 'upper',
           isBooked: true,
-          price: fare + 50,
+          price: upperSeatPrice,
           isLadies: p.gender === 'F',
           passenger: {
             ...p,
@@ -398,7 +412,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
             boardingTime: scheduleConfig.departureTime || '21:30',
             status: isBoarded ? 'boarded' : 'confirmed',
             otp: String(1000 + (seatSeed % 9000)),
-            farePaid: fare + 50,
+            farePaid: upperSeatPrice,
           }
         });
       } else {
@@ -406,7 +420,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
           number: seatNum,
           deck: 'upper',
           isBooked: false,
-          price: fare + 50,
+          price: upperSeatPrice,
           isLadies: false,
           passenger: null,
         });
@@ -583,9 +597,22 @@ const BusManagementScreen = () => {
   // Format: { [`${busId}_${dateStr}`]: { direction: 'outbound'|'return', corridorId: 'c1', isRestDay: false, departureTime: '21:30' } }
   const [scheduleOverrides, setScheduleOverrides] = useState({});
 
-  // Offline / Walk-in Counter Bookings State
-  // Format: { [`${busId}_${dateStr}`]: [ { number: 'L6', name: 'Vikram', phone: '987...', fare: 899 } ] }
-  const [customCounterBookings, setCustomCounterBookings] = useState({});
+  // Offline / Walk-in Counter Bookings State (persisted across reloads)
+  // Format: { [`${busId}_${dateStr}`]: [ { number: 'L6', name: 'Vikram', phone: '987...', fare: 10 } ] }
+  const [customCounterBookings, setCustomCounterBookings] = useState(() => {
+    try {
+      const saved = localStorage.getItem(COUNTER_BOOKINGS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COUNTER_BOOKINGS_STORAGE_KEY, JSON.stringify(customCounterBookings));
+    } catch {}
+  }, [customCounterBookings]);
 
   // Quick Counter Booking Form in modal
   const [counterBookingSeat, setCounterBookingSeat] = useState(null);
@@ -670,8 +697,10 @@ const BusManagementScreen = () => {
   const handleOpenLayoutEditor = (bus) => {
     const presetId = inferPresetIdFromBusType(bus.busType, bus.layoutPreset);
     const presetMeta = getLayoutPresetById(presetId);
-    const baseLower = Number(bus.lowerFare || bus.fare || presetMeta.lowerFareDefault);
-    const baseUpper = Number(bus.upperFare || Math.max(200, baseLower - 100));
+    const baseLower = Number(bus.lowerFare || bus.fare) > 0 ? Number(bus.lowerFare || bus.fare) : presetMeta.lowerFareDefault;
+    const baseUpper = Number(bus.upperFare) > 0
+      ? Number(bus.upperFare)
+      : Math.max(1, baseLower > 150 ? baseLower - 100 : baseLower);
     const existing = Array.isArray(bus.seatConfiguration) && bus.seatConfiguration.length > 0
       ? bus.seatConfiguration
       : buildSeatConfigFromPreset({
@@ -694,24 +723,38 @@ const BusManagementScreen = () => {
 
   const handleSaveEditedLayout = () => {
     if (!editingLayoutBus) return;
+    const nextLower = Number(layoutDraft.lowerFare || layoutDraft.fare) > 0
+      ? Number(layoutDraft.lowerFare || layoutDraft.fare)
+      : 50;
+    const nextUpper = Number(layoutDraft.upperFare) > 0
+      ? Number(layoutDraft.upperFare)
+      : nextLower;
+    const nextSeats = Array.isArray(layoutDraft.seatConfiguration) ? layoutDraft.seatConfiguration : [];
+    const patch = {
+      layoutPreset: layoutDraft.layoutPreset,
+      busType: layoutDraft.busType,
+      totalSeats: nextSeats.length || layoutDraft.totalSeats,
+      fare: nextLower,
+      lowerFare: nextLower,
+      upperFare: nextUpper,
+      seatConfiguration: nextSeats,
+    };
+
+    const updated = upsertOwnerBusPricing(editingLayoutBus, { ...patch, syncLinkedRoutes: true });
     setBuses((prev) =>
-      prev.map((b) =>
-        String(b._id) === String(editingLayoutBus._id)
-          ? {
-              ...b,
-              layoutPreset: layoutDraft.layoutPreset,
-              busType: layoutDraft.busType,
-              totalSeats: layoutDraft.seatConfiguration.length || layoutDraft.totalSeats,
-              fare: layoutDraft.lowerFare || layoutDraft.fare,
-              lowerFare: layoutDraft.lowerFare,
-              upperFare: layoutDraft.upperFare,
-              seatConfiguration: layoutDraft.seatConfiguration,
-            }
-          : b
-      )
+      prev.map((b) => {
+        if (String(b._id) !== String(editingLayoutBus._id)) return b;
+        const match = updated.find((u) => String(u._id) === String(b._id));
+        return match || { ...b, ...patch };
+      })
     );
+
+    if (/^[0-9a-fA-F]{24}$/.test(String(editingLayoutBus._id || ''))) {
+      api.put(`/bus-owner/buses/${editingLayoutBus._id}`, patch).catch(() => {});
+    }
+
     setEditingLayoutBus(null);
-    triggerBusToast('✅ Custom bus layout & seat prices saved!');
+    triggerBusToast('✅ Custom bus layout & seat prices saved & synced!');
   };
 
   const handleDecideEmergencyAuthority = async (reqItem, decision) => {
@@ -873,11 +916,13 @@ const BusManagementScreen = () => {
     if (!counterBookingSeat || !counterName.trim() || !counterPhone.trim()) return;
 
     const key = `${inspectingBus._id}_${inspectModalDate}`;
+    const parsedFare = Number(counterFare);
+    const finalFare = Number.isFinite(parsedFare) && parsedFare >= 1 ? parsedFare : (Number(counterBookingSeat.price) >= 1 ? Number(counterBookingSeat.price) : 50);
     const newEntry = {
       number: counterBookingSeat.number,
       name: counterName.trim(),
       phone: counterPhone.trim(),
-      fare: Number(counterFare) || counterBookingSeat.price || 899,
+      fare: finalFare,
       gender: 'M',
       age: 32,
       pnr: `NB-CNT-${counterBookingSeat.number}`,
@@ -889,7 +934,7 @@ const BusManagementScreen = () => {
       [key]: [...(prev[key] || []), newEntry]
     }));
 
-    setCounterSuccess(`Berth ${counterBookingSeat.number} reserved for ${counterName}!`);
+    setCounterSuccess(`Berth ${counterBookingSeat.number} reserved at ₹${finalFare} for ${counterName}!`);
     setTimeout(() => {
       setCounterBookingSeat(null);
       setCounterName('');
@@ -2210,6 +2255,7 @@ const BusManagementScreen = () => {
                             </label>
                             <input
                               type="number"
+                              min="1"
                               required
                               value={counterFare}
                               onChange={(e) => setCounterFare(e.target.value)}
@@ -2559,7 +2605,7 @@ const BusManagementScreen = () => {
               const chassisVal = newBus.chassisNumber.trim().toUpperCase() || regNumberVal;
               const from = newBus.routeFrom.trim() || newBus.homeDepotCity || 'Katni';
               const to = newBus.routeTo.trim() || 'Jabalpur';
-              const fare = Number(newBus.lowerFare || newBus.fare) || 800;
+              const fare = Math.max(1, Number(newBus.lowerFare || newBus.fare) || 800);
               const depTime = newBus.departureTime || '21:30';
               const arrTime = newBus.arrivalTime || '06:00';
               const pickupPoints = newBus.pickupPointsText
@@ -2584,7 +2630,7 @@ const BusManagementScreen = () => {
                       layoutPreset: newBus.layoutPreset,
                       totalSeats: newBus.totalSeats,
                       lowerFare: fare,
-                      upperFare: Number(newBus.upperFare) || Math.max(200, fare - 100),
+                      upperFare: Number(newBus.upperFare) > 0 ? Number(newBus.upperFare) : Math.max(1, fare > 150 ? fare - 100 : fare),
                     });
 
               const created = {
@@ -2610,7 +2656,7 @@ const BusManagementScreen = () => {
                 totalSeats: seatCfg.length || Math.max(10, Math.min(80, Number(newBus.totalSeats) || 40)),
                 fare,
                 lowerFare: fare,
-                upperFare: Number(newBus.upperFare) || Math.max(200, fare - 100),
+                upperFare: Number(newBus.upperFare) > 0 ? Number(newBus.upperFare) : Math.max(1, fare > 150 ? fare - 100 : fare),
                 seatConfiguration: seatCfg,
                 crewRoster: {
                   captainName: newBus.captainName.trim(),
@@ -3070,8 +3116,24 @@ const BusManagementScreen = () => {
                   </label>
                   <input
                     type="number"
+                    min="1"
                     value={newBus.fare}
-                    onChange={(e) => setNewBus({ ...newBus, fare: e.target.value })}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const num = Math.max(1, Number(val) || 1);
+                      setNewBus((prev) => ({
+                        ...prev,
+                        fare: val,
+                        ...(Number(val) >= 1
+                          ? {
+                              lowerFare: num,
+                              seatConfiguration: (prev.seatConfiguration || []).map((s) =>
+                                s.deck !== 'upper' ? { ...s, price: num } : s
+                              ),
+                            }
+                          : {}),
+                      }));
+                    }}
                     style={{
                       width: '100%',
                       padding: '10px 8px',

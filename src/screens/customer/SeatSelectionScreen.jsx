@@ -5,6 +5,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import { selectSeats } from '../../store/slices/bookingSlice';
 import { getBusDetails } from '../../services/journeyService';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
+import {
+  findMatchingOwnerBus,
+  loadCachedSelectedBus,
+  loadFleetRoutes,
+  cacheSelectedBus,
+} from '../../utils/fleetSyncStore';
 import { 
   ArrowLeft, 
   Compass, 
@@ -22,14 +28,60 @@ const SeatSelectionScreen = () => {
   const from = searchParams.get('from') || 'Bhopal';
   const to = searchParams.get('to') || 'Indore';
   const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+
+  const reduxSelectedBus = useSelector((state) => state.journey.selectedBus);
+  const [liveBusData, setLiveBusData] = useState(null);
+
+  const selectedBus = React.useMemo(() => {
+    const base = reduxSelectedBus || loadCachedSelectedBus(busId) || {
+      _id: busId,
+      operatorName: 'Night Bus Royal Star',
+      busType: 'AC Sleeper 2+1',
+      fare: 899,
+    };
+    const localMatch = findMatchingOwnerBus({ busId, ...base });
+    const routeMatch = loadFleetRoutes().find(
+      (r) => (base.routeId && String(r._id) === String(base.routeId)) || (busId && String(r._id) === String(busId))
+    );
+    const merged = { ...base, ...(liveBusData || {}), ...(localMatch || {}) };
+    if (localMatch) {
+      const localTs = Date.parse(localMatch.updatedAt || '') || 0;
+      const routeTs = Date.parse(routeMatch?.updatedAt || '') || 0;
+      if (routeMatch && routeTs > localTs && Number(routeMatch.baseFare) > 0) {
+        const rf = Number(routeMatch.baseFare);
+        merged.fare = rf;
+        merged.lowerFare = rf;
+        merged.upperFare = rf;
+        if (Array.isArray(merged.seatConfiguration)) {
+          merged.seatConfiguration = merged.seatConfiguration.map((s) => ({ ...s, price: rf }));
+        }
+      } else if (Number(localMatch.lowerFare ?? localMatch.fare) > 0) {
+        merged.fare = Number(localMatch.lowerFare ?? localMatch.fare);
+      }
+    } else if (routeMatch && Number(routeMatch.baseFare) > 0) {
+      const rf = Number(routeMatch.baseFare);
+      merged.fare = rf;
+      merged.lowerFare = rf;
+      merged.upperFare = rf;
+    }
+    return merged;
+  }, [busId, reduxSelectedBus, liveBusData]);
+
+  useEffect(() => {
+    if (!busId || !/^[0-9a-fA-F]{24}$/.test(String(busId))) return;
+    getBusDetails(busId)
+      .then((res) => {
+        const remoteBus = res?.bus || res?.data?.bus;
+        if (remoteBus) {
+          setLiveBusData(remoteBus);
+          cacheSelectedBus(busId, remoteBus);
+        }
+      })
+      .catch(() => {});
+  }, [busId]);
+
   const pickupPoint = searchParams.get('pickup') || selectedBus?.pickupPoint || '';
   const dropPoint = searchParams.get('drop') || selectedBus?.dropPoint || '';
-
-  const selectedBus = useSelector((state) => state.journey.selectedBus) || {
-    operatorName: 'Night Bus Royal Star',
-    busType: 'AC Sleeper 2+1',
-    fare: 899,
-  };
 
   const [activeDeck, setActiveDeck] = useState('lower');
   const [selectedSeatList, setSelectedSeatList] = useState([]);
@@ -40,7 +92,9 @@ const SeatSelectionScreen = () => {
 
   const builtCoach = buildCoachSeats({
     totalSeats: Number(selectedBus.totalSeats) || 40,
-    baseFare: Number(selectedBus.fare) || 899,
+    baseFare: Number(selectedBus.fare) > 0 ? Number(selectedBus.fare) : 899,
+    lowerFare: Number(selectedBus.lowerFare) > 0 ? Number(selectedBus.lowerFare) : null,
+    upperFare: Number(selectedBus.upperFare) > 0 ? Number(selectedBus.upperFare) : null,
     busType: selectedBus.busType || 'Multi-Axle Volvo Sleeper 2+1',
     layoutPreset: selectedBus.layoutPreset || '',
     seatConfiguration: selectedBus.seatConfiguration || null,

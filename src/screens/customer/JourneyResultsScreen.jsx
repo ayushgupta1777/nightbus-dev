@@ -6,6 +6,12 @@ import { setSelectedBus } from '../../store/slices/journeySlice';
 import { searchJourneys } from '../../services/journeyService';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import { getBusDepartureInfo } from '../../utils/tripLifecycle';
+import {
+  buildOwnerConfiguredJourneys,
+  findMatchingOwnerBus,
+  cacheSelectedBus,
+  loadFleetRoutes,
+} from '../../utils/fleetSyncStore';
 import { 
   ArrowLeft, 
   Bus, 
@@ -217,22 +223,103 @@ const JourneyResultsScreen = () => {
     loadJourneys();
   }, [from, to, date]);
 
+  const applyOwnerOverridesToJourney = (journey, ownerRoutes = []) => {
+    const primaryLeg = (journey.legs && journey.legs[0]) || {};
+    const matchedBus = findMatchingOwnerBus({
+      busId: journey.busId || primaryLeg.busId,
+      busNumber: primaryLeg.busNumber || journey.operator?.regNumber,
+      busName: primaryLeg.busName || journey.operator?.name,
+    });
+    const matchedRoute = ownerRoutes.find(
+      (r) =>
+        (journey.routeId && String(r._id) === String(journey.routeId)) ||
+        (primaryLeg.routeId && String(r._id) === String(primaryLeg.routeId))
+    );
+
+    const routeBaseFare = Number(matchedRoute?.baseFare);
+    const busFare = Number(matchedBus?.lowerFare ?? matchedBus?.fare);
+    const routeTs = Date.parse(matchedRoute?.updatedAt || '') || 0;
+    const busTs = Date.parse(matchedBus?.updatedAt || '') || 0;
+
+    let resolvedFare = Number(primaryLeg.totalPrice || journey.totalPrice) || 899;
+    if (Number.isFinite(routeBaseFare) && routeBaseFare > 0 && routeTs >= busTs) {
+      resolvedFare = routeBaseFare;
+    } else if (Number.isFinite(busFare) && busFare > 0) {
+      resolvedFare = busFare;
+    } else if (Number.isFinite(routeBaseFare) && routeBaseFare > 0) {
+      resolvedFare = routeBaseFare;
+    }
+
+    let seatConfig =
+      (Array.isArray(matchedBus?.seatConfiguration) && matchedBus.seatConfiguration.length > 0
+        ? matchedBus.seatConfiguration
+        : primaryLeg.seatConfiguration || journey.seatConfiguration) || null;
+
+    if (seatConfig && Number.isFinite(routeBaseFare) && routeBaseFare > 0 && routeTs > busTs) {
+      seatConfig = seatConfig.map((s) => ({ ...s, price: routeBaseFare }));
+    }
+
+    return {
+      ...journey,
+      busId: matchedBus?._id || journey.busId || primaryLeg.busId,
+      routeId: matchedRoute?._id || journey.routeId || primaryLeg.routeId,
+      totalPrice: resolvedFare,
+      totalSeats: Number(matchedBus?.totalSeats || journey.totalSeats || primaryLeg.totalSeats) || 40,
+      layoutPreset: matchedBus?.layoutPreset || journey.layoutPreset || primaryLeg.layoutPreset || '',
+      lowerFare: Number(matchedBus?.lowerFare) > 0 && busTs > routeTs ? Number(matchedBus.lowerFare) : resolvedFare,
+      upperFare: Number(matchedBus?.upperFare) > 0 && busTs > routeTs ? Number(matchedBus.upperFare) : resolvedFare,
+      seatConfiguration: seatConfig,
+      legs: (journey.legs || []).map((l, idx) =>
+        idx === 0
+          ? {
+              ...l,
+              busId: matchedBus?._id || l.busId,
+              totalPrice: resolvedFare,
+              pricePerPerson: resolvedFare,
+              seatConfiguration: seatConfig,
+              layoutPreset: matchedBus?.layoutPreset || l.layoutPreset || '',
+              totalSeats: Number(matchedBus?.totalSeats || l.totalSeats) || 40,
+            }
+          : l
+      ),
+    };
+  };
+
   const loadJourneys = async () => {
     setLoading(true);
+    const ownerRoutes = loadFleetRoutes();
+    const ownerConfigured = buildOwnerConfiguredJourneys(from, to);
+
     try {
       const response = await searchJourneys({ from, to, date, passengers: 1 });
       if (response && response.success && response.journeys && response.journeys.length > 0) {
-        const enriched = response.journeys.map((j, i) => enrichWithOperatorDetails(j, i, from, to));
-        setJourneys(enriched);
+        const mergedServer = response.journeys.map((j, i) =>
+          enrichWithOperatorDetails(applyOwnerOverridesToJourney(j, ownerRoutes), i, from, to)
+        );
+        const serverRouteIds = new Set(
+          mergedServer.map((j) => String(j.routeId || j.legs?.[0]?.routeId || '')).filter(Boolean)
+        );
+        const extraOwner = ownerConfigured
+          .filter((oc) => !serverRouteIds.has(String(oc.routeId || oc._id)))
+          .map((j, i) => enrichWithOperatorDetails(j, i, from, to));
+        setJourneys([...extraOwner, ...mergedServer]);
         setLoading(false);
         return;
       }
-      throw new Error('Fallback to realistic corridor buses');
+      throw new Error('Fallback to local & corridor buses');
     } catch {
+      if (ownerConfigured.length > 0) {
+        const enrichedOwner = ownerConfigured.map((j, i) => enrichWithOperatorDetails(j, i, from, to));
+        setJourneys(enrichedOwner);
+        setLoading(false);
+        return;
+      }
+
       // High-fidelity central India corridor departures
       const fallbackList = [
         {
           _id: 'j_1',
+          busId: 'b1',
           type: 'direct',
           autoConfirm: true,
           availability: 18,
@@ -240,6 +327,7 @@ const JourneyResultsScreen = () => {
           totalDuration: '8h 15m',
           legs: [
             {
+              busId: 'b1',
               busName: 'Night Bus Royal Star',
               busType: 'AC Sleeper (2+1)',
               busNumber: 'MP-04-NB-1122',
@@ -254,6 +342,7 @@ const JourneyResultsScreen = () => {
         },
         {
           _id: 'j_2',
+          busId: 'b2',
           type: 'direct',
           autoConfirm: true,
           availability: 12,
@@ -261,6 +350,7 @@ const JourneyResultsScreen = () => {
           totalDuration: '7h 45m',
           legs: [
             {
+              busId: 'b2',
               busName: 'Night Bus Volvo Multi-Axle',
               busType: 'Premium Volvo AC Sleeper',
               busNumber: 'MP-09-NB-5544',
@@ -275,6 +365,7 @@ const JourneyResultsScreen = () => {
         },
         {
           _id: 'j_3',
+          busId: 'b3',
           type: 'connecting',
           autoConfirm: false,
           availability: 8,
@@ -282,6 +373,7 @@ const JourneyResultsScreen = () => {
           totalDuration: '10h 30m',
           legs: [
             {
+              busId: 'b3',
               busName: 'Night Bus Connect Leg 1',
               busType: 'AC Sleeper',
               busNumber: 'MP-20-NB-7788',
@@ -307,7 +399,9 @@ const JourneyResultsScreen = () => {
         },
       ];
 
-      const enriched = fallbackList.map((j, i) => enrichWithOperatorDetails(j, i, from, to));
+      const enriched = fallbackList.map((j, i) =>
+        enrichWithOperatorDetails(applyOwnerOverridesToJourney(j, ownerRoutes), i, from, to)
+      );
       setJourneys(enriched);
     } finally {
       setLoading(false);
@@ -327,20 +421,33 @@ const JourneyResultsScreen = () => {
       return;
     }
     const ownerPolicy = getPolicyForEntity(journey, false);
+    const resolvedBusId = journey.busId || primaryLeg.busId || journey._id || 'trip';
+    const resolvedFare = Number(primaryLeg.totalPrice || journey.totalPrice) || 899;
     const busPayload = {
       ...journey,
+      _id: resolvedBusId,
+      busId: resolvedBusId,
+      routeId: journey.routeId || primaryLeg.routeId,
       operatorName: journey.operator?.name || primaryLeg.busName || 'Night Bus Royal Star',
       busType: journey.operator?.coachModel || primaryLeg.busType || 'AC Sleeper 2+1',
       busNumber: journey.operator?.regNumber || primaryLeg.busNumber || 'MP-04-NB-1122',
-      fare: primaryLeg.totalPrice || journey.totalPrice || 899,
+      fare: resolvedFare,
+      lowerFare: journey.lowerFare ?? primaryLeg.lowerFare ?? resolvedFare,
+      upperFare: journey.upperFare ?? primaryLeg.upperFare ?? resolvedFare,
+      totalSeats: Number(journey.totalSeats || primaryLeg.totalSeats) || 40,
+      layoutPreset: journey.layoutPreset || primaryLeg.layoutPreset || '',
+      seatConfiguration: journey.seatConfiguration || primaryLeg.seatConfiguration || null,
+      departureTime: primaryLeg.departureTime || journey.departureTime || '21:30',
+      arrivalTime: primaryLeg.arrivalTime || journey.arrivalTime || '06:00',
       ownerDetails: journey.operator,
-      cancellationPolicyId: ownerPolicy.id,
+      cancellationPolicyId: journey.cancellationPolicyId || ownerPolicy.id,
       cancellationPolicy: ownerPolicy,
       pickupPoint,
       dropPoint,
     };
+    cacheSelectedBus(resolvedBusId, busPayload);
     dispatch(setSelectedBus(busPayload));
-    navigate(`/seat-selection/${journey._id || 'trip'}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&pickup=${encodeURIComponent(pickupPoint)}&drop=${encodeURIComponent(dropPoint)}`);
+    navigate(`/seat-selection/${resolvedBusId}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${date}&pickup=${encodeURIComponent(pickupPoint)}&drop=${encodeURIComponent(dropPoint)}`);
   };
 
   const openDetailsModal = (journey, initialTab = 'owner') => {
