@@ -204,16 +204,26 @@ const bookingSlice = createSlice({
     },
     setBookings: (state, action) => {
       const incoming = Array.isArray(action.payload) ? action.payload : [];
-      // Fresh backend records MUST come before cached state so status updates (e.g. approved/cancelled/refunded) take effect
-      const localOnly = state.bookings.filter((b) => !/^[0-9a-fA-F]{24}$/.test(String(b?._id || '')));
-      state.bookings = dedupeBookings([...incoming, ...localOnly]);
+      const nowMs = Date.now();
+      // Preserve non-Mongo local bookings AND recently created bookings (<10 min) in case backend read lags behind write
+      const localOrRecent = state.bookings.filter((b) => {
+        if (!/^[0-9a-fA-F]{24}$/.test(String(b?._id || ''))) return true;
+        const createdMs = Date.parse(b?.createdAt || '') || 0;
+        return createdMs > 0 && nowMs - createdMs < 10 * 60 * 1000;
+      });
+      state.bookings = dedupeBookings([...incoming, ...localOrRecent]);
       saveStoredList(BUS_BOOKINGS_STORAGE_KEY, state.bookings);
     },
     setYatraBookings: (state, action) => {
       const incoming = Array.isArray(action.payload) ? action.payload : [];
-      // Fresh backend records MUST come before cached state so owner approvals / refunds reflect immediately
-      const localOnly = state.yatraBookings.filter((y) => !/^[0-9a-fA-F]{24}$/.test(String(y?._id || '')));
-      state.yatraBookings = dedupeBookings([...incoming, ...localOnly]);
+      const nowMs = Date.now();
+      // Preserve non-Mongo local yatra bookings AND recently created bookings (<10 min)
+      const localOrRecent = state.yatraBookings.filter((y) => {
+        if (!/^[0-9a-fA-F]{24}$/.test(String(y?._id || ''))) return true;
+        const createdMs = Date.parse(y?.createdAt || '') || 0;
+        return createdMs > 0 && nowMs - createdMs < 10 * 60 * 1000;
+      });
+      state.yatraBookings = dedupeBookings([...incoming, ...localOrRecent]);
       saveStoredList(YATRA_BOOKINGS_STORAGE_KEY, state.yatraBookings);
     },
     cancelLocalBusBooking: (state, action) => {

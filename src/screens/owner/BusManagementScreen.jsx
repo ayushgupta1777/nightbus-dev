@@ -25,6 +25,7 @@ import {
 import {
   COUNTER_BOOKINGS_STORAGE_KEY,
   upsertOwnerBusPricing,
+  getLocalBookedSeatsForBus,
 } from '../../utils/fleetSyncStore';
 import { 
   Bus, 
@@ -285,6 +286,10 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
     occupancyTarget = Math.max(0.25, 0.65 - (daysAhead * 0.12) + ((seed % 8) / 100));
   }
 
+  // Merge real customer bookings stored locally for this bus & date with walk-in counter bookings
+  const localCustomerSeats = getLocalBookedSeatsForBus(bus, dateStr);
+  const effectiveCustomBookings = [...localCustomerSeats, ...customBookings];
+
   const bookedCount = Math.min(totalSeats, Math.max(8, Math.round(totalSeats * occupancyTarget)));
 
   const isSleeper = (bus.busType || '').includes('Sleeper');
@@ -303,7 +308,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
     const seatNum = isSleeper ? `L${i}` : `S${i}`;
     const mappedPrice = customSeatPriceMap.get(seatNum);
     const seatPrice = Number.isFinite(mappedPrice) && mappedPrice > 0 ? mappedPrice : fare;
-    const customMatch = customBookings.find(c => c.number === seatNum);
+    const customMatch = effectiveCustomBookings.find(c => c.number === seatNum);
     const seatSeed = pseudoHash(`${bus._id}_${dateStr}_${direction}_${seatNum}`);
     const isBooked = customMatch ? true : ((seatSeed % totalSeats) < bookedCount);
 
@@ -368,7 +373,7 @@ const getBusBookingsForDate = (bus, dateStr, scheduleConfig = {}, customBookings
       const seatNum = `U${i}`;
       const mappedUpper = customSeatPriceMap.get(seatNum);
       const upperSeatPrice = Number.isFinite(mappedUpper) && mappedUpper > 0 ? mappedUpper : upperDefaultFare;
-      const customMatch = customBookings.find(c => c.number === seatNum);
+      const customMatch = effectiveCustomBookings.find(c => c.number === seatNum);
       const seatSeed = pseudoHash(`${bus._id}_${dateStr}_${direction}_${seatNum}`);
       const isBooked = customMatch ? true : ((seatSeed % totalSeats) < bookedCount);
 

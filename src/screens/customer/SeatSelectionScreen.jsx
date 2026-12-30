@@ -3,13 +3,14 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectSeats } from '../../store/slices/bookingSlice';
-import { getBusDetails } from '../../services/journeyService';
+import { getBusDetails, getBookedSeats } from '../../services/journeyService';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import {
   findMatchingOwnerBus,
   loadCachedSelectedBus,
   loadFleetRoutes,
   cacheSelectedBus,
+  getLocalBookedSeatsForBus,
 } from '../../utils/fleetSyncStore';
 import { 
   ArrowLeft, 
@@ -85,10 +86,29 @@ const SeatSelectionScreen = () => {
 
   const [activeDeck, setActiveDeck] = useState('lower');
   const [selectedSeatList, setSelectedSeatList] = useState([]);
-  const [bookedSeatNumbers] = useState([
+  const [remoteBookedSeats, setRemoteBookedSeats] = useState([]);
+  const baseDemoBooked = [
     'L2', 'L5', 'L8', 'L11', 'L14', 'L17',
     'U1', 'U4', 'U7', 'U10', 'U15', 'U19',
-  ]);
+  ];
+  const localBookedSeats = getLocalBookedSeatsForBus(selectedBus, date).map((s) => s.number);
+  const bookedSeatNumbers = Array.from(new Set([...baseDemoBooked, ...localBookedSeats, ...remoteBookedSeats]));
+
+  useEffect(() => {
+    const rId = selectedBus?.routeId;
+    const bId = selectedBus?.busId || selectedBus?._id;
+    if (!/^[0-9a-fA-F]{24}$/.test(String(rId || '')) || !/^[0-9a-fA-F]{24}$/.test(String(bId || ''))) return;
+    getBookedSeats({ routeId: rId, busId: bId, travelDate: date })
+      .then((res) => {
+        const list = Array.isArray(res?.seatLabels) && res.seatLabels.length > 0
+          ? res.seatLabels
+          : (Array.isArray(res?.bookedSeats) ? res.bookedSeats : []);
+        if (list.length > 0) {
+          setRemoteBookedSeats(list.map(String));
+        }
+      })
+      .catch(() => {});
+  }, [selectedBus?.routeId, selectedBus?.busId, selectedBus?._id, date]);
 
   const builtCoach = buildCoachSeats({
     totalSeats: Number(selectedBus.totalSeats) || 40,

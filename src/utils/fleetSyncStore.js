@@ -6,6 +6,172 @@ export const FLEET_ROUTES_STORAGE_KEY = 'nightbus_fleet_routes';
 export const OWNER_BUSES_STORAGE_KEY = 'nightbus_owner_buses';
 export const SELECTED_BUS_CACHE_KEY = 'nightbus_selected_bus_cache';
 export const COUNTER_BOOKINGS_STORAGE_KEY = 'nightbus_counter_bookings';
+export const LOCAL_BOOKINGS_STORAGE_KEY = 'nightbus_local_bookings';
+export const LOCAL_YATRA_BOOKINGS_STORAGE_KEY = 'nightbus_local_yatra_bookings';
+
+export const loadLocalBusBookings = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_BOOKINGS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const loadLocalYatraBookings = () => {
+  try {
+    const raw = localStorage.getItem(LOCAL_YATRA_BOOKINGS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const normalizeMatchVal = (v) => String(v || '').trim().toLowerCase();
+
+export const bookingMatchesBus = (booking = {}, busRef = {}) => {
+  const bId = String(booking.busId?._id || booking.busId || booking.bus?._id || '');
+  const refId = String(busRef._id || busRef.busId || '');
+  if (bId && refId && bId === refId) return true;
+
+  const bNum = String(booking.busNumber || booking.bus?.busNumber || '').trim().toUpperCase();
+  const refNum = String(busRef.registrationNumber || busRef.chassisNumber || busRef.busNumber || '').trim().toUpperCase();
+  if (bNum && refNum && bNum === refNum) return true;
+
+  const bName = normalizeMatchVal(booking.busName || booking.bus?.operatorName || booking.bus?.busName);
+  const refName = normalizeMatchVal(busRef.busName || busRef.operatorName);
+  if (bName && refName && (bName === refName || bName.includes(refName) || refName.includes(bName))) return true;
+
+  return false;
+};
+
+export const getLocalBookedSeatsForBus = (busRef = {}, dateStr = '') => {
+  const bookings = loadLocalBusBookings();
+  const matched = [];
+  const targetDate = String(dateStr || '').slice(0, 10);
+
+  bookings.forEach((b) => {
+    if (!b || b.isYatra || String(b.status || '').toLowerCase() === 'cancelled') return;
+    if (!bookingMatchesBus(b, busRef)) return;
+    const bDate = String(b.travelDate || b.date || '').slice(0, 10);
+    if (targetDate && bDate && bDate !== targetDate) return;
+
+    const seats = Array.isArray(b.seats) ? b.seats : [];
+    const paxList = Array.isArray(b.passengers) ? b.passengers : [];
+    const perSeatFare = seats.length > 0 && Number(b.amount || b.totalAmount) > 0
+      ? Math.round(Number(b.amount || b.totalAmount) / seats.length)
+      : Number(b.amount || b.totalAmount || 0);
+
+    seats.forEach((s, idx) => {
+      const seatNumber = typeof s === 'object' ? (s.number || s.seatNumber || s.label) : String(s);
+      if (!seatNumber) return;
+      const pax = paxList[idx] || paxList[0] || {};
+      matched.push({
+        number: seatNumber,
+        name: pax.name || 'Booked Passenger',
+        phone: b.contact?.phone || pax.phone || '—',
+        gender: String(pax.gender || 'M').toUpperCase().startsWith('F') ? 'F' : 'M',
+        age: pax.age || 28,
+        fare: Number(s?.price) > 0 ? Number(s.price) : perSeatFare,
+        pnr: b.pnr || b.bookingRef || `NB-${seatNumber}`,
+        otp: b.boardingOtp || '482915',
+        fromStop: b.from,
+        toStop: b.to,
+        isBoarded: Boolean(b.isBoarded),
+      });
+    });
+  });
+
+  return matched;
+};
+
+export const buildLocalManifestEntries = () => {
+  const busList = loadLocalBusBookings();
+  const yatraList = loadLocalYatraBookings();
+  const entries = [];
+
+  busList.forEach((b) => {
+    if (!b || String(b.status || '').toLowerCase() === 'cancelled') return;
+    if (b.isYatra) return;
+    const seats = Array.isArray(b.seats) && b.seats.length > 0
+      ? b.seats.map((s) => (typeof s === 'object' ? s.number || s.label : String(s))).join(', ')
+      : 'Seat';
+    const firstPax = Array.isArray(b.passengers) && b.passengers.length > 0 ? b.passengers[0] : {};
+    const paxNames = Array.isArray(b.passengers) && b.passengers.length > 0
+      ? b.passengers.map((p) => p.name).filter(Boolean).join(', ')
+      : (firstPax.name || 'Passenger');
+    entries.push({
+      _id: b._id || b.pnr,
+      id: String(b._id || b.pnr || `loc_bus_${entries.length}`),
+      entryType: 'bus',
+      pnr: b.pnr || b.bookingRef || `NB${String(b._id || '').slice(-6).toUpperCase()}`,
+      busId: b.busId || b.bus?._id || 'b1',
+      busName: b.busName || b.bus?.operatorName || 'Night Bus Coach',
+      busNumber: b.busNumber || b.bus?.busNumber || 'MP-04-NB-1122',
+      routeOrTourTitle: `${b.from || 'Origin'} → ${b.to || 'Destination'}`,
+      fromStop: { name: b.from || 'Origin' },
+      toStop: { name: b.to || 'Destination' },
+      seatNumber: seats,
+      passengerDetails: {
+        name: paxNames,
+        phone: b.contact?.phone || firstPax.phone || '',
+        age: firstPax.age,
+        gender: firstPax.gender,
+      },
+      status: b.isBoarded ? 'boarded' : (b.status || 'confirmed'),
+      isBoarded: Boolean(b.isBoarded),
+      isDropped: Boolean(b.isDropped),
+      boardingOtp: b.boardingOtp || null,
+      exitOtp: b.exitOtp || null,
+      travelDate: b.travelDate || b.createdAt,
+      createdAt: b.createdAt || new Date().toISOString(),
+      amount: b.amount || b.totalAmount || 0,
+    });
+  });
+
+  yatraList.forEach((y) => {
+    if (!y || String(y.status || '').toLowerCase() === 'cancelled') return;
+    const firstPax = Array.isArray(y.passengers) && y.passengers.length > 0 ? y.passengers[0] : {};
+    const paxNames = Array.isArray(y.passengers) && y.passengers.length > 0
+      ? y.passengers.map((p) => p.name).filter(Boolean).join(', ')
+      : 'Pilgrim Devotee';
+    const seatLabel = Array.isArray(y.selectedSeats) && y.selectedSeats.length > 0
+      ? y.selectedSeats.join(', ')
+      : `${y.pilgrimsCount || y.seatsBooked || 1} Berth`;
+    entries.push({
+      _id: y._id || y.pnr,
+      id: String(y._id || y.pnr || `loc_yt_${entries.length}`),
+      entryType: 'yatra',
+      packageId: y.packageId || y._id,
+      pnr: y.pnr || y.bookingRef || `YT${String(y._id || '').slice(-6).toUpperCase()}`,
+      busId: y.busId || null,
+      busName: y.busName || 'Yatra Special Coach',
+      busNumber: y.busNumber || 'YATRA-COACH',
+      routeOrTourTitle: y.title || 'Pilgrimage Yatra Tour',
+      fromStop: { name: y.departureCity || 'Origin' },
+      toStop: { name: y.destinationCity || 'Holy Shrine' },
+      seatNumber: seatLabel,
+      passengerDetails: {
+        name: paxNames,
+        phone: y.contactPhone || firstPax.phone || '',
+        age: firstPax.age,
+        gender: firstPax.gender,
+      },
+      status: y.isBoarded ? 'boarded' : (y.status || 'confirmed'),
+      isBoarded: Boolean(y.isBoarded),
+      isDropped: Boolean(y.isDropped),
+      boardingOtp: y.boardingOtp || null,
+      exitOtp: y.exitOtp || null,
+      travelDate: y.startDate || y.createdAt,
+      createdAt: y.createdAt || new Date().toISOString(),
+      amount: y.amount || y.totalAmount || 0,
+    });
+  });
+
+  return entries.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+};
 
 export const DEFAULT_SYNC_BUSES = [
   {

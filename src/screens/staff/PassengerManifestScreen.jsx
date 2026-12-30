@@ -16,14 +16,9 @@ import {
   Sparkles,
   Bus
 } from 'lucide-react';
-import {
-  getActiveTrip,
-  getPassengerManifest,
-  getUnifiedStaffManifest,
-  verifyBoarding,
-  verifyDrop
-} from '../../services/staffService';
+import { getUnifiedStaffManifest, verifyBoarding, verifyDrop, getActiveTrip, getPassengerManifest } from '../../services/staffService';
 import { verifyPilgrimBoarding, verifyPilgrimDrop } from '../../services/yatraService';
+import { buildLocalManifestEntries } from '../../utils/fleetSyncStore';
 
 const PassengerManifestScreen = () => {
   const navigate = useNavigate();
@@ -80,8 +75,19 @@ const PassengerManifestScreen = () => {
         }
       }
 
-      if (loaded.length > 0) {
-        setPassengers(loaded);
+      const localEntries = buildLocalManifestEntries();
+      const combined = [];
+      const seen = new Set();
+      [...localEntries, ...loaded].forEach((item) => {
+        if (!item) return;
+        const k = item.pnr ? `pnr:${item.pnr}` : `id:${item._id || item.id}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        combined.push(item);
+      });
+
+      if (combined.length > 0) {
+        setPassengers(combined);
         return;
       }
 

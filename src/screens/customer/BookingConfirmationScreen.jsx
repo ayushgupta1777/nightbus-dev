@@ -130,9 +130,10 @@ const BookingConfirmationScreen = () => {
     const bookingPayload = {
       pnr: pnrNumber,
       boardingOtp,
-      busId: bus._id || 'bus_demo_101',
-      busName: bus.operatorName || 'Night Bus Royal Star',
-      busNumber: bus.busNumber || 'MP-04-NB-1122',
+      busId: bus._id || bus.busId || 'b1',
+      routeId: bus?.routeId?._id || bus?.routeId || details?.routeId || null,
+      busName: bus.operatorName || bus.busName || 'Night Bus Royal Star',
+      busNumber: bus.busNumber || bus.regNumber || bus.chassisNumber || 'MP-04-NB-1122',
       from,
       to,
       pickupPoint: pickupPoint || `${from} Main Bus Stand`,
@@ -150,6 +151,8 @@ const BookingConfirmationScreen = () => {
       razorpayOrderId: razorpayResponse?.razorpay_order_id,
       cancellationPolicyId: activePolicy.id,
       cancellationPolicy: activePolicy,
+      isYatra: false,
+      isBoarded: false,
       status: 'confirmed',
       createdAt: new Date().toISOString(),
     };

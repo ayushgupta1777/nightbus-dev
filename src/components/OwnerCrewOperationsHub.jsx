@@ -35,6 +35,7 @@ import {
   DEFAULT_SYNC_BUSES,
   loadOwnerBusesStore,
   upsertOwnerBusPricing,
+  buildLocalManifestEntries,
 } from '../utils/fleetSyncStore';
 import { api } from '../services/api';
 
@@ -140,8 +141,48 @@ const OwnerCrewOperationsHub = () => {
     setTimeout(() => setToast(''), 4000);
   };
 
+  const mergeWithLocalManifest = (remoteManifest = [], crewList = [], busList = []) => {
+    const localEntries = buildLocalManifestEntries();
+    const seen = new Set();
+    const combined = [];
+    [...localEntries, ...(Array.isArray(remoteManifest) ? remoteManifest : [])].forEach((item) => {
+      if (!item) return;
+      const key = item.pnr ? `pnr:${item.pnr}` : `id:${item._id || item.id}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      combined.push(item);
+    });
+    return {
+      manifest: combined,
+      summary: {
+        totalCrew: crewList.length,
+        activeCrew: crewList.filter((c) => c.isActive !== false && c.assignedBus).length,
+        totalPassengers: combined.length,
+        boardedCount: combined.filter((m) => m.isBoarded).length,
+        pendingBoardingCount: combined.filter((m) => !m.isBoarded).length,
+        droppedCount: combined.filter((m) => m.isDropped).length,
+        yatraCount: combined.filter((m) => m.entryType === 'yatra').length,
+        busCount: combined.filter((m) => m.entryType === 'bus').length,
+        busTotal: busList.length,
+      },
+    };
+  };
+
   const loadOperations = async () => {
-    if (!hasLiveBackendToken()) return;
+    const localBuses = loadOwnerBusesStore();
+    const fallbackBuses = localBuses.length > 0 ? localBuses : FALLBACK_CREW_OPS.buses;
+
+    if (!hasLiveBackendToken()) {
+      const merged = mergeWithLocalManifest([], FALLBACK_CREW_OPS.crew, fallbackBuses);
+      setOpsData((prev) => ({
+        ...prev,
+        buses: fallbackBuses,
+        manifest: merged.manifest,
+        summary: { ...prev.summary, ...merged.summary },
+      }));
+      return;
+    }
+
     setLoading(true);
     try {
       const [opsRes, busesRes] = await Promise.all([
@@ -151,14 +192,24 @@ const OwnerCrewOperationsHub = () => {
       if (opsRes?.success && opsRes?.data) {
         const fetchedBuses = opsRes.data.buses?.length
           ? opsRes.data.buses
-          : (busesRes?.data?.buses || busesRes?.buses || []);
+          : (busesRes?.data?.buses || busesRes?.buses || fallbackBuses);
+        const crewList = opsRes.data.crew || [];
+        const merged = mergeWithLocalManifest(opsRes.data.manifest || [], crewList, fetchedBuses);
         setOpsData({
-          crew: opsRes.data.crew || [],
+          crew: crewList,
           buses: fetchedBuses,
           assignments: opsRes.data.assignments || [],
-          manifest: opsRes.data.manifest || [],
-          summary: opsRes.data.summary || FALLBACK_CREW_OPS.summary,
+          manifest: merged.manifest,
+          summary: { ...(opsRes.data.summary || FALLBACK_CREW_OPS.summary), ...merged.summary },
         });
+      } else {
+        const merged = mergeWithLocalManifest([], FALLBACK_CREW_OPS.crew, fallbackBuses);
+        setOpsData((prev) => ({
+          ...prev,
+          buses: fallbackBuses,
+          manifest: merged.manifest,
+          summary: { ...prev.summary, ...merged.summary },
+        }));
       }
     } catch (err) {
       console.warn('Staff operations load note:', err?.message);

@@ -454,9 +454,15 @@ const OwnerDashboardScreen = () => {
     return Object.values(map);
   }, [allCompanyBuses, adminSearch, fleetFilter]);
 
-  const localTripRevenue = reduxBookings
-    .filter((b) => b && !b.isYatra && b.status !== 'cancelled')
-    .reduce((sum, b) => sum + Number(b.amount || b.totalAmount || 0), 0);
+  const localTripBookings = reduxBookings.filter((b) => b && !b.isYatra && b.status !== 'cancelled');
+  const localTripRevenue = localTripBookings.reduce(
+    (sum, b) => sum + Number(b.amount || b.totalAmount || 0),
+    0
+  );
+  const localBerthsCount = localTripBookings.reduce(
+    (sum, b) => sum + (Array.isArray(b.seats) && b.seats.length > 0 ? b.seats.length : 1),
+    0
+  );
 
   const [stats, setStats] = useState({
     todayEarnings: 42800,
@@ -2026,7 +2032,7 @@ const OwnerDashboardScreen = () => {
               {stats.occupancyRate}
             </div>
             <div style={{ fontSize: '10px', color: '#ea580c', fontWeight: 800, marginTop: '2px' }}>
-              {stats.todayBookings} {t('owner.berthsReserved', 'Berths Reserved')}
+              {stats.todayBookings + localBerthsCount} {t('owner.berthsReserved', 'Berths Reserved')}
             </div>
           </div>
         </div>
