@@ -589,3 +589,12 @@ L1...
 - **Files Modified**: `src/screens/owner/OwnerDashboardScreen.jsx`
 - **Status**: Verified & Erased from Live Database Queue
 ---
+
+### [MEDIUM] Ticket `6b315972e892c1fa6ac91a52` (Reopened Follow-Up) - Seater/Sleeper Layout Controls & Optional Bus Crew Registration
+- **Timestamp**: 2026-12-30 07:40:00 UTC
+- **Route & Screen**: `/owner/buses` (`BusManagementScreen`) & `/owner/yatra` (`OwnerYatraScreen`)
+- **Files Modified**: `nightbus-engine/controllers/busOwnerController.js` (`2804232`), `web/src/utils/coachLayoutBuilder.js`, `web/src/components/BusLayoutPricePainter.jsx`, `web/src/screens/owner/BusManagementScreen.jsx` (`c936a05`)
+- **AI Resolution**: Removed backend compulsory Captain/Conductor rejection in `createBus` and whitelisted `crewRoster` in `updateBus`; added `👥 Assign / Edit Crew` modal on bus cards pulling verified fleet staff from `/bus-owner/staff-operations`; upgraded `BusLayoutPricePainter` with inline SVG Chair & Pillow Sleeper buttons, non-destructive seat-type painting (preserving ₹ fares), 1-tap `All Deck -> Seater/Sleeper` + `10L+10R (20) Seater + Sleeper` (`52` total: `20` seaters / `32` sleepers).
+- **Verification**: `node -c`, `coachLayoutBuilder` 52-seat unit check, `oxlint` (`0` errors), `vite build`, and live `gh-pages` deploy (`https://ayushgupta1777.github.io/nightbus-dev/`).
+- **Status**: Resolved via `PATCH /api/qa-feedback/6b315972e892c1fa6ac91a52` (`sendEmail: true`)
+---
