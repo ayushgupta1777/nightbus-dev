@@ -598,3 +598,13 @@ L1...
 - **Verification**: `node -c`, `coachLayoutBuilder` 52-seat unit check, `oxlint` (`0` errors), `vite build`, and live `gh-pages` deploy (`https://ayushgupta1777.github.io/nightbus-dev/`).
 - **Status**: Resolved via `PATCH /api/qa-feedback/6b315972e892c1fa6ac91a52` (`sendEmail: true`)
 ---
+
+### [MEDIUM] Ticket `6b315972e892c1fa6ac91a52` (Reopened) - सेट की लेआउट जो है उसे थोड़ा ऐसा करो ना कि अगर उसे अपन क्लिक...
+- **Timestamp**: 2026-12-30 07:42:00 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/BusManagementScreen.jsx](src/screens/owner/BusManagementScreen.jsx)
+- **AI Resolution**: Updated `BusManagementScreen.jsx` (commit `c9af5b7`) so `Register New Coach` omits empty `crewRoster` objects, removes the extra descriptive note, and provides 1-tap quick-pick chips for existing registered staff alongside optional Captain/Conductor/Cleaner fields; verified existing Seater (chair) / Sleeper (pillow) layout buttons and `10L+10R` / `10 Front Seater + Sleeper` splits across Bus Fleet and Yatra (`BusLayoutPricePainter.jsx`, `LuxuryCoachSeatMap.jsx`, `coachLayoutBuilder.js`, `OwnerYatraScreen.jsx`, `YatraDetailsScreen.jsx`). Verified with `oxlint` (0 errors) and `vite build`, deployed to `gh-pages`, and resolved via `PATCH /api/qa-feedback/6b315972e892c1fa6ac91a52`.
+- **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
+- **Status**: Resolved & Deployed (`c9af5b7`)
+---

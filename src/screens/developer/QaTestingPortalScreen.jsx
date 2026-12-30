@@ -124,6 +124,7 @@ const QaTestingPortalScreen = () => {
     }
 
     const verifyOverrides = loadLocalVerifyOverrides();
+    let cacheMutated = false;
     const seen = new Set();
     const merged = [...liveList, ...QA_RESOLVED_ARCHIVE]
       .filter((item) => {
@@ -135,9 +136,26 @@ const QaTestingPortalScreen = () => {
       })
       .map((item) => {
         const ov = verifyOverrides[item._id];
-        return ov ? { ...item, ...ov } : item;
+        if (!ov) return item;
+        // Never let an older local reopen/revert cache override a fresher live DB resolution
+        if (!item.isArchivedLog) {
+          const serverTime = new Date(item.resolvedAt || item.updatedAt || 0).getTime();
+          const cacheTime = new Date(ov.cachedAt || 0).getTime();
+          if (!cacheTime || serverTime >= cacheTime) {
+            delete verifyOverrides[item._id];
+            cacheMutated = true;
+            return item;
+          }
+        }
+        return { ...item, ...ov };
       })
       .sort((a, b) => new Date(b.resolvedAt || b.createdAt || 0) - new Date(a.resolvedAt || a.createdAt || 0));
+
+    if (cacheMutated) {
+      try {
+        localStorage.setItem(LOCAL_VERIFY_CACHE_KEY, JSON.stringify(verifyOverrides));
+      } catch {}
+    }
 
     setTickets(merged);
     setLoading(false);
@@ -230,7 +248,7 @@ const QaTestingPortalScreen = () => {
     // Persist locally immediately (handles archived items smoothly too)
     try {
       const prev = loadLocalVerifyOverrides();
-      prev[ticket._id] = nextPatch;
+      prev[ticket._id] = { ...nextPatch, cachedAt: new Date().toISOString() };
       localStorage.setItem(LOCAL_VERIFY_CACHE_KEY, JSON.stringify(prev));
     } catch {}
 
