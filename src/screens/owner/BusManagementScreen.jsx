@@ -2723,6 +2723,15 @@ const BusManagementScreen = () => {
                       upperFare: Number(newBus.upperFare) > 0 ? Number(newBus.upperFare) : Math.max(1, fare > 150 ? fare - 100 : fare),
                     });
 
+              const hasAnyCrew = Boolean(
+                newBus.captainName.trim() ||
+                newBus.captainPhone.trim() ||
+                newBus.conductorName.trim() ||
+                newBus.conductorPhone.trim() ||
+                newBus.cleanerName.trim() ||
+                newBus.cleanerPhone.trim()
+              );
+
               const created = {
                 _id: localTempId,
                 companyName: companyNameVal || 'Night Bus Fleet',
@@ -2748,16 +2757,20 @@ const BusManagementScreen = () => {
                 lowerFare: fare,
                 upperFare: Number(newBus.upperFare) > 0 ? Number(newBus.upperFare) : Math.max(1, fare > 150 ? fare - 100 : fare),
                 seatConfiguration: seatCfg,
-                crewRoster: {
-                  captainName: newBus.captainName.trim(),
-                  captainPhone: newBus.captainPhone.trim(),
-                  conductorName: newBus.conductorName.trim(),
-                  conductorPhone: newBus.conductorPhone.trim(),
-                  cleanerName: newBus.cleanerName.trim(),
-                  cleanerPhone: newBus.cleanerPhone.trim(),
-                  authorityHolder: 'conductor',
-                  authorityReason: 'Primary Conductor Authority',
-                },
+                ...(hasAnyCrew
+                  ? {
+                      crewRoster: {
+                        captainName: newBus.captainName.trim(),
+                        captainPhone: newBus.captainPhone.trim(),
+                        conductorName: newBus.conductorName.trim(),
+                        conductorPhone: newBus.conductorPhone.trim(),
+                        cleanerName: newBus.cleanerName.trim(),
+                        cleanerPhone: newBus.cleanerPhone.trim(),
+                        authorityHolder: 'conductor',
+                        authorityReason: 'Primary Conductor Authority',
+                      },
+                    }
+                  : {}),
                 isActive: false,
                 isNewlyCreated: true,
                 amenities: newBus.amenities,
@@ -3349,9 +3362,40 @@ const BusManagementScreen = () => {
                     />
                   </div>
                 </div>
-                <div style={{ fontSize: '10.5px', color: '#4338ca', fontWeight: 700 }}>
-                  Note: Normally only Conductor can verify ticket OTP & board passengers. Driver only gets boarding access if Conductor submits an emergency mobile issue form and Owner approves!
-                </div>
+                {ownerStaffPool.length > 0 && (
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', paddingTop: '4px' }}>
+                    {ownerStaffPool.map((st) => {
+                      const role = (st.staffRole || 'conductor').toLowerCase();
+                      return (
+                        <button
+                          key={st._id}
+                          type="button"
+                          onClick={() => {
+                            if (role === 'driver' || role === 'captain') {
+                              setNewBus((b) => ({ ...b, captainName: st.name || '', captainPhone: st.phone || '' }));
+                            } else if (role === 'cleaner' || role === 'helper') {
+                              setNewBus((b) => ({ ...b, cleanerName: st.name || '', cleanerPhone: st.phone || '' }));
+                            } else {
+                              setNewBus((b) => ({ ...b, conductorName: st.name || '', conductorPhone: st.phone || '' }));
+                            }
+                          }}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: '99px',
+                            border: '1px solid #c7d2fe',
+                            backgroundColor: '#ffffff',
+                            color: '#312e81',
+                            fontSize: '10px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          + {st.name} ({st.staffRole || 'conductor'})
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Admin Preset Cancellation Policy Selector (No custom free-text editing) */}
