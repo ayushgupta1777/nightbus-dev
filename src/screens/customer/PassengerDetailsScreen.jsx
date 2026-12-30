@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { setBookingDetails } from '../../store/slices/bookingSlice';
+import { loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { applyCoupon } from '../../services/bookingService';
 import { 
   ArrowLeft, 
@@ -36,21 +37,36 @@ const PassengerDetailsScreen = () => {
     { number: 'L6', label: 'L6', price: selectedBus.fare || 899, deck: 'lower' }
   ];
 
-  // Initialize roster for each selected seat
-  const [passengers, setPassengers] = useState(
-    seatsList.map((seat, idx) => ({
-      seatNumber: seat.number,
-      name: idx === 0 && user?.name ? user.name : 'Rajesh Verma',
-      age: idx === 0 ? '28' : '',
-      gender: 'male',
-    }))
-  );
+  const savedPassengerDraft = React.useMemo(() => loadFlowDraft('passengers', null), []);
 
-  const [contactPhone, setContactPhone] = useState(user?.phone || '8765432109');
-  const [contactEmail, setContactEmail] = useState(user?.email || 'passenger@nightbus.com');
-  const [couponCode, setCouponCode] = useState('');
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  // Initialize roster for each selected seat, restoring any typed names/ages if user pressed Back
+  const [passengers, setPassengers] = useState(() => {
+    const prevBySeat = new Map(
+      Array.isArray(savedPassengerDraft?.passengers)
+        ? savedPassengerDraft.passengers.map((p) => [p.seatNumber, p])
+        : []
+    );
+    return seatsList.map((seat, idx) => {
+      const existing = prevBySeat.get(seat.number);
+      if (existing) return existing;
+      return {
+        seatNumber: seat.number,
+        name: idx === 0 && user?.name ? user.name : 'Rajesh Verma',
+        age: idx === 0 ? '28' : '',
+        gender: 'male',
+      };
+    });
+  });
+
+  const [contactPhone, setContactPhone] = useState(savedPassengerDraft?.contactPhone ?? (user?.phone || '8765432109'));
+  const [contactEmail, setContactEmail] = useState(savedPassengerDraft?.contactEmail ?? (user?.email || 'passenger@nightbus.com'));
+  const [couponCode, setCouponCode] = useState(savedPassengerDraft?.couponCode || '');
+  const [discountAmount, setDiscountAmount] = useState(savedPassengerDraft?.discountAmount || 0);
+  const [appliedCoupon, setAppliedCoupon] = useState(savedPassengerDraft?.appliedCoupon || null);
+
+  React.useEffect(() => {
+    saveFlowDraft('passengers', { passengers, contactPhone, contactEmail, couponCode, discountAmount, appliedCoupon });
+  }, [passengers, contactPhone, contactEmail, couponCode, discountAmount, appliedCoupon]);
   const [couponLoading, setCouponLoading] = useState(false);
   const [couponError, setCouponError] = useState('');
 
@@ -142,6 +158,7 @@ const PassengerDetailsScreen = () => {
     };
 
     dispatch(setBookingDetails(payload));
+    saveFlowDraft('checkout', payload);
     navigate('/checkout');
   };
 

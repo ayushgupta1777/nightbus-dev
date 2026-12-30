@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { addBooking } from '../../store/slices/bookingSlice';
+import { clearFlowDraft, clearFlowDraftsByPrefix, loadFlowDraft } from '../../utils/draftFlowStore';
 import { createBooking, createRazorpayOrder, verifyRazorpayPayment } from '../../services/bookingService';
 import { hasLiveBackendToken } from '../../services/api';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
@@ -48,6 +49,7 @@ const BookingConfirmationScreen = () => {
   const dispatch = useDispatch();
 
   const bookingDetails = useSelector((state) => state.booking.bookingDetails);
+  const savedCheckoutDraft = React.useMemo(() => loadFlowDraft('checkout', null), []);
   const user = useSelector((state) => state.auth.user);
   const walletBalance = useSelector((state) => state.wallet.balance);
 
@@ -56,8 +58,8 @@ const BookingConfirmationScreen = () => {
   const [successBooking, setSuccessBooking] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
 
-  // Fallback default booking details if page reloaded directly
-  const details = bookingDetails || {
+  // Fallback to session draft or default booking details if page reloaded or navigated via Back/Forward
+  const details = bookingDetails || savedCheckoutDraft || {
     bus: { operatorName: 'Night Bus Royal Star', busNumber: 'MP-04-NB-1122', busType: 'AC Sleeper 2+1' },
     from: 'Katni',
     to: 'Jabalpur',
@@ -203,6 +205,10 @@ const BookingConfirmationScreen = () => {
     }
 
     dispatch(addBooking(bookingPayload));
+    clearFlowDraft('search');
+    clearFlowDraftsByPrefix('seats_');
+    clearFlowDraft('passengers');
+    clearFlowDraft('checkout');
     setSuccessBooking(bookingPayload);
     triggerConfetti();
     setLoading(false);

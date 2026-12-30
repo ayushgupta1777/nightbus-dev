@@ -27,6 +27,7 @@ import {
   upsertOwnerBusPricing,
   getLocalBookedSeatsForBus,
 } from '../../utils/fleetSyncStore';
+import { clearFlowDraft, loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { 
   Bus, 
   Plus, 
@@ -653,7 +654,8 @@ const BusManagementScreen = () => {
     setBusToast(msg);
     setTimeout(() => setBusToast(''), 3000);
   };
-  const [showAddModal, setShowAddModal] = useState(false);
+  const savedBusDraft = React.useMemo(() => loadFlowDraft('owner_bus', null), []);
+  const [showAddModal, setShowAddModal] = useState(Boolean(savedBusDraft?.showAddModal));
   const [adminPolicies, setAdminPolicies] = useState(() => getAdminPolicyBundles().filter((p) => p.active !== false));
   const [policyPreviewBundle, setPolicyPreviewBundle] = useState(null);
   const [editingPointsBus, setEditingPointsBus] = useState(null);
@@ -751,7 +753,13 @@ const BusManagementScreen = () => {
     dropPointsText: '',
     cancellationPolicyId: getAdminPolicyBundles().find((p) => p.active !== false)?.id || 'pol_flex_standard',
   };
-  const [newBus, setNewBus] = useState(INITIAL_NEW_BUS);
+  const [newBus, setNewBus] = useState(() =>
+    savedBusDraft?.newBus ? { ...INITIAL_NEW_BUS, ...savedBusDraft.newBus } : INITIAL_NEW_BUS
+  );
+
+  useEffect(() => {
+    saveFlowDraft('owner_bus', { showAddModal, newBus });
+  }, [showAddModal, newBus]);
 
   const handleDocPhotoAttach = (fieldKey, file) => {
     if (!file) return;
@@ -2660,12 +2668,24 @@ const BusManagementScreen = () => {
                   Add coach to fleet and configure corridors
                 </span>
               </div>
-              <button
-                onClick={() => setShowAddModal(false)}
-                style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <X size={18} color="#ea580c" />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFlowDraft('owner_bus');
+                    setNewBus({ ...INITIAL_NEW_BUS, companyName: loadSavedCompanyName() });
+                  }}
+                  style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '8px', padding: '5px 8px', fontSize: '10.5px', fontWeight: 800, color: '#9a3412', cursor: 'pointer' }}
+                >
+                  Clear Draft
+                </button>
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <X size={18} color="#ea580c" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={async (e) => {
@@ -2798,6 +2818,7 @@ const BusManagementScreen = () => {
                 } catch {}
                 return updated;
               });
+              clearFlowDraft('owner_bus');
               setFleetSearch('');
               setNewBus({ ...INITIAL_NEW_BUS, companyName: companyNameVal || loadSavedCompanyName() });
               setShowAddModal(false);

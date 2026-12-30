@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { setSearchCriteria } from '../../store/slices/journeySlice';
+import { loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import api from '../../services/api';
 import { 
   ArrowLeft, 
@@ -34,13 +35,20 @@ const SearchScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  // Form State
-  const [source, setSource] = useState('');
-  const [destination, setDestination] = useState('');
-  const [sourceStop, setSourceStop] = useState(null);
-  const [destStop, setDestStop] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
-  const [passengers, setPassengers] = useState(1);
+  // Form State (Restored cleanly across Back navigation until returning to Home `/`)
+  const initialDraft = React.useMemo(() => loadFlowDraft('search', {}) || {}, []);
+  const [source, setSource] = useState(initialDraft.source || '');
+  const [destination, setDestination] = useState(initialDraft.destination || '');
+  const [sourceStop, setSourceStop] = useState(initialDraft.sourceStop || null);
+  const [destStop, setDestStop] = useState(initialDraft.destStop || null);
+  const [selectedDate, setSelectedDate] = useState(
+    initialDraft.selectedDate || new Date().toISOString().split('T')[0]
+  );
+  const [passengers, setPassengers] = useState(initialDraft.passengers || 1);
+
+  useEffect(() => {
+    saveFlowDraft('search', { source, destination, sourceStop, destStop, selectedDate, passengers });
+  }, [source, destination, sourceStop, destStop, selectedDate, passengers]);
 
   // Suggestions State
   const [sourceSuggestions, setSourceSuggestions] = useState([]);

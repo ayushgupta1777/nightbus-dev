@@ -1,7 +1,8 @@
 // ==================== src/screens/customer/RentalRequestScreen.jsx ====================
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { clearFlowDraft, loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { useLanguage } from '../../context/LanguageContext';
 import { getRentalUi, translateRentalText } from '../../i18n/rentalTranslations';
 import RentalChatModal, { formatPrettyDateTime } from '../../components/RentalChatModal';
@@ -214,24 +215,32 @@ const RentalRequestScreen = () => {
   const [serviceBudgetError, setServiceBudgetError] = useState('');
   const [gpsStatus, setGpsStatus] = useState('');
 
-  // Full Bus Charter State
-  const [purpose, setPurpose] = useState('Wedding / Family Function');
-  const [source, setSource] = useState('Bhopal');
-  const [destination, setDestination] = useState('Pachmarhi Hill Station');
+  // Full Bus Charter State (Restored across Back navigation until `/` Home or submission)
+  const savedRentalDraft = React.useMemo(() => loadFlowDraft('rental_charter', {}) || {}, []);
+  const [purpose, setPurpose] = useState(savedRentalDraft.purpose || 'Wedding / Family Function');
+  const [source, setSource] = useState(savedRentalDraft.source || 'Bhopal');
+  const [destination, setDestination] = useState(savedRentalDraft.destination || 'Pachmarhi Hill Station');
   const [departureDate, setDepartureDate] = useState(
-    new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
+    savedRentalDraft.departureDate || new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0]
   );
-  const [departureTime, setDepartureTime] = useState('08:30');
+  const [departureTime, setDepartureTime] = useState(savedRentalDraft.departureTime || '08:30');
   const [returnDate, setReturnDate] = useState(
-    new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0]
+    savedRentalDraft.returnDate || new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0]
   );
-  const [requiredSeats, setRequiredSeats] = useState(40);
-  const [acPreference, setAcPreference] = useState('AC');
-  const [busType, setBusType] = useState(COACH_OPTIONS_BY_AC.AC[0]);
-  const [luggageNeed, setLuggageNeed] = useState('With Luggage');
-  const [luggageType, setLuggageType] = useState(LUGGAGE_TYPE_OPTIONS[0]);
-  const [minBudget, setMinBudget] = useState('');
-  const [maxBudget, setMaxBudget] = useState('45000');
+  const [requiredSeats, setRequiredSeats] = useState(savedRentalDraft.requiredSeats || 40);
+  const [acPreference, setAcPreference] = useState(savedRentalDraft.acPreference || 'AC');
+  const [busType, setBusType] = useState(savedRentalDraft.busType || COACH_OPTIONS_BY_AC.AC[0]);
+  const [luggageNeed, setLuggageNeed] = useState(savedRentalDraft.luggageNeed || 'With Luggage');
+  const [luggageType, setLuggageType] = useState(savedRentalDraft.luggageType || LUGGAGE_TYPE_OPTIONS[0]);
+  const [minBudget, setMinBudget] = useState(savedRentalDraft.minBudget || '');
+  const [maxBudget, setMaxBudget] = useState(savedRentalDraft.maxBudget || '45000');
+
+  useEffect(() => {
+    saveFlowDraft('rental_charter', {
+      purpose, source, destination, departureDate, departureTime, returnDate,
+      requiredSeats, acPreference, busType, luggageNeed, luggageType, minBudget, maxBudget,
+    });
+  }, [purpose, source, destination, departureDate, departureTime, returnDate, requiredSeats, acPreference, busType, luggageNeed, luggageType, minBudget, maxBudget]);
   const [budgetError, setBudgetError] = useState('');
   const [submittedRequest, setSubmittedRequest] = useState(null);
 
@@ -476,6 +485,7 @@ const RentalRequestScreen = () => {
       `💰 Budget Range: ${minVal ? `₹${minVal.toLocaleString('en-IN')}` : 'Any'} – ${maxVal ? `₹${maxVal.toLocaleString('en-IN')} Max` : 'Open'}`,
     ].join('\n');
 
+    clearFlowDraft('rental_charter');
     setSubmittedRequest(newReq);
     createChatThread({
       id: reqId,

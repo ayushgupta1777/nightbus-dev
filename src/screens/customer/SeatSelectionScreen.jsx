@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { selectSeats } from '../../store/slices/bookingSlice';
+import { loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { getBusDetails, getBookedSeats } from '../../services/journeyService';
 import LuxuryCoachSeatMap, { buildCoachSeats } from '../../components/LuxuryCoachSeatMap';
 import {
@@ -84,8 +85,16 @@ const SeatSelectionScreen = () => {
   const pickupPoint = searchParams.get('pickup') || selectedBus?.pickupPoint || '';
   const dropPoint = searchParams.get('drop') || selectedBus?.dropPoint || '';
 
-  const [activeDeck, setActiveDeck] = useState('lower');
-  const [selectedSeatList, setSelectedSeatList] = useState([]);
+  const seatDraftKey = `seats_${busId || 'default'}`;
+  const savedSeatDraft = React.useMemo(() => loadFlowDraft(seatDraftKey, null), [seatDraftKey]);
+  const [activeDeck, setActiveDeck] = useState(savedSeatDraft?.activeDeck || 'lower');
+  const [selectedSeatList, setSelectedSeatList] = useState(
+    Array.isArray(savedSeatDraft?.selectedSeatList) ? savedSeatDraft.selectedSeatList : []
+  );
+
+  useEffect(() => {
+    saveFlowDraft(seatDraftKey, { activeDeck, selectedSeatList });
+  }, [seatDraftKey, activeDeck, selectedSeatList]);
   const [remoteBookedSeats, setRemoteBookedSeats] = useState([]);
   const baseDemoBooked = [
     'L2', 'L5', 'L8', 'L11', 'L14', 'L17',

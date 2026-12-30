@@ -12,6 +12,7 @@ import YatraShareModal from '../../components/YatraShareModal';
 import BusLayoutPricePainter from '../../components/BusLayoutPricePainter';
 import { compressImageFileToDataUrl } from '../../utils/qaImageHelper';
 import { getLocalYmd, formatTourDate } from '../../utils/tripLifecycle';
+import { clearFlowDraft, loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { 
   getOwnerYatraPackages, 
   createYatraPackage,
@@ -99,8 +100,9 @@ const OwnerYatraScreen = () => {
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
+  const savedOwnerYatraDraft = React.useMemo(() => loadFlowDraft('owner_yatra', null), []);
   // Modals state
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(Boolean(savedOwnerYatraDraft?.showCreateModal));
   const [selectedManifestPkg, setSelectedManifestPkg] = useState(null);
   const [manifestBookings, setManifestBookings] = useState([]);
   const [manifestLoading, setManifestLoading] = useState(false);
@@ -217,8 +219,8 @@ const OwnerYatraScreen = () => {
 
   const [approvalQueue, setApprovalQueue] = useState(() => loadAllApprovalQueue());
 
-  // New Yatra Tour Form State
-  const [newTour, setNewTour] = useState({
+  // New Yatra Tour Form State (Restored across Back/navigation until Home `/` or Publish)
+  const INITIAL_OWNER_YATRA_TOUR = {
     busId: '6a94801a81b7ce23c04f40a4',
     title: '',
     category: 'religious',
@@ -246,7 +248,14 @@ const OwnerYatraScreen = () => {
     assignedCrew: [],
     cancellationPolicyId: 'pol_pilgrim_easy',
     confirmationMode: 'auto', // 'auto' | 'manual'
-  });
+  };
+  const [newTour, setNewTour] = useState(() =>
+    savedOwnerYatraDraft?.newTour ? { ...INITIAL_OWNER_YATRA_TOUR, ...savedOwnerYatraDraft.newTour } : INITIAL_OWNER_YATRA_TOUR
+  );
+
+  useEffect(() => {
+    saveFlowDraft('owner_yatra', { showCreateModal, newTour });
+  }, [showCreateModal, newTour]);
   const [ownerStaffPool, setOwnerStaffPool] = useState([
     { id: 'st_01', name: 'Suresh Tiwari', phone: '9826101122', role: 'Conductor', loginId: 'STF-982610', pin: '482910', canVerifyQr: true, canSendManualLocation: true },
     { id: 'st_02', name: 'Ramesh Yadav', phone: '9893044556', role: 'Captain / Driver', loginId: 'DRV-989304', pin: '639204', canVerifyQr: false, canSendManualLocation: true },
@@ -751,6 +760,7 @@ const OwnerYatraScreen = () => {
         return updatedList;
       });
 
+      clearFlowDraft('owner_yatra');
       setShowCreateModal(false);
       setOwnerYatraTab('tours');
       setBannerInfoNote('');
@@ -1601,12 +1611,24 @@ const OwnerYatraScreen = () => {
                   Create and launch pilgrimage tour package
                 </span>
               </div>
-              <button
-                onClick={() => setShowCreateModal(false)}
-                style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <X size={18} color="#ea580c" />
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearFlowDraft('owner_yatra');
+                    setNewTour({ ...INITIAL_OWNER_YATRA_TOUR, busId: buses[0]?._id || INITIAL_OWNER_YATRA_TOUR.busId });
+                  }}
+                  style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '8px', padding: '5px 8px', fontSize: '10.5px', fontWeight: 800, color: '#9a3412', cursor: 'pointer' }}
+                >
+                  Clear Draft
+                </button>
+                <button
+                  onClick={() => setShowCreateModal(false)}
+                  style={{ background: '#ffffff', border: '1px solid #fed7aa', borderRadius: '50%', width: '32px', height: '32px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <X size={18} color="#ea580c" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleCreatePackage} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

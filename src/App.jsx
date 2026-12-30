@@ -8,6 +8,7 @@ import BottomNav from './components/BottomNav';
 import RoleSwitcherModal from './components/RoleSwitcherModal';
 import FloatingFeedbackWidget from './components/FloatingFeedbackWidget';
 import { BusRouteLoaderOverlay } from './components/BusRoadAnimation';
+import { clearAllFlowDrafts } from './utils/draftFlowStore';
 import {
   initializeWebNotifications,
   INCOMING_NOTIFICATION_EVENT,
@@ -64,6 +65,9 @@ function App() {
 
   useEffect(() => {
     setRouteTransitioning(true);
+    if (location.pathname === '/' || location.pathname === '/login' || location.pathname === '/test-login') {
+      clearAllFlowDrafts();
+    }
     const tId = setTimeout(() => setRouteTransitioning(false), 380);
     return () => clearTimeout(tId);
   }, [location.pathname]);

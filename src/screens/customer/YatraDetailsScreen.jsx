@@ -8,6 +8,7 @@ import { hasLiveBackendToken } from '../../services/api';
 import { useLanguage } from '../../context/LanguageContext';
 import { RAZORPAY_KEY_ID } from '../../config';
 import { addYatraBooking } from '../../store/slices/bookingSlice';
+import { clearFlowDraft, loadFlowDraft, saveFlowDraft } from '../../utils/draftFlowStore';
 import { getPolicyForEntity } from '../../utils/cancellationPolicies';
 import CancellationPolicyHighlightCard from '../../components/CancellationPolicyCard';
 import YatraShareModal from '../../components/YatraShareModal';
@@ -172,10 +173,13 @@ const YatraDetailsScreen = () => {
   const user = useSelector((state) => state.auth.user);
   const walletBalance = useSelector((state) => state.wallet.balance);
 
+  const yatraDraftKey = `yatra_${packageId || 'default'}`;
+  const savedYatraDraft = React.useMemo(() => loadFlowDraft(yatraDraftKey, null), [yatraDraftKey]);
+
   const [pkg, setPkg] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'itinerary' | 'meals'
-  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [activeTab, setActiveTab] = useState(savedYatraDraft?.activeTab || 'overview'); // 'overview' | 'itinerary' | 'meals'
+  const [showBookingModal, setShowBookingModal] = useState(Boolean(savedYatraDraft?.showBookingModal));
   const [showShareModal, setShowShareModal] = useState(false);
   const [appliedReferral, setAppliedReferral] = useState(() => {
     try {
@@ -191,17 +195,36 @@ const YatraDetailsScreen = () => {
   });
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(null);
-  const [selectedDeck, setSelectedDeck] = useState('lower');
-  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [selectedDeck, setSelectedDeck] = useState(savedYatraDraft?.selectedDeck || 'lower');
+  const [selectedSeats, setSelectedSeats] = useState(
+    Array.isArray(savedYatraDraft?.selectedSeats) ? savedYatraDraft.selectedSeats : []
+  );
 
-  // Booking Form State
-  const [passengers, setPassengers] = useState([
-    { name: user?.name || 'Rajesh Verma', age: '28', gender: 'male', idProofType: 'aadhar', idNumber: 'XXXX-XXXX-9012' },
-  ]);
-  const [contactPhone, setContactPhone] = useState(user?.phone || '8765432109');
-  const [mealPreference, setMealPreference] = useState('veg'); // 'veg' | 'jain'
-  const [needAssistance, setNeedAssistance] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('online'); // 'online' | 'wallet' (wallet only exposed on Dev/QA testing hosts)
+  // Booking Form State (preserved across step-to-step Back until Home `/` or confirmation)
+  const [passengers, setPassengers] = useState(
+    Array.isArray(savedYatraDraft?.passengers) && savedYatraDraft.passengers.length > 0
+      ? savedYatraDraft.passengers
+      : [{ name: user?.name || 'Rajesh Verma', age: '28', gender: 'male', idProofType: 'aadhar', idNumber: 'XXXX-XXXX-9012' }]
+  );
+  const [contactPhone, setContactPhone] = useState(savedYatraDraft?.contactPhone ?? (user?.phone || '8765432109'));
+  const [mealPreference, setMealPreference] = useState(savedYatraDraft?.mealPreference || 'veg'); // 'veg' | 'jain'
+  const [needAssistance, setNeedAssistance] = useState(Boolean(savedYatraDraft?.needAssistance));
+  const [paymentMethod, setPaymentMethod] = useState(savedYatraDraft?.paymentMethod || 'online');
+
+  useEffect(() => {
+    if (bookingSuccess) return;
+    saveFlowDraft(yatraDraftKey, {
+      activeTab,
+      showBookingModal,
+      selectedDeck,
+      selectedSeats,
+      passengers,
+      contactPhone,
+      mealPreference,
+      needAssistance,
+      paymentMethod,
+    });
+  }, [yatraDraftKey, bookingSuccess, activeTab, showBookingModal, selectedDeck, selectedSeats, passengers, contactPhone, mealPreference, needAssistance, paymentMethod]);
   const isDevYatraWalletAllowed = typeof window !== 'undefined' && (
     import.meta.env.DEV ||
     window.location.pathname.startsWith('/dev') ||
@@ -477,6 +500,7 @@ const YatraDetailsScreen = () => {
               }
             }
             dispatch(addYatraBooking(finalBooking));
+            clearFlowDraft(yatraDraftKey);
             setBookingSuccess(finalBooking);
             setShowBookingModal(false);
             setBookingLoading(false);
@@ -523,6 +547,7 @@ const YatraDetailsScreen = () => {
           selectedSeats: res.data.selectedSeats?.length ? res.data.selectedSeats : bookingPayload.selectedSeats,
         };
         dispatch(addYatraBooking(finalBooking));
+        clearFlowDraft(yatraDraftKey);
         setBookingSuccess(finalBooking);
         setShowBookingModal(false);
         setBookingLoading(false);
@@ -537,6 +562,7 @@ const YatraDetailsScreen = () => {
     // Demo/seeded package confirmation (non-MongoDB ID)
     setTimeout(() => {
       dispatch(addYatraBooking(bookingPayload));
+      clearFlowDraft(yatraDraftKey);
       setBookingSuccess(bookingPayload);
       setShowBookingModal(false);
       setBookingLoading(false);
