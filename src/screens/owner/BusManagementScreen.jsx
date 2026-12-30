@@ -568,6 +568,73 @@ const BusManagementScreen = () => {
   const [fleetSearch, setFleetSearch] = useState('');
   const [addBusError, setAddBusError] = useState('');
   const [crewAuthRequests, setCrewAuthRequests] = useState(() => loadCrewAuthorityRequests());
+  const [editingCrewBus, setEditingCrewBus] = useState(null);
+  const [crewDraft, setCrewDraft] = useState({
+    captainName: '',
+    captainPhone: '',
+    conductorName: '',
+    conductorPhone: '',
+    cleanerName: '',
+    cleanerPhone: '',
+    authorityHolder: 'conductor',
+  });
+  const [ownerStaffPool, setOwnerStaffPool] = useState([]);
+
+  useEffect(() => {
+    api.get('/bus-owner/staff-operations')
+      .then((res) => {
+        const list = res?.data?.data?.crew || res?.data?.crew || [];
+        if (Array.isArray(list)) setOwnerStaffPool(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleOpenCrewEditor = (bus) => {
+    const r = bus.crewRoster || {};
+    setEditingCrewBus(bus);
+    setCrewDraft({
+      captainName: r.captainName || '',
+      captainPhone: r.captainPhone || '',
+      conductorName: r.conductorName || '',
+      conductorPhone: r.conductorPhone || '',
+      cleanerName: r.cleanerName || '',
+      cleanerPhone: r.cleanerPhone || '',
+      authorityHolder: r.authorityHolder === 'driver_emergency' ? 'driver_emergency' : 'conductor',
+    });
+  };
+
+  const handleSaveCrewRoster = async () => {
+    if (!editingCrewBus) return;
+    const nextRoster = {
+      ...(editingCrewBus.crewRoster || {}),
+      captainName: crewDraft.captainName.trim(),
+      captainPhone: crewDraft.captainPhone.trim(),
+      conductorName: crewDraft.conductorName.trim(),
+      conductorPhone: crewDraft.conductorPhone.trim(),
+      cleanerName: crewDraft.cleanerName.trim(),
+      cleanerPhone: crewDraft.cleanerPhone.trim(),
+      authorityHolder: crewDraft.authorityHolder || 'conductor',
+      authorityReason:
+        crewDraft.authorityHolder === 'driver_emergency'
+          ? 'Driver Emergency OTP Authority'
+          : 'Primary Conductor Authority',
+    };
+    setBuses((prev) => {
+      const next = prev.map((b) =>
+        String(b._id) === String(editingCrewBus._id) ? { ...b, crewRoster: nextRoster } : b
+      );
+      try {
+        localStorage.setItem(BUSES_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    const targetId = editingCrewBus._id;
+    setEditingCrewBus(null);
+    triggerBusToast(`👥 Crew updated for ${editingCrewBus.busName}!`);
+    try {
+      await api.patch(`/bus-owner/buses/${targetId}`, { crewRoster: nextRoster });
+    } catch {}
+  };
   const [editingLayoutBus, setEditingLayoutBus] = useState(null);
   const [layoutDraft, setLayoutDraft] = useState({
     layoutPreset: '1x2_sleeper',
@@ -1303,8 +1370,8 @@ const BusManagementScreen = () => {
                   bus.verificationStatus ||
                   (bus.isNewlyCreated ? 'pending_approval' : 'approved');
                 const roster = bus.crewRoster || {
-                  captainName: 'Captain Assigned',
-                  conductorName: 'Conductor Assigned',
+                  captainName: '',
+                  conductorName: '',
                   authorityHolder: 'conductor',
                 };
                 const busReqs = crewAuthRequests.filter(
@@ -1378,22 +1445,40 @@ const BusManagementScreen = () => {
                       }}
                     >
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', color: '#334155', fontWeight: 700 }}>
-                        <span>👑 Captain: <strong>{roster.captainName || 'Assigned'}</strong></span>
-                        <span>🎫 Conductor: <strong>{roster.conductorName || 'Assigned'}</strong></span>
+                        <span>👑 Captain: <strong>{roster.captainName || 'Optional (Not assigned)'}</strong></span>
+                        <span>🎫 Conductor: <strong>{roster.conductorName || 'Optional (Not assigned)'}</strong></span>
                         {roster.cleanerName && <span>🧹 Cleaner: <strong>{roster.cleanerName}</strong></span>}
                       </div>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 900,
-                          padding: '2px 7px',
-                          borderRadius: '99px',
-                          backgroundColor: isDriverEmergency ? '#fef3c7' : '#e0e7ff',
-                          color: isDriverEmergency ? '#92400e' : '#3730a3',
-                        }}
-                      >
-                        {isDriverEmergency ? '🚨 Driver Emergency OTP Active' : '🎫 Conductor OTP Authority'}
-                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCrewEditor(bus)}
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '8px',
+                            border: '1px solid #c7d2fe',
+                            backgroundColor: '#ffffff',
+                            color: '#4338ca',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          👥 Assign / Edit Crew
+                        </button>
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 900,
+                            padding: '2px 7px',
+                            borderRadius: '99px',
+                            backgroundColor: isDriverEmergency ? '#fef3c7' : '#e0e7ff',
+                            color: isDriverEmergency ? '#92400e' : '#3730a3',
+                          }}
+                        >
+                          {isDriverEmergency ? '🚨 Driver Emergency OTP Active' : '🎫 Conductor OTP Authority'}
+                        </span>
+                      </div>
                     </div>
 
                     {busReqs.filter((r) => r.status === 'pending' || r.status === 'approved').map((req) => (
@@ -3671,6 +3756,178 @@ const BusManagementScreen = () => {
               }}
             >
               Save Coach Layout & Seat Prices
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ─── Assign / Edit Bus Crew Modal (After Bus Registration) ─── */}
+      {editingCrewBus && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: 'rgba(15, 23, 42, 0.72)',
+          backdropFilter: 'blur(4px)',
+          zIndex: 100001,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+        }}>
+          <div style={{
+            backgroundColor: '#ffffff',
+            width: '100%',
+            maxWidth: '440px',
+            borderTopLeftRadius: '24px',
+            borderTopRightRadius: '24px',
+            maxHeight: '86vh',
+            overflowY: 'auto',
+            padding: '18px 18px 92px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div style={{ fontSize: '15.5px', fontWeight: 900, color: '#0f172a' }}>
+                  👥 Assign Crew • {editingCrewBus.busName}
+                </div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>
+                  Select verified staff or enter Captain, Conductor / Verifier & Cleaner anytime
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingCrewBus(null)}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '30px', height: '30px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {ownerStaffPool.length > 0 && (
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontSize: '10.5px', fontWeight: 900, color: '#334155', textTransform: 'uppercase' }}>
+                  Quick-Pick Registered Verified Staff
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {ownerStaffPool.map((st) => {
+                    const role = (st.staffRole || 'conductor').toLowerCase();
+                    return (
+                      <button
+                        key={st._id}
+                        type="button"
+                        onClick={() => {
+                          if (role === 'driver' || role === 'captain') {
+                            setCrewDraft((d) => ({ ...d, captainName: st.name || '', captainPhone: st.phone || '' }));
+                          } else if (role === 'cleaner' || role === 'helper') {
+                            setCrewDraft((d) => ({ ...d, cleanerName: st.name || '', cleanerPhone: st.phone || '' }));
+                          } else {
+                            setCrewDraft((d) => ({ ...d, conductorName: st.name || '', conductorPhone: st.phone || '' }));
+                          }
+                        }}
+                        style={{
+                          padding: '5px 9px',
+                          borderRadius: '99px',
+                          border: '1px solid #c7d2fe',
+                          backgroundColor: '#eef2ff',
+                          color: '#312e81',
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + {st.name} ({st.staffRole || 'conductor'})
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>👑 Captain / Driver (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Driver Name"
+                  value={crewDraft.captainName}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, captainName: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>Captain Phone</label>
+                <input
+                  type="tel"
+                  placeholder="Mobile"
+                  value={crewDraft.captainPhone}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, captainPhone: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>🎫 Conductor / Verifier (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Conductor Name"
+                  value={crewDraft.conductorName}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, conductorName: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 800, color: '#0f172a' }}>Conductor Phone</label>
+                <input
+                  type="tel"
+                  placeholder="Mobile"
+                  value={crewDraft.conductorPhone}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, conductorPhone: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>🧹 Cleaner / Helper (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Cleaner Name"
+                  value={crewDraft.cleanerName}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, cleanerName: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div>
+                <label style={{ fontSize: '10.5px', fontWeight: 700, color: '#475569' }}>Cleaner Phone</label>
+                <input
+                  type="tel"
+                  placeholder="Mobile"
+                  value={crewDraft.cleanerPhone}
+                  onChange={(e) => setCrewDraft((d) => ({ ...d, cleanerPhone: e.target.value }))}
+                  style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '12px', marginTop: '3px', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveCrewRoster}
+              style={{
+                background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '12px',
+                padding: '12px',
+                fontSize: '13.5px',
+                fontWeight: 900,
+                cursor: 'pointer',
+              }}
+            >
+              Save Bus Crew Assignment
             </button>
           </div>
         </div>

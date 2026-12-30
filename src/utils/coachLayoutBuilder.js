@@ -81,7 +81,7 @@ export const COACH_LAYOUT_PRESETS = [
   },
   {
     id: '2x2_hybrid_52',
-    label: '2×2 Mix (10 Seater + Sleeper • 52)',
+    label: '2×2 Mix (10L+10R Seater + Sleeper • 52)',
     short: '2+2 Mix 52',
     busType: 'Double Decker',
     isDoubleDecker: true,
@@ -93,7 +93,7 @@ export const COACH_LAYOUT_PRESETS = [
     defaultSeats: 52,
     lowerFareDefault: 600,
     upperFareDefault: 750,
-    badge: '10 Front Seater + Rear & Upper Sleeper',
+    badge: '20 Front Seater (10L+10R) + Rear & Upper Sleeper',
   },
   {
     id: 'dd_seater',
@@ -198,7 +198,7 @@ export const buildSeatConfigFromPreset = ({
 
   const lowerType =
     preset.id === '2x2_hybrid_52'
-      ? (idx) => (idx < 10 ? 'seat' : 'sleeper')
+      ? (idx) => (idx < 20 ? 'seat' : 'sleeper')
       : preset.id === 'dd_hybrid' || preset.id === 'dd_seater'
       ? 'seat'
       : 'sleeper';
