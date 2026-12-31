@@ -608,3 +608,33 @@ L1...
 - **Files Modified**: `src/screens/owner/BusManagementScreen.jsx`
 - **Status**: Resolved & Deployed (`c9af5b7`)
 ---
+
+### [HIGH] Ticket `6b35bffb366b6d5178ce859a` - अपन को अभी कैसा मेकैनिज्म बनाना है जिसमें कि हम अपने नाइट बस...
+- **Timestamp**: 2026-12-31 10:08:00 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/components/AppWalkthroughGuide.jsx](src/components/AppWalkthroughGuide.jsx)
+- **AI Resolution**: Created `AppWalkthroughGuide.jsx` (5-step guided tour introducing Bus Search, Tirth Yatra, Bus Rentals, Marketplace & Onboard Food, and Live GPS & Smart QR Pass with Back, Next, and Skip buttons triggered once per newly logged-in customer account without modifying HomeScreen UI), mounted it in `HomeScreen.jsx`, and added a "How to Use NightBus (App Guide)" replay trigger in `ProfileScreen.jsx`.
+- **Files Modified**: `src/components/AppWalkthroughGuide.jsx`, `src/screens/customer/HomeScreen.jsx`, `src/screens/common/ProfileScreen.jsx`
+- **Status**: Resolved & Deployed (`c90142c`)
+---
+
+### [HIGH] Ticket `6b35c312366b6d5178ce859e` - और उसके बैक बटन में थोड़ा वर्क करो इंप्रूवमेंट जो उसका बैक ब...
+- **Timestamp**: 2026-12-31 10:08:00 UTC
+- **Route & Screen**: `/` (HomeScreen)
+- **User Role**: `customer` | **Mode**: `phone`
+- **Target File**: [src/App.jsx](src/App.jsx)
+- **AI Resolution**: Added per-route `location.key` scroll tracking and `POP`/`PUSH` scroll restoration on `.mobile-screen-scroll` in `App.jsx` so back navigation restores the top of `HomeScreen` instead of leaving the shared scroll container at the bottom. Standardized single-tap `navigate(-1)` (with `/` fallback) back buttons on `JourneyResultsScreen.jsx`, `SearchScreen.jsx`, `SeatSelectionScreen.jsx`, `PassengerDetailsScreen.jsx`, and `BookingConfirmationScreen.jsx`.
+- **Files Modified**: `src/App.jsx`, `src/screens/customer/JourneyResultsScreen.jsx`, `src/screens/customer/SearchScreen.jsx`, `src/screens/customer/SeatSelectionScreen.jsx`, `src/screens/customer/PassengerDetailsScreen.jsx`, `src/screens/customer/BookingConfirmationScreen.jsx`
+- **Status**: Resolved & Deployed (`c90142c`)
+---
+
+### [HIGH] Ticket `6b35c3db366b6d5178ced432` - बस के रूट इंजन में जहां पर बस बस होना चाह अपनी बस की रूट इंज...
+- **Timestamp**: 2026-12-31 10:08:00 UTC
+- **Route & Screen**: `/owner/buses` (BusManagementScreen / Route Engine)
+- **User Role**: `owner` | **Mode**: `phone`
+- **Target File**: [src/screens/owner/SmartRouteBuilderScreen.jsx](src/screens/owner/SmartRouteBuilderScreen.jsx)
+- **AI Resolution**: Added an AC / Non-AC coach class toggle to `BusLayoutPricePainter.jsx` and embedded the full `BusLayoutPricePainter` directly inside `SmartRouteBuilderScreen.jsx` (supporting `2+1`, `1+1`, `2+2`, `2+3`, `Double Decker`, `Sleeper`/`Seater`, separate Upper/Lower deck rates, 1-tap apply-all, multi-select, and per-seat pricing) synced to `fleetSyncStore` and backend bus updates on save.
+- **Files Modified**: `src/components/BusLayoutPricePainter.jsx`, `src/screens/owner/SmartRouteBuilderScreen.jsx`
+- **Status**: Resolved & Deployed (`c90142c`)
+---
