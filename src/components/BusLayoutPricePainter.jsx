@@ -40,6 +40,7 @@ const BusLayoutPricePainter = ({
   upperFare,
   seatConfiguration = [],
   busName = 'New Coach',
+  acType = 'AC',
   onChange,
 }) => {
   const [activeDeck, setActiveDeck] = useState('lower');
@@ -259,6 +260,33 @@ const BusLayoutPricePainter = ({
         <span style={{ fontSize: '10px', fontWeight: 800, color: '#4338ca', backgroundColor: '#eef2ff', padding: '2px 8px', borderRadius: '99px' }}>
           🪑 {seaterCount} Seater • 🛏️ {sleeperCount} Sleeper
         </span>
+      </div>
+
+      {/* AC / Non-AC Coach Climate Selector */}
+      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#475569' }}>Coach Class:</span>
+        {['AC', 'Non-AC'].map((modeOpt) => {
+          const isAcActive = (acType || 'AC') === modeOpt;
+          return (
+            <button
+              key={modeOpt}
+              type="button"
+              onClick={() => onChange({ acType: modeOpt })}
+              style={{
+                padding: '5px 12px',
+                borderRadius: '99px',
+                border: isAcActive ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                backgroundColor: isAcActive ? '#0284c7' : '#ffffff',
+                color: isAcActive ? '#ffffff' : '#334155',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {modeOpt === 'AC' ? '❄️ AC Coach' : '🌬️ Non-AC Coach'}
+            </button>
+          );
+        })}
       </div>
 
       {/* Layout Type Selector */}

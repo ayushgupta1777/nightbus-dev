@@ -2,7 +2,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getOwnerRoutes, getOwnerBuses, createRoute, updateRoute, deleteRoute, updateRouteStatus } from '../../services/ownerService';
-import { syncRouteFareToBusStore } from '../../utils/fleetSyncStore';
+import { syncRouteFareToBusStore, upsertOwnerBusPricing } from '../../utils/fleetSyncStore';
+import BusLayoutPricePainter from '../../components/BusLayoutPricePainter';
+import {
+  buildSeatConfigFromPreset,
+  getLayoutPresetById,
+  inferPresetIdFromBusType,
+} from '../../utils/coachLayoutBuilder';
+import api from '../../services/api';
 import { 
   ArrowLeft, 
   MapPin, 
@@ -208,6 +215,47 @@ const SmartRouteBuilderScreen = () => {
   const [requiresManualApproval, setRequiresManualApproval] = useState(false);
   const [autoGenerateReturn, setAutoGenerateReturn] = useState(false);
 
+  const buildRouteLayoutDraft = (busObj, fallbackFare = 899) => {
+    const presetId = inferPresetIdFromBusType(busObj?.busType, busObj?.layoutPreset);
+    const meta = getLayoutPresetById(presetId);
+    const lFare = Number(busObj?.lowerFare ?? busObj?.fare ?? fallbackFare) || meta.lowerFareDefault;
+    const uFare = Number(busObj?.upperFare) > 0
+      ? Number(busObj.upperFare)
+      : Math.max(1, lFare > 150 ? lFare - 100 : lFare);
+    const seats =
+      Array.isArray(busObj?.seatConfiguration) && busObj.seatConfiguration.length > 0
+        ? busObj.seatConfiguration
+        : buildSeatConfigFromPreset({
+            layoutPreset: presetId,
+            totalSeats: busObj?.totalSeats || meta.defaultSeats,
+            lowerFare: lFare,
+            upperFare: uFare,
+          });
+    const isNonAc = String(busObj?.acType || busObj?.busType || '').toLowerCase().includes('non-ac');
+    return {
+      acType: busObj?.acType || (isNonAc ? 'Non-AC' : 'AC'),
+      layoutPreset: presetId,
+      busType: meta.busType,
+      totalSeats: seats.length,
+      lowerFare: lFare,
+      upperFare: uFare,
+      seatConfiguration: seats,
+    };
+  };
+
+  const [routeCoachLayout, setRouteCoachLayout] = useState(() => {
+    const initialBus = loadStoredFleetBuses()[0] || {};
+    return buildRouteLayoutDraft(initialBus, 899);
+  });
+
+  const handleSelectRouteCoach = (nextBusId) => {
+    setSelectedBusId(nextBusId);
+    const picked = fleetBuses.find((b) => String(b._id) === String(nextBusId));
+    if (picked) {
+      setRouteCoachLayout(buildRouteLayoutDraft(picked, baseFare));
+    }
+  };
+
   const [intermediateStops, setIntermediateStops] = useState([
     { stopName: 'Mandideep Toll Bypass', km: 22, haltMins: 5, fare: 150, type: 'pickup' },
     { stopName: 'Sihora Highway Food Plaza', km: 110, haltMins: 30, fare: 500, type: 'food' },
@@ -344,7 +392,8 @@ const SmartRouteBuilderScreen = () => {
 
   const handleEditRoute = (route) => {
     setEditingRouteId(route._id);
-    setSelectedBusId(route.busId || fleetBuses[0]?._id || 'b1');
+    const targetBusId = route.busId || fleetBuses[0]?._id || 'b1';
+    setSelectedBusId(targetBusId);
     setRouteName(route.name || `${route.source?.city || ''} - ${route.destination?.city || ''}`);
     setSourceCity(route.source?.city || '');
     setSourceTerminal(route.source?.terminal || '');
@@ -353,7 +402,22 @@ const SmartRouteBuilderScreen = () => {
     setDepartureTime(route.departureTime || '21:30');
     setArrivalTime(route.arrivalTime || '06:00');
     setDistanceKm(Number(route.distanceKm) || 194);
-    setBaseFare(Number(route.baseFare) || 899);
+    const rFare = Number(route.baseFare) || 899;
+    setBaseFare(rFare);
+    const matchedBus = fleetBuses.find((b) => String(b._id) === String(targetBusId));
+    if (Array.isArray(route.seatConfiguration) && route.seatConfiguration.length > 0) {
+      setRouteCoachLayout({
+        acType: route.acType || 'AC',
+        layoutPreset: route.layoutPreset || inferPresetIdFromBusType(route.busType),
+        busType: route.busType || '1+2 Sleeper',
+        totalSeats: route.seatConfiguration.length,
+        lowerFare: Number(route.lowerFare) || rFare,
+        upperFare: Number(route.upperFare) || rFare,
+        seatConfiguration: route.seatConfiguration,
+      });
+    } else {
+      setRouteCoachLayout(buildRouteLayoutDraft(matchedBus, rFare));
+    }
     setPricePerKm(Number(route.pricePerKm) || 4.5);
     setScheduleType(route.scheduleType || 'daily');
     setOperatingDays(Array.isArray(route.days) && route.days.length > 0 ? [...route.days] : [...DAYS_OF_WEEK]);
@@ -495,12 +559,21 @@ const SmartRouteBuilderScreen = () => {
     const parsedPricePerKm = Math.max(0, Number(pricePerKm) >= 0 && String(pricePerKm).trim() !== '' ? Number(pricePerKm) : 0);
     const nowIso = new Date().toISOString();
 
+    const resolvedBusType = routeCoachLayout.busType || '1+2 Sleeper';
+
     const routeObj = {
       _id: targetId,
       name: routeName.trim(),
       busId: assignedBus._id || selectedBusId || 'b1',
       busName: assignedBus.busName || 'Night Bus Royal Star',
       busNumber: assignedBus.chassisNumber || assignedBus.registrationNumber || 'MP-04-NB-1122',
+      acType: routeCoachLayout.acType || 'AC',
+      busType: resolvedBusType,
+      layoutPreset: routeCoachLayout.layoutPreset,
+      totalSeats: routeCoachLayout.seatConfiguration?.length || routeCoachLayout.totalSeats || 36,
+      lowerFare: Number(routeCoachLayout.lowerFare) > 0 ? Number(routeCoachLayout.lowerFare) : parsedBaseFare,
+      upperFare: Number(routeCoachLayout.upperFare) > 0 ? Number(routeCoachLayout.upperFare) : parsedBaseFare,
+      seatConfiguration: routeCoachLayout.seatConfiguration || [],
       source: { city: sourceCity.trim(), terminal: sourceTerminal.trim() || `${sourceCity.trim()} Stand` },
       destination: { city: destinationCity.trim(), terminal: destinationTerminal.trim() || `${destinationCity.trim()} Stand` },
       departureTime,
@@ -604,8 +677,29 @@ const SmartRouteBuilderScreen = () => {
         } catch {}
       }
       setRoutes(prev => prev.map(r => (r._id === editingRouteId ? routeObj : r)));
+      upsertOwnerBusPricing(assignedBus, {
+        acType: routeObj.acType,
+        busType: routeObj.busType,
+        layoutPreset: routeObj.layoutPreset,
+        totalSeats: routeObj.totalSeats,
+        fare: routeObj.lowerFare,
+        lowerFare: routeObj.lowerFare,
+        upperFare: routeObj.upperFare,
+        seatConfiguration: routeObj.seatConfiguration,
+      });
+      if (isMongoId(routeObj.busId)) {
+        api.put(`/bus-owner/buses/${routeObj.busId}`, {
+          busType: routeObj.busType,
+          layoutPreset: routeObj.layoutPreset,
+          totalSeats: routeObj.totalSeats,
+          fare: routeObj.lowerFare,
+          lowerFare: routeObj.lowerFare,
+          upperFare: routeObj.upperFare,
+          seatConfiguration: routeObj.seatConfiguration,
+        }).catch(() => {});
+      }
       syncRouteFareToBusStore(routeObj);
-      showToast(`✅ Route settings & ₹${parsedBaseFare} fare synced for "${routeObj.name}"!`);
+      showToast(`✅ Route settings & ₹${parsedBaseFare} layout synced for "${routeObj.name}"!`);
       setEditingRouteId(null);
     } else {
       if (validMongoBus) {
@@ -630,6 +724,27 @@ const SmartRouteBuilderScreen = () => {
         });
       }
       setRoutes(prev => [...newItems, ...prev]);
+      upsertOwnerBusPricing(assignedBus, {
+        acType: routeObj.acType,
+        busType: routeObj.busType,
+        layoutPreset: routeObj.layoutPreset,
+        totalSeats: routeObj.totalSeats,
+        fare: routeObj.lowerFare,
+        lowerFare: routeObj.lowerFare,
+        upperFare: routeObj.upperFare,
+        seatConfiguration: routeObj.seatConfiguration,
+      });
+      if (isMongoId(routeObj.busId)) {
+        api.put(`/bus-owner/buses/${routeObj.busId}`, {
+          busType: routeObj.busType,
+          layoutPreset: routeObj.layoutPreset,
+          totalSeats: routeObj.totalSeats,
+          fare: routeObj.lowerFare,
+          lowerFare: routeObj.lowerFare,
+          upperFare: routeObj.upperFare,
+          seatConfiguration: routeObj.seatConfiguration,
+        }).catch(() => {});
+      }
       syncRouteFareToBusStore(routeObj);
       showToast(
         autoGenerateReturn
@@ -1781,7 +1896,7 @@ const SmartRouteBuilderScreen = () => {
                   <div style={{ position: 'relative' }}>
                     <select
                       value={selectedBusId}
-                      onChange={(e) => setSelectedBusId(e.target.value)}
+                      onChange={(e) => handleSelectRouteCoach(e.target.value)}
                       style={{
                         width: '100%',
                         padding: '11px 14px 11px 36px',
@@ -2358,6 +2473,40 @@ const SmartRouteBuilderScreen = () => {
                   </label>
                 )}
               </div>
+            </div>
+
+            {/* Card 2C: Coach Layout, AC/Non-AC & Selective Seat/Berth Pricing (2+1, 1+1, 2+2, 2+3, Sleeper) */}
+            <div style={{
+              background: '#ffffff',
+              borderRadius: '18px',
+              padding: '14px',
+              marginBottom: '16px',
+              border: '1px solid #e2e8f0',
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.03)',
+            }}>
+              <div style={{ marginBottom: '10px' }}>
+                <div style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+                  Coach Seat Layout & Selective Fare Chart
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                  Set AC / Non-AC, 2+1 / 1+1 / 2+2 / 2+3 / Sleeper, separate Upper & Lower rates, or tap any seat to set its price.
+                </div>
+              </div>
+              <BusLayoutPricePainter
+                layoutPreset={routeCoachLayout.layoutPreset}
+                totalSeats={routeCoachLayout.totalSeats}
+                lowerFare={routeCoachLayout.lowerFare}
+                upperFare={routeCoachLayout.upperFare}
+                seatConfiguration={routeCoachLayout.seatConfiguration}
+                acType={routeCoachLayout.acType}
+                busName={(fleetBuses.find((b) => String(b._id) === String(selectedBusId)) || {}).busName || routeName || 'Route Coach'}
+                onChange={(patch) => {
+                  setRouteCoachLayout((prev) => ({ ...prev, ...patch }));
+                  if (patch.lowerFare !== undefined && Number(patch.lowerFare) >= 1) {
+                    setBaseFare(Number(patch.lowerFare));
+                  }
+                }}
+              />
             </div>
 
             {/* Card 3: Intermediate Waypoints & Food Plazas */}

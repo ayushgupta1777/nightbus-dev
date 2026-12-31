@@ -279,7 +279,9 @@ const SearchScreen = () => {
         color: '#ffffff',
       }}>
         <button
-          onClick={() => navigate(-1)}
+          type="button"
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+          aria-label="Go Back"
           style={{
             width: '40px',
             height: '40px',

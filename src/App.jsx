@@ -1,6 +1,6 @@
 // ==================== src/App.jsx (100% AUTHENTIC MOBILE APP SHELL) ====================
-import React, { useState, useEffect } from 'react';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Routes, Route, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { BellRing } from 'lucide-react';
 import Header from './components/Header';
@@ -61,7 +61,37 @@ function App() {
   const [routeTransitioning, setRouteTransitioning] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const navigationType = useNavigationType();
+  const scrollContainerRef = useRef(null);
+  const scrollPositionsRef = useRef({});
   const user = useSelector((state) => state.auth.user);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      scrollPositionsRef.current[location.key] = el.scrollTop;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [location.key]);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    const targetTop =
+      navigationType === 'POP'
+        ? (scrollPositionsRef.current[location.key] ?? 0)
+        : 0;
+    const applyScroll = () => {
+      if (el) el.scrollTop = targetTop;
+      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: navigationType === 'POP' ? targetTop : 0, behavior: 'auto' });
+      }
+    };
+    applyScroll();
+    const rafId = requestAnimationFrame(applyScroll);
+    return () => cancelAnimationFrame(rafId);
+  }, [location.key, location.pathname, location.search, navigationType]);
 
   useEffect(() => {
     setRouteTransitioning(true);
@@ -155,7 +185,7 @@ function App() {
       {/* ─── Authentic Native Mobile Container ────────────── */}
       <div className={`phone-device-shell ${viewMode === 'web' ? 'web-mode' : ''}`}>
         {/* Scrollable Mobile Screen Content */}
-        <div className="mobile-screen-scroll">
+        <div className="mobile-screen-scroll" ref={scrollContainerRef}>
           <Routes>
             {/* Customer Experience Routes */}
             <Route path="/" element={<HomeScreen />} />

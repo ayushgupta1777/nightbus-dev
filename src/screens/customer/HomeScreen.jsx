@@ -44,6 +44,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { NightBusHighwayStrip } from '../../components/BusRoadAnimation';
+import AppWalkthroughGuide from '../../components/AppWalkthroughGuide';
 import {
   DEFAULT_HERO_BANNERS,
   DEFAULT_AD_SLIDES,
@@ -2456,6 +2457,7 @@ const HomeScreen = () => {
         </section>
 
       </div>
+      <AppWalkthroughGuide user={user} activeRole={activeRole} />
     </div>
   );
 };

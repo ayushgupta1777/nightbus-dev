@@ -493,7 +493,9 @@ const BookingConfirmationScreen = () => {
         color: '#ffffff',
       }}>
         <button
-          onClick={() => navigate(-1)}
+          type="button"
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+          aria-label="Go Back"
           style={{
             width: '38px',
             height: '38px',

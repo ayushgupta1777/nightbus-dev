@@ -174,10 +174,22 @@ const SeatSelectionScreen = () => {
         zIndex: 80,
       }}>
         <button
-          onClick={() => navigate(-1)}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
+          type="button"
+          onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
+          aria-label="Go Back"
+          style={{
+            background: '#f1f5f9',
+            border: 'none',
+            borderRadius: '10px',
+            width: '38px',
+            height: '38px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
         >
-          <ArrowLeft size={22} color="#0f172a" />
+          <ArrowLeft size={20} color="#0f172a" />
         </button>
         <div style={{ textAlign: 'center' }}>
           <span style={{ fontSize: '16px', fontWeight: 700, color: '#0f172a', display: 'block' }}>

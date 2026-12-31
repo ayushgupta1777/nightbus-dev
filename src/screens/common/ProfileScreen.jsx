@@ -27,8 +27,10 @@ import {
   LogOut, 
   ChevronRight,
   SlidersHorizontal,
-  Pencil
+  Pencil,
+  Compass
 } from 'lucide-react';
+import { APP_GUIDE_REPLAY_KEY, APP_GUIDE_OPEN_EVENT } from '../../components/AppWalkthroughGuide';
 
 const ProfileScreen = ({ onOpenRoleModal }) => {
   const dispatch = useDispatch();
@@ -474,6 +476,24 @@ const ProfileScreen = ({ onOpenRoleModal }) => {
                 </div>
               )}
             </div>
+
+            <div style={{ height: '1px', backgroundColor: '#f1f5f9' }} />
+
+            <MenuOption
+              icon={Compass}
+              label="How to Use NightBus (App Guide)"
+              subLabel="Replay Bus, Yatra, Rental, Marketplace & GPS intro"
+              color="#4f46e5"
+              onPress={() => {
+                try {
+                  localStorage.setItem(APP_GUIDE_REPLAY_KEY, 'true');
+                } catch {}
+                navigate('/');
+                setTimeout(() => {
+                  window.dispatchEvent(new Event(APP_GUIDE_OPEN_EVENT));
+                }, 60);
+              }}
+            />
 
             <div style={{ height: '1px', backgroundColor: '#f1f5f9' }} />
 
