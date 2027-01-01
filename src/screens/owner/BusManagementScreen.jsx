@@ -720,6 +720,7 @@ const BusManagementScreen = () => {
     insuranceNumber: '',
     fitnessNumber: '',
     permitNumber: '',
+    fastagNumber: '',
     rcPhoto: '',
     insurancePhoto: '',
     fitnessPhoto: '',
@@ -2762,6 +2763,7 @@ const BusManagementScreen = () => {
                 insuranceNumber: insuranceVal,
                 fitnessNumber: newBus.fitnessNumber.trim().toUpperCase(),
                 permitNumber: newBus.permitNumber.trim().toUpperCase(),
+                fastagNumber: (newBus.fastagNumber || '').trim().toUpperCase(),
                 rcPhoto: newBus.rcPhoto,
                 insurancePhoto: newBus.insurancePhoto,
                 fitnessPhoto: newBus.fitnessPhoto,
@@ -2979,6 +2981,20 @@ const BusManagementScreen = () => {
                     value={newBus.chassisNumber}
                     onChange={(e) => setNewBus({ ...newBus, chassisNumber: e.target.value })}
                     style={{ width: '100%', padding: '8px 10px', border: '1px solid #cbd5e1', borderRadius: '9px', fontSize: '12.5px', marginTop: '4px', boxSizing: 'border-box', textTransform: 'uppercase', backgroundColor: '#ffffff' }}
+                  />
+                </div>
+
+                {/* 3B. FASTag Number (Optional — Links Toll Expenses to Net Profit) */}
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 800, color: '#0369a1' }}>
+                    FASTag Tag / ID Number — Optional (Auto-Tracks Tolls & Net Profit)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. FASTAG-NB-441122 or 341759028812"
+                    value={newBus.fastagNumber || ''}
+                    onChange={(e) => setNewBus({ ...newBus, fastagNumber: e.target.value })}
+                    style={{ width: '100%', padding: '8px 10px', border: '1px solid #bae6fd', borderRadius: '9px', fontSize: '12.5px', marginTop: '4px', boxSizing: 'border-box', textTransform: 'uppercase', backgroundColor: '#f0f9ff' }}
                   />
                 </div>
 

@@ -35,7 +35,26 @@ const RefundTrackerBadge = ({
           : '5-7 business days to original Bank / UPI');
 
   const amount = Number(booking.refundAmount ?? booking.partialRefundAmount ?? 0);
-  const percent = booking.refundPercent ?? booking.refundPercentage ?? 0;
+  const fee = Number(booking.cancellationFee ?? 0);
+  const origPaid = Number(booking.originalPaidAmount ?? (amount + fee) ?? booking.amount ?? 0);
+  const percent = booking.refundPercent ?? booking.refundPercentage ?? (origPaid > 0 ? Math.round((amount / origPaid) * 100) : 0);
+  const processedBy =
+    liveRefund?.processedBy ||
+    booking.refundProcessedBy ||
+    (booking.cancelledBy === 'admin'
+      ? 'NightBus Support Desk (Admin)'
+      : booking.cancelledBy === 'owner'
+        ? 'Bus Operator Desk'
+        : 'Automated NightBus Refund System');
+  const destinationLabel =
+    liveRefund?.refundDestination ||
+    booking.refundDestination ||
+    (refundMethod === 'wallet'
+      ? 'NightBus App Wallet (Instant Credit)'
+      : `Original Payment Source (${booking.paymentMethod ? String(booking.paymentMethod).toUpperCase() : 'Razorpay / UPI / Bank'})`);
+  const cancelledAtText = booking.cancelledAt
+    ? new Date(booking.cancelledAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : 'At Cancellation';
   const isZeroRefund = amount <= 0;
   const isCompleted = refundStatus === 'completed' || refundStatus === 'processed';
   const isFailed = refundStatus === 'failed';
@@ -193,6 +212,40 @@ const RefundTrackerBadge = ({
             {s.label}
           </div>
         ))}
+      </div>
+
+      {/* Full Refund Audit Trail: Who, What Happened, Where It Went */}
+      <div style={{
+        backgroundColor: dark ? 'rgba(255,255,255,0.05)' : '#ffffff',
+        border: dark ? '1px solid rgba(148,163,184,0.2)' : '1px solid #e2e8f0',
+        borderRadius: '10px',
+        padding: '8px 10px',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+        gap: '6px 10px',
+        fontSize: '10.5px',
+        color: textMuted,
+      }}>
+        <div>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', opacity: 0.75 }}>Processed By</div>
+          <div style={{ fontWeight: 800, color: textPrimary }}>{processedBy}</div>
+        </div>
+        <div>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', opacity: 0.75 }}>Refund Destination</div>
+          <div style={{ fontWeight: 800, color: isWallet ? '#4338ca' : '#0369a1' }}>{destinationLabel}</div>
+        </div>
+        <div>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', opacity: 0.75 }}>Fare Breakdown</div>
+          <div style={{ fontWeight: 700, color: textPrimary }}>
+            Paid ₹{origPaid.toLocaleString()} − Fee ₹{fee.toLocaleString()} = <strong style={{ color: '#059669' }}>₹{amount.toLocaleString()}</strong>
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', opacity: 0.75 }}>What Happened</div>
+          <div style={{ fontWeight: 700, color: textPrimary }}>
+            {booking.cancellationReason || 'Ticket Cancelled'} • {cancelledAtText}
+          </div>
+        </div>
       </div>
 
       {/* Metadata Row: Razorpay Refund ID, Bank RRN/ARN, ETA */}

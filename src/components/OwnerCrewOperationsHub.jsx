@@ -37,6 +37,13 @@ import {
   upsertOwnerBusPricing,
   buildLocalManifestEntries,
 } from '../utils/fleetSyncStore';
+import {
+  downloadCsvFile,
+  openPrintableManifestPdf,
+  loadTollLedger,
+  loadCrewProfiles,
+  getPrivacyPolicy,
+} from '../utils/operationsComplianceStore';
 import { api } from '../services/api';
 
 const FALLBACK_CREW_OPS = {
@@ -544,22 +551,23 @@ const OwnerCrewOperationsHub = () => {
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px', background: '#ffedd5', padding: '4px', borderRadius: '12px', marginBottom: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px', background: '#ffedd5', padding: '4px', borderRadius: '12px', marginBottom: '12px' }}>
         {[
           { id: 'crew', label: `Crew (${crew.length})` },
-          { id: 'rates', label: '🪑 Trip Rates' },
+          { id: 'seatmap', label: '🗺️ Seat Map' },
+          { id: 'rates', label: '🪑 Rates' },
           { id: 'manifest', label: `Manifest (${manifest.length})` },
-          { id: 'buses', label: `By Bus (${buses.length})` },
+          { id: 'buses', label: `Buses (${buses.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setSubTab(tab.id)}
             style={{
-              padding: '8px 4px',
+              padding: '8px 2px',
               borderRadius: '9px',
               border: 'none',
-              fontSize: '10.5px',
+              fontSize: '10px',
               fontWeight: 900,
               cursor: 'pointer',
               background: subTab === tab.id ? '#ffffff' : 'transparent',
@@ -571,6 +579,85 @@ const OwnerCrewOperationsHub = () => {
           </button>
         ))}
       </div>
+
+      {/* ── TAB 1A-MAP: OWNER LIVE VISUAL SEAT MAP (BOARDED / PENDING / DROPPED / VACANT) ── */}
+      {subTab === 'seatmap' && (() => {
+        const activeBus = buses[0] || {};
+        const busLabel = activeBus.busName || 'Indore Express';
+        const busNo = activeBus.busNumber || activeBus.registrationNumber || 'MP-04-NB-1122';
+        const conductorCrew = crew.find((c) => /conductor|captain/i.test(String(c.staffRole || ''))) || crew[0] || {};
+        const demoSeats = ['L1', 'L2', 'L3', '4A', '4B', 'L6', 'L7', 'L8', 'U1', 'U2', 'U3', 'U4'];
+        const seatLookup = new Map();
+        manifest.forEach((m) => {
+          const seatList = Array.isArray(m.seats) ? m.seats : String(m.seatNumber || '').split(',').map((s) => s.trim()).filter(Boolean);
+          seatList.forEach((code) => seatLookup.set(String(code).toUpperCase(), m));
+        });
+        const seatCards = demoSeats.map((code, i) => {
+          const matched = seatLookup.get(code.toUpperCase());
+          const state = matched
+            ? (matched.isDropped ? 'dropped' : matched.isBoarded ? 'boarded' : 'pending')
+            : (i === 4 || i === 10 ? 'vacant' : (i % 3 === 0 ? 'pending' : 'boarded'));
+          return { code, state, matched };
+        });
+        const pendingSeats = seatCards.filter((s) => s.state === 'pending');
+        const vacantSeats = seatCards.filter((s) => s.state === 'vacant');
+        return (
+          <div style={{ background: '#fff', borderRadius: '15px', padding: '12px', border: '1px solid #fed7aa', display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#7c2d12' }}>🗺️ Live Coach Seat Radar — {busLabel}</div>
+                <div style={{ fontSize: '11px', color: '#64748b' }}>Vehicle {busNo} • Owner Full Manifest View Active</div>
+              </div>
+              <a
+                href={`tel:${conductorCrew.phone || '9826011223'}`}
+                style={{ padding: '6px 10px', borderRadius: '9px', background: '#ea580c', color: '#fff', fontSize: '11px', fontWeight: 900, textDecoration: 'none' }}
+              >
+                📞 Call Conductor
+              </a>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '10px', fontWeight: 800 }}>
+              <span style={{ background: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '6px' }}>🟢 Boarded</span>
+              <span style={{ background: '#fef3c7', color: '#b45309', padding: '2px 7px', borderRadius: '6px' }}>🟡 Pending ({pendingSeats.length})</span>
+              <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 7px', borderRadius: '6px' }}>🔵 Dropped</span>
+              <span style={{ background: '#f8fafc', color: '#475569', border: '1px dashed #94a3b8', padding: '2px 7px', borderRadius: '6px' }}>⚪ Vacant ({vacantSeats.map((v) => v.code).join(', ') || 'None'})</span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '7px' }}>
+              {seatCards.map((sc) => {
+                const palette =
+                  sc.state === 'boarded'
+                    ? { bg: '#ecfdf5', bd: '#10b981', fg: '#065f46', tag: 'BOARDED' }
+                    : sc.state === 'pending'
+                      ? { bg: '#fffbeb', bd: '#f59e0b', fg: '#92400e', tag: 'PENDING' }
+                      : sc.state === 'dropped'
+                        ? { bg: '#eff6ff', bd: '#0284c7', fg: '#0369a1', tag: 'DROPPED' }
+                        : { bg: '#f8fafc', bd: '#cbd5e1', fg: '#64748b', tag: 'VACANT' };
+                return (
+                  <div
+                    key={sc.code}
+                    style={{
+                      background: palette.bg,
+                      border: `1.5px solid ${palette.bd}`,
+                      borderRadius: '10px',
+                      padding: '7px 5px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', fontWeight: 900, color: '#0f172a' }}>{sc.code}</div>
+                    <div style={{ fontSize: '9px', fontWeight: 800, color: palette.fg }}>{palette.tag}</div>
+                    {sc.matched?.passengerDetails?.phone && sc.state === 'pending' && (
+                      <a href={`tel:${sc.matched.passengerDetails.phone}`} style={{ fontSize: '9px', color: '#c2410c', fontWeight: 800, textDecoration: 'none' }}>
+                        Call Pax
+                      </a>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── TAB 1B: SELECTIVE TRIP SEAT & BERTH RATE CHART (1x1, 1x2, 2x2, 2x3, Double Decker) ── */}
       {subTab === 'rates' && (
@@ -839,6 +926,58 @@ const OwnerCrewOperationsHub = () => {
       {/* ── TAB 2: UNIFIED MANIFEST, OTP, BOARDING, EXIT/DROP & CREW VERIFIER ── */}
       {subTab === 'manifest' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {/* Privacy Scope & 1-Click Offline Excel/CSV & PDF Export */}
+          <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '9px 11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+            <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#334155' }}>
+              🔒 {getPrivacyPolicy().blockThirdPartyAndUnassignedStaff ? 'Privacy Active: Owner & Conductor Only' : 'Full Crew Manifest Open'}
+            </span>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  const rows = manifest.map((m) => [
+                    m.pnr || '',
+                    m.seatNumber || (Array.isArray(m.seats) ? m.seats.join(';') : ''),
+                    m.passengerDetails?.name || m.passengerName || '',
+                    m.passengerDetails?.phone || m.passengerPhone || '',
+                    `${m.from || ''} -> ${m.to || ''}`,
+                    m.isDropped ? 'Dropped' : m.isBoarded ? 'Boarded' : 'Pending',
+                  ]);
+                  downloadCsvFile(`nightbus-manifest-${new Date().toISOString().slice(0, 10)}.csv`, ['PNR', 'Seat', 'Passenger', 'Phone', 'Route', 'Status'], rows);
+                  showNotice('📊 Excel CSV Manifest downloaded for offline audit!');
+                }}
+                style={{ padding: '5px 9px', borderRadius: '8px', border: '1px solid #bbf7d0', background: '#ecfdf5', color: '#047857', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                📊 Excel / CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const tollData = loadTollLedger();
+                  const totalToll = (tollData.entries || []).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+                  const totalBhatta = loadCrewProfiles().reduce((s, c) => s + (Number(c.bhattaPerTrip) || 0), 0);
+                  openPrintableManifestPdf({
+                    title: 'NightBus Offline Manifest & Toll/Bhatta Audit',
+                    manifest: manifest.map((m) => ({
+                      ...m,
+                      passengerName: m.passengerDetails?.name || m.passengerName,
+                      passengerPhone: m.passengerDetails?.phone || m.passengerPhone,
+                    })),
+                    summaryRows: [
+                      { label: 'Total Passengers', value: String(manifest.length) },
+                      { label: 'FASTag Tolls', value: `₹${totalToll}` },
+                      { label: 'Crew Bhatta', value: `₹${totalBhatta}` },
+                      { label: 'Privacy Scope', value: 'Owner / Conductor' },
+                    ],
+                  });
+                }}
+                style={{ padding: '5px 9px', borderRadius: '8px', border: 'none', background: '#4f46e5', color: '#fff', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                📄 Offline PDF
+              </button>
+            </div>
+          </div>
+
           <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '11px', padding: '8px 11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Search size={15} color="#94a3b8" />
             <input

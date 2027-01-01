@@ -169,6 +169,7 @@ const HomeScreen = () => {
       const existingRaw = localStorage.getItem('nightbus_sos_alerts');
       const existing = existingRaw ? JSON.parse(existingRaw) : [];
       localStorage.setItem('nightbus_sos_alerts', JSON.stringify([sosPayload, ...(Array.isArray(existing) ? existing : [])].slice(0, 20)));
+      window.dispatchEvent(new CustomEvent('nightbus_sos_dispatched', { detail: sosPayload }));
     } catch {}
 
     if (hasLiveBackendToken()) {

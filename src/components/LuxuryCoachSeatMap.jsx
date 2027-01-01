@@ -188,7 +188,11 @@ const LuxuryCoachSeatMap = ({
   coachTitle = '40-Berth Multi-Axle Volvo Luxury Cabin',
 }) => {
   const presetMeta = layoutPreset ? getLayoutPresetById(layoutPreset) : null;
-  const effectiveSeaterOnly = presetMeta ? !presetMeta.isDoubleDecker : isSeaterOnly;
+  const effectiveSeaterOnly = Boolean(
+    isSeaterOnly ||
+    upperSeats.length === 0 ||
+    (presetMeta && !presetMeta.isDoubleDecker)
+  );
   const activeLeftCols = presetMeta
     ? activeDeck === 'upper' && presetMeta.upperLeft
       ? presetMeta.upperLeft

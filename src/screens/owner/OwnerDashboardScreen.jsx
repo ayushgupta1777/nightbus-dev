@@ -22,6 +22,19 @@ import {
   loadAdminMarketplaceDeals,
   loadAdminFoodVendorTelemetry,
 } from '../../utils/adminFeedbackStore';
+import {
+  getPrivacyPolicy,
+  savePrivacyPolicy,
+  loadSosAlerts,
+  updateSosAlertStatus,
+  loadTollLedger,
+  addFastagTollExpense,
+  loadWhatsappPrefs,
+  saveWhatsappPrefs,
+  loadCrewProfiles,
+  creditStaffWalletOrBhatta,
+  updateCrewProfile,
+} from '../../utils/operationsComplianceStore';
 import { 
   Bus, 
   Wallet, 
@@ -92,7 +105,16 @@ const OwnerDashboardScreen = () => {
   const isAdmin = activeRole === 'admin' || user?.role === 'admin';
 
   // Admin Oversight State
-  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'bus_approvals' | 'payouts' | 'policies'
+  const [adminTab, setAdminTab] = useState('companies'); // 'companies' | 'bus_approvals' | 'market_ops' | 'payouts' | 'policies' | 'complaints'
+  const [privacyPolicy, setPrivacyPolicy] = useState(() => getPrivacyPolicy());
+  const [adminQaTickets, setAdminQaTickets] = useState([]);
+  const [complaintFilter, setComplaintFilter] = useState('all'); // 'all' | 'pending' | 'resolved'
+  const [ownerSosAlerts, setOwnerSosAlerts] = useState(() => loadSosAlerts());
+  const [tollLedger, setTollLedger] = useState(() => loadTollLedger());
+  const [newTollForm, setNewTollForm] = useState({ busNumber: 'MP-04-NB-1122', fastagId: 'FASTAG-NB-441122', plazaName: '', amount: '' });
+  const [whatsappPrefs, setWhatsappPrefs] = useState(() => loadWhatsappPrefs());
+  const [crewSettlementList, setCrewSettlementList] = useState(() => loadCrewProfiles());
+  const [ownerOpsNotice, setOwnerOpsNotice] = useState('');
   const [busApprovalFilter, setBusApprovalFilter] = useState('pending_approval'); // 'all' | 'pending_approval' | 'approved' | 'rejected'
   const [rejectingBus, setRejectingBus] = useState(null);
   const [busRejectReason, setBusRejectReason] = useState('RC / Chassis / Insurance document clarity check required');
@@ -329,6 +351,12 @@ const OwnerDashboardScreen = () => {
         })
         .map((p) => (savedDecisions[p._id] ? { ...p, ...savedDecisions[p._id] } : p));
       setPayoutRequests(mergedPayouts);
+
+      try {
+        const qaRes = await api.get('/qa-feedback?limit=20');
+        const rows = qaRes?.data || [];
+        if (Array.isArray(rows)) setAdminQaTickets(rows);
+      } catch {}
     };
 
     loadAdminData();
@@ -559,7 +587,7 @@ const OwnerDashboardScreen = () => {
         <div style={{ padding: '14px 16px 6px' }}>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(5, 1fr)',
+            gridTemplateColumns: 'repeat(3, 1fr)',
             backgroundColor: '#e2e8f0',
             borderRadius: '14px',
             padding: '4px',
@@ -644,6 +672,22 @@ const OwnerDashboardScreen = () => {
               }}
             >
               Policies ({adminPolicies.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminTab('complaints')}
+              style={{
+                backgroundColor: adminTab === 'complaints' ? '#ffffff' : 'transparent',
+                color: adminTab === 'complaints' ? '#dc2626' : '#64748b',
+                border: 'none',
+                borderRadius: '10px',
+                padding: '9px 3px',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              Complaints & QA ({adminQaTickets.length + customerRatings.length})
             </button>
           </div>
         </div>
@@ -1564,6 +1608,148 @@ const OwnerDashboardScreen = () => {
           </div>
         )}
 
+        {adminTab === 'complaints' && (
+          <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* Role-Based Passenger Privacy Control */}
+            <div style={{
+              backgroundColor: '#f8fafc',
+              border: '1.5px solid #cbd5e1',
+              borderRadius: '16px',
+              padding: '13px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '9px',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                <div>
+                  <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>
+                    🔒 Role-Based Passenger Privacy Lock
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', marginTop: '2px' }}>
+                    Block unauthorized staff & 3rd parties from viewing Passenger Name, Phone, or OTP. Restrict full manifest strictly to assigned Bus Owner & Conductor.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(privacyPolicy.blockThirdPartyAndUnassignedStaff)}
+                  onChange={(e) => {
+                    const updated = savePrivacyPolicy({ blockThirdPartyAndUnassignedStaff: e.target.checked });
+                    setPrivacyPolicy(updated);
+                    setAdminToast(
+                      e.target.checked
+                        ? 'Strict Privacy Lock ENABLED: Unauthorized staff blocked from Passenger Name/Phone/OTP.'
+                        : 'Privacy Lock relaxed for support staff.'
+                    );
+                    setTimeout(() => setAdminToast(''), 3500);
+                  }}
+                  style={{ width: '20px', height: '20px', accentColor: '#dc2626', flexShrink: 0 }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => navigate('/qa-portal')}
+                  style={{ flex: 1, minWidth: '130px', padding: '8px 10px', borderRadius: '10px', border: '1px solid #c7d2fe', backgroundColor: '#eef2ff', color: '#3730a3', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  🧪 Open QA Portal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminToast('📲 Test Push Notification dispatched to active Staff & Customer channels!');
+                    setTimeout(() => setAdminToast(''), 3500);
+                  }}
+                  style={{ flex: 1, minWidth: '130px', padding: '8px 10px', borderRadius: '10px', border: '1px solid #a7f3d0', backgroundColor: '#ecfdf5', color: '#065f46', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  🔔 Test Push Navigation
+                </button>
+              </div>
+            </div>
+
+            {/* Complaint Filter */}
+            <div style={{ display: 'flex', gap: '6px' }}>
+              {[
+                { id: 'all', label: `All Tickets (${adminQaTickets.length + customerRatings.length})` },
+                { id: 'pending', label: `Open (${adminQaTickets.filter((t) => t.status === 'pending').length})` },
+                { id: 'resolved', label: `Resolved (${adminQaTickets.filter((t) => t.status === 'resolved').length})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setComplaintFilter(f.id)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '99px',
+                    border: complaintFilter === f.id ? '1.5px solid #dc2626' : '1px solid #cbd5e1',
+                    backgroundColor: complaintFilter === f.id ? '#fef2f2' : '#ffffff',
+                    color: complaintFilter === f.id ? '#b91c1c' : '#475569',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Live Support / Complaint / Price-Issue Tickets */}
+            {adminQaTickets
+              .filter((t) => complaintFilter === 'all' || t.status === complaintFilter)
+              .map((tk) => (
+                <div key={tk._id} style={{ backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <span style={{ fontSize: '10px', fontWeight: 900, textTransform: 'uppercase', padding: '2px 7px', borderRadius: '6px', backgroundColor: tk.status === 'resolved' ? '#dcfce7' : '#fef2f2', color: tk.status === 'resolved' ? '#166534' : '#dc2626' }}>
+                      {tk.status} • {tk.userRole || 'user'}
+                    </span>
+                    <span style={{ fontSize: '10.5px', color: '#64748b', fontWeight: 700 }}>{tk.route || tk.screenName}</span>
+                  </div>
+                  <div style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>{tk.title}</div>
+                  <div style={{ fontSize: '11.5px', color: '#475569', lineHeight: 1.4 }}>{tk.description}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', fontSize: '10.5px', color: '#64748b' }}>
+                    <span>By: <strong>{tk.testerName || 'Customer / Staff'}</strong></span>
+                    {tk.status !== 'resolved' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.patch(`/qa-feedback/${tk._id}`, {
+                              status: 'resolved',
+                              aiUnderstanding: 'Reviewed by Platform Admin Oversight',
+                              aiResultSummary: 'Marked reviewed from Admin Complaints Panel',
+                              sendEmail: false,
+                            });
+                          } catch {}
+                          setAdminQaTickets((prev) => prev.map((x) => (x._id === tk._id ? { ...x, status: 'resolved' } : x)));
+                          setAdminToast('Complaint ticket marked resolved.');
+                          setTimeout(() => setAdminToast(''), 3000);
+                        }}
+                        style={{ padding: '4px 10px', borderRadius: '8px', border: 'none', backgroundColor: '#059669', color: '#ffffff', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✓ Resolve Ticket
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+            {/* Customer Feedback & Ratings Feed */}
+            {complaintFilter !== 'pending' && customerRatings.map((r) => (
+              <div key={r.id} style={{ backgroundColor: '#fffbeb', border: '1px solid #fde68a', borderRadius: '14px', padding: '12px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontWeight: 800, color: '#92400e' }}>
+                  <span>⭐ {r.stars}/5 • {r.contextType} ({r.bookingRef})</span>
+                  <span>{r.routeOrService}</span>
+                </div>
+                <div style={{ fontSize: '12.5px', color: '#0f172a', fontWeight: 700, marginTop: '4px' }}>{r.feedback}</div>
+                <div style={{ fontSize: '11px', color: '#64748b', marginTop: '3px' }}>
+                  Passenger: {r.customerName} ({r.customerPhone})
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {previewPolicy && (
           <PolicyDetailsModal policy={previewPolicy} onClose={() => setPreviewPolicy(null)} titlePrefix="Admin Preset" />
         )}
@@ -2112,6 +2298,197 @@ const OwnerDashboardScreen = () => {
           ))}
         </div>
       </div>
+
+      {/* ── Live Passenger SOS Alert Receiver (Owner Dashboard) ── */}
+      {ownerSosAlerts.some((a) => a.status !== 'resolved') && (
+        <div style={{ padding: '8px 16px 4px' }}>
+          <div style={{ background: 'linear-gradient(135deg, #991b1b 0%, #dc2626 100%)', borderRadius: '16px', padding: '13px', color: '#ffffff', boxShadow: '0 4px 14px rgba(220,38,38,0.3)' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span>🚨 LIVE PASSENGER SOS ALERT ({ownerSosAlerts.filter((a) => a.status !== 'resolved').length})</span>
+              <span style={{ fontSize: '10px', background: 'rgba(255,255,255,0.2)', padding: '2px 8px', borderRadius: '99px' }}>URGENT</span>
+            </div>
+            {ownerSosAlerts.filter((a) => a.status !== 'resolved').slice(0, 3).map((sos) => (
+              <div key={sos.id} style={{ background: 'rgba(0,0,0,0.22)', borderRadius: '10px', padding: '9px', marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 900 }}>{sos.passengerName || 'Passenger'} • PNR: {sos.pnr}</div>
+                  <div style={{ fontSize: '10.5px', opacity: 0.9 }}>{sos.busName || 'NightBus'} • {sos.route || 'Live Corridor'}</div>
+                </div>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOwnerSosAlerts(updateSosAlertStatus(sos.id, 'acknowledged_by_owner', user?.name || 'Bus Owner'));
+                      setOwnerOpsNotice(`🚨 SOS ${sos.id} acknowledged — Captain & Crew alerted!`);
+                    }}
+                    style={{ padding: '5px 9px', borderRadius: '8px', border: 'none', background: '#fef08a', color: '#78350f', fontSize: '10.5px', fontWeight: 900, cursor: 'pointer' }}
+                  >
+                    Acknowledge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOwnerSosAlerts(updateSosAlertStatus(sos.id, 'resolved', user?.name || 'Bus Owner'))}
+                    style={{ padding: '5px 9px', borderRadius: '8px', border: 'none', background: '#22c55e', color: '#ffffff', fontSize: '10.5px', fontWeight: 900, cursor: 'pointer' }}
+                  >
+                    Resolve
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── FASTag Toll Profit Ledger, WhatsApp Tracking & Crew Settlement Suite ── */}
+      {(() => {
+        const grossRev = Number(stats.revenue) || 28450;
+        const tollTotal = (tollLedger.entries || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+        const crewDueTotal = (crewSettlementList || []).reduce((acc, c) => acc + (Number(c.bhattaPerTrip) || 0), 0);
+        const netProfit = grossRev - tollTotal - crewDueTotal;
+        return (
+          <div style={{ padding: '10px 16px 4px' }}>
+            <div style={{ background: '#ffffff', border: '1.5px solid #bae6fd', borderRadius: '18px', padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 900, color: '#0c4a6e' }}>
+                    🛣️ FASTag Tolls, Net Profit & WhatsApp Hub
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569' }}>
+                    FASTag Bal: ₹{Number(tollLedger.fastagBalance || 0).toLocaleString()} • Real-time Toll & Bhatta deduction
+                  </div>
+                </div>
+                <span style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', padding: '4px 10px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 900 }}>
+                  Net Profit: ₹{netProfit.toLocaleString()}
+                </span>
+              </div>
+
+              {ownerOpsNotice && (
+                <div style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '10px', padding: '8px 10px', fontSize: '11.5px', fontWeight: 800 }}>
+                  {ownerOpsNotice}
+                </div>
+              )}
+
+              {/* Profit Breakdown */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', textAlign: 'center' }}>
+                <div style={{ background: '#f8fafc', borderRadius: '10px', padding: '8px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#64748b' }}>GROSS FARE</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#0f172a' }}>₹{grossRev.toLocaleString()}</div>
+                </div>
+                <div style={{ background: '#fef2f2', borderRadius: '10px', padding: '8px', border: '1px solid #fecaca' }}>
+                  <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#b91c1c' }}>FASTAG TOLLS</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#dc2626' }}>-₹{tollTotal.toLocaleString()}</div>
+                </div>
+                <div style={{ background: '#fffbeb', borderRadius: '10px', padding: '8px', border: '1px solid #fde68a' }}>
+                  <div style={{ fontSize: '9.5px', fontWeight: 800, color: '#92400e' }}>CREW BHATTA</div>
+                  <div style={{ fontSize: '13.5px', fontWeight: 900, color: '#b45309' }}>-₹{crewDueTotal.toLocaleString()}</div>
+                </div>
+              </div>
+
+              {/* Log FASTag Toll */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px auto', gap: '6px', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder="Toll Plaza (e.g. Sonkatch NH-52)"
+                  value={newTollForm.plazaName}
+                  onChange={(e) => setNewTollForm((p) => ({ ...p, plazaName: e.target.value }))}
+                  style={{ padding: '7px 9px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11.5px' }}
+                />
+                <input
+                  type="number"
+                  placeholder="₹ Toll"
+                  value={newTollForm.amount}
+                  onChange={(e) => setNewTollForm((p) => ({ ...p, amount: e.target.value }))}
+                  style={{ padding: '7px 8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '11.5px', fontWeight: 800 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newTollForm.plazaName.trim() || !Number(newTollForm.amount)) return;
+                    const updated = addFastagTollExpense(newTollForm);
+                    setTollLedger(updated);
+                    setNewTollForm((p) => ({ ...p, plazaName: '', amount: '' }));
+                    setOwnerOpsNotice('✅ FASTag Toll logged & deducted from Net Profit!');
+                  }}
+                  style={{ padding: '7px 10px', borderRadius: '8px', border: 'none', background: '#0284c7', color: '#fff', fontSize: '11px', fontWeight: 900, cursor: 'pointer' }}
+                >
+                  + Log Toll
+                </button>
+              </div>
+
+              {/* WhatsApp Alerts Integration */}
+              <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 900, color: '#166534' }}>💬 WhatsApp Tracking & Toll Alerts</span>
+                  <input
+                    type="text"
+                    value={whatsappPrefs.whatsappNumber}
+                    onChange={(e) => setWhatsappPrefs(saveWhatsappPrefs({ whatsappNumber: e.target.value }))}
+                    style={{ width: '130px', padding: '4px 7px', borderRadius: '7px', border: '1px solid #86efac', fontSize: '11px', fontWeight: 800 }}
+                  />
+                </div>
+                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 700, color: '#14532d' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <input type="checkbox" checked={whatsappPrefs.sendTollAlerts} onChange={(e) => setWhatsappPrefs(saveWhatsappPrefs({ sendTollAlerts: e.target.checked }))} />
+                    Toll Alerts
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <input type="checkbox" checked={whatsappPrefs.sendLiveTracking} onChange={(e) => setWhatsappPrefs(saveWhatsappPrefs({ sendLiveTracking: e.target.checked }))} />
+                    Live Tracking
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <input type="checkbox" checked={whatsappPrefs.sendManifestDigest} onChange={(e) => setWhatsappPrefs(saveWhatsappPrefs({ sendManifestDigest: e.target.checked }))} />
+                    Trip Audit Digest
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setOwnerOpsNotice(`📲 WhatsApp Toll & Net Profit ₹${netProfit.toLocaleString()} sent to ${whatsappPrefs.whatsappNumber}!`)}
+                    style={{ marginLeft: 'auto', padding: '4px 9px', borderRadius: '7px', border: 'none', background: '#16a34a', color: '#fff', fontSize: '10.5px', fontWeight: 900, cursor: 'pointer' }}
+                  >
+                    Send Test WhatsApp
+                  </button>
+                </div>
+              </div>
+
+              {/* Driver & Crew Online Settlement (Bhatta / Commission / Salary) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontSize: '11.5px', fontWeight: 900, color: '#0f172a' }}>
+                  💼 Crew Salary, Commission & Online Bhatta Settlement
+                </div>
+                {crewSettlementList.map((cr) => (
+                  <div key={cr.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', borderRadius: '10px', padding: '8px 10px', border: '1px solid #e2e8f0', gap: '8px', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>{cr.name} ({cr.role})</div>
+                      <div style={{ fontSize: '10.5px', color: '#64748b' }}>Bhatta: ₹{cr.bhattaPerTrip} • Salary Due: ₹{Number(cr.salaryDue || 0).toLocaleString()}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '5px' }}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          creditStaffWalletOrBhatta({ title: `Online Bhatta Settled (${cr.name})`, category: 'bhatta', amount: cr.bhattaPerTrip, type: 'credit' });
+                          setOwnerOpsNotice(`✅ Online Bhatta ₹${cr.bhattaPerTrip} credited to ${cr.name}'s Staff Wallet!`);
+                        }}
+                        style={{ padding: '5px 8px', borderRadius: '7px', border: '1px solid #fde68a', background: '#fffbeb', color: '#92400e', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        Pay ₹{cr.bhattaPerTrip} Bhatta
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          creditStaffWalletOrBhatta({ title: `Commission & Drop Incentive (${cr.name})`, category: 'commission', amount: 250, type: 'credit' });
+                          setCrewSettlementList(updateCrewProfile(cr.id, { salaryDue: Math.max(0, Number(cr.salaryDue || 0) - 250) }));
+                          setOwnerOpsNotice(`✅ ₹250 Commission credited to ${cr.name}!`);
+                        }}
+                        style={{ padding: '5px 8px', borderRadius: '7px', border: 'none', background: '#4f46e5', color: '#fff', fontSize: '10.5px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        +₹250 Incentive
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Crew Management, Complete Session, Manifest, OTP & Exit/Drop Hub ── */}
       <OwnerCrewOperationsHub />

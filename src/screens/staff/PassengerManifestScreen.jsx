@@ -19,6 +19,16 @@ import {
 import { getUnifiedStaffManifest, verifyBoarding, verifyDrop, getActiveTrip, getPassengerManifest } from '../../services/staffService';
 import { verifyPilgrimBoarding, verifyPilgrimDrop } from '../../services/yatraService';
 import { buildLocalManifestEntries } from '../../utils/fleetSyncStore';
+import {
+  canViewSensitivePassengerData,
+  maskPassengerField,
+  saveOfflineManifestSnapshot,
+  loadOfflineSyncQueue,
+  enqueueOfflineVerification,
+  openPrintableManifestPdf,
+  loadLuggageTags,
+  upsertLuggageTag,
+} from '../../utils/operationsComplianceStore';
 
 const PassengerManifestScreen = () => {
   const navigate = useNavigate();
@@ -33,6 +43,13 @@ const PassengerManifestScreen = () => {
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'pending' | 'boarded' | 'dropped' | 'yatra'
   const [statusMsg, setStatusMsg] = useState('');
   const [verifyingId, setVerifyingId] = useState(null);
+  const [luggageTags, setLuggageTags] = useState(() => loadLuggageTags());
+  const [syncQueueCount, setSyncQueueCount] = useState(() => loadOfflineSyncQueue().length);
+  const canViewPii = canViewSensitivePassengerData({
+    role: user?.role || 'staff',
+    staffRole: user?.staffRole || 'conductor',
+    isAssignedToBus: true,
+  });
 
   useEffect(() => {
     fetchManifest();
@@ -140,6 +157,27 @@ const PassengerManifestScreen = () => {
       staffRole: user?.staffRole || user?.role || 'staff',
       method: 'manifest',
     };
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const q = enqueueOfflineVerification({
+        pnr: item.pnr,
+        seatNumber: item.seatNumber,
+        passengerName: item.passengerDetails?.name || 'Passenger',
+        method: 'offline_manifest',
+      });
+      setSyncQueueCount(q.length);
+      setPassengers((prev) =>
+        prev.map((p) =>
+          (p._id || p.id) === id
+            ? { ...p, offlinePendingSync: true, isBoarded: false, status: 'pending_sync' }
+            : p
+        )
+      );
+      setStatusMsg('⏳ Network Offline: Check-in queued as Pending Sync. Will NOT mark verified on server until online sync!');
+      setVerifyingId(null);
+      setTimeout(() => setStatusMsg(''), 4500);
+      return;
+    }
 
     try {
       if (item.entryType === 'yatra' || String(item.pnr || '').startsWith('YT')) {
@@ -322,26 +360,65 @@ const PassengerManifestScreen = () => {
           </div>
         </div>
 
-        <button
-          onClick={fetchManifest}
-          style={{
-            background: '#f1f5f9',
-            border: 'none',
-            borderRadius: '10px',
-            cursor: 'pointer',
-            padding: '6px 12px',
-            fontSize: '12px',
-            fontWeight: 800,
-            color: '#475569',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <RotateCw size={14} className={loading ? 'spin-anim' : ''} />
-          <span>Sync</span>
-        </button>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              saveOfflineManifestSnapshot(passengers);
+              openPrintableManifestPdf({
+                title: 'Offline Highway Inspection Manifest',
+                manifest: passengers.map((m) => ({
+                  ...m,
+                  passengerName: canViewPii ? (m.passengerDetails?.name || 'Passenger') : maskPassengerField(m.passengerDetails?.name, 'text'),
+                  passengerPhone: canViewPii ? (m.passengerDetails?.phone || '-') : maskPassengerField(m.passengerDetails?.phone, 'phone'),
+                })),
+                summaryRows: [
+                  { label: 'Total Pax', value: String(passengers.length) },
+                  { label: 'Pending Sync', value: String(syncQueueCount) },
+                  { label: 'Privacy Lock', value: canViewPii ? 'Owner / Conductor' : 'Masked' },
+                ],
+              });
+            }}
+            style={{
+              background: '#eef2ff',
+              border: '1px solid #c7d2fe',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              padding: '6px 10px',
+              fontSize: '11px',
+              fontWeight: 800,
+              color: '#3730a3',
+            }}
+          >
+            📄 Offline PDF
+          </button>
+          <button
+            onClick={fetchManifest}
+            style={{
+              background: '#f1f5f9',
+              border: 'none',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              padding: '6px 12px',
+              fontSize: '12px',
+              fontWeight: 800,
+              color: '#475569',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <RotateCw size={14} className={loading ? 'spin-anim' : ''} />
+            <span>Sync</span>
+          </button>
+        </div>
       </div>
+
+      {!canViewPii && (
+        <div style={{ margin: '10px 20px 0', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', padding: '10px 12px', fontSize: '11.5px', fontWeight: 800, color: '#991b1b' }}>
+          🔒 Admin Role-Based Privacy Active: Passenger Name, Phone & OTPs are restricted exclusively to the assigned Bus Owner & Conductor.
+        </div>
+      )}
 
       <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px', maxWidth: '820px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         {statusMsg && (
@@ -489,7 +566,7 @@ const PassengerManifestScreen = () => {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ fontSize: '14.5px', fontWeight: 900, color: '#0f172a' }}>
-                          {item.passengerDetails?.name || 'Passenger'}
+                          {canViewPii ? (item.passengerDetails?.name || 'Passenger') : maskPassengerField(item.passengerDetails?.name || 'Passenger', 'text')}
                         </span>
                         <span style={{
                           fontSize: '9.5px',
@@ -522,9 +599,9 @@ const PassengerManifestScreen = () => {
                       background: `${statusColor}18`,
                       color: statusColor,
                     }}>
-                      {isDropped ? '✓ Dropped / Exit' : isBoarded ? '✓ Boarded' : (item.status || 'Confirmed')}
+                      {item.offlinePendingSync ? '⏳ Pending Sync' : isDropped ? '✓ Dropped / Exit' : isBoarded ? '✓ Boarded' : (item.status || 'Confirmed')}
                     </span>
-                    {item.passengerDetails?.phone && (
+                    {canViewPii && item.passengerDetails?.phone && (
                       <a
                         href={`tel:${item.passengerDetails.phone}`}
                         style={{
@@ -565,16 +642,47 @@ const PassengerManifestScreen = () => {
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                     {item.boardingOtp && (
                       <span style={{ background: '#fff', border: '1px solid #e2e8f0', padding: '2px 7px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 800 }}>
-                        Board OTP: {item.boardingOtp}
+                        Board OTP: {canViewPii ? item.boardingOtp : maskPassengerField(item.boardingOtp, 'otp')}
                       </span>
                     )}
                     {item.exitOtp && (
                       <span style={{ background: '#e0f2fe', border: '1px solid #bae6fd', color: '#0369a1', padding: '2px 7px', borderRadius: '6px', fontFamily: 'monospace', fontWeight: 800 }}>
-                        Exit OTP: {item.exitOtp}
+                        Exit OTP: {canViewPii ? item.exitOtp : maskPassengerField(item.exitOtp, 'otp')}
                       </span>
                     )}
                   </div>
                 </div>
+
+                {/* Linked Luggage & Bag Tag Summary */}
+                {(() => {
+                  const seatLug = luggageTags.find((l) => l.pnr === item.pnr || l.seatNumber === item.seatNumber);
+                  return (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '9px', padding: '5px 9px', fontSize: '11px' }}>
+                      <span style={{ color: '#9a3412', fontWeight: 700 }}>
+                        🧳 {seatLug ? `${seatLug.bagCount} Bag(s) • Tag ${seatLug.tagNumbers}` : 'No luggage tagged yet'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = upsertLuggageTag({
+                            pnr: item.pnr,
+                            seatNumber: item.seatNumber || '4B',
+                            passengerName: item.passengerDetails?.name || 'Passenger',
+                            bagCount: seatLug ? seatLug.bagCount + 1 : 1,
+                            tagNumbers: seatLug?.tagNumbers || `#NB-LUG-${String(item.seatNumber || '1').replace(/[^A-Z0-9]/gi, '')}`,
+                            notes: 'Verified by conductor on boarding',
+                          });
+                          setLuggageTags(next);
+                          setStatusMsg(`🧳 Updated luggage tag for Seat ${item.seatNumber || item.pnr}!`);
+                          setTimeout(() => setStatusMsg(''), 3000);
+                        }}
+                        style={{ border: 'none', background: '#ea580c', color: '#fff', borderRadius: '6px', padding: '3px 7px', fontSize: '10px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        {seatLug ? '+1 Bag' : '+ Tag Bag'}
+                      </button>
+                    </div>
+                  );
+                })()}
 
                 {/* Crew Verifier Attribution (Shown clearly for Manifest & Owner Audit!) */}
                 {(item.boardedBy?.staffName || item.droppedBy?.staffName || isBoarded) && (

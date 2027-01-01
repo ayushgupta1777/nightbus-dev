@@ -438,6 +438,7 @@ const MyBookingsScreen = () => {
     const targetPnr = item.pnr || item.bookingRef || item.displayPnr || undefined;
     const targetOverrideKey = item._id || targetPnr;
     const cancelId = item._id || targetPnr;
+    const origPaid = Number(item.amount || item.totalAmount || breakdown.refundAmount || 0);
     const refundPayload = {
       id: item._id,
       pnr: targetPnr,
@@ -447,6 +448,14 @@ const MyBookingsScreen = () => {
       refundPercent: breakdown.refundPercent,
       cancelledPolicyName: policy.name,
       cancelledMemberIndices: isFullCancel ? undefined : cancelMemberIndices,
+      cancelledAt: new Date().toISOString(),
+      cancelledBy: 'customer',
+      refundProcessedBy: 'NightBus Automated Refund Desk',
+      originalPaidAmount: origPaid,
+      refundMethod: item.paymentMethod === 'wallet' ? 'wallet' : 'razorpay_original_source',
+      refundDestination: item.paymentMethod === 'wallet'
+        ? 'NightBus App Wallet (Instant Credit)'
+        : 'Original Bank / UPI Account (via Razorpay)',
     };
 
     try {
@@ -1000,14 +1009,32 @@ const MyBookingsScreen = () => {
                     <Bus size={20} />
                   </div>
 
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a' }}>{booking.from}</span>
                       <span style={{ color: '#94a3b8', fontSize: '13px' }}>→</span>
                       <span style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a' }}>{booking.to}</span>
                     </div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                      {booking.busName} • {booking.busNumber}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '4px' }}>
+                      <span style={{ fontSize: '12px', color: '#475569', fontWeight: 700 }}>{booking.busName}</span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          backgroundColor: '#fef3c7',
+                          color: '#92400e',
+                          border: '1px solid #f59e0b',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          fontSize: '11px',
+                          fontWeight: 900,
+                          fontFamily: 'monospace',
+                          letterSpacing: '0.4px',
+                        }}
+                      >
+                        🚌 {booking.busNumber || 'MP-04-NB-1122'}
+                      </span>
                     </div>
                   </div>
 
@@ -1768,7 +1795,23 @@ const MyBookingsScreen = () => {
             <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', marginTop: '4px' }}>
               {selectedQRBooking.from} → {selectedQRBooking.to}
             </div>
-            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+            <div style={{
+              margin: '8px auto 4px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              backgroundColor: '#fef3c7',
+              border: '1.5px solid #f59e0b',
+              borderRadius: '10px',
+              padding: '5px 12px',
+              fontSize: '13px',
+              fontWeight: 900,
+              color: '#78350f',
+              fontFamily: 'monospace',
+            }}>
+              🚌 VEHICLE NO: {selectedQRBooking.busNumber || 'MP-04-NB-1122'}
+            </div>
+            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
               Berths: {selectedQRBooking.seats?.join(', ')} • {selectedQRBooking.busName}
             </div>
 

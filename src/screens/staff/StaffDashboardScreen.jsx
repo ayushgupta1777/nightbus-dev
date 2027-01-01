@@ -26,6 +26,7 @@ import {
 import { getActiveTrip, updateTripStatus } from '../../services/staffService';
 import api from '../../services/api';
 import { StaffHeroAnimation } from '../../components/BusRoadAnimation';
+import StaffOperationsHubPanel from '../../components/StaffOperationsHubPanel';
 import {
   addCrewAuthorityRequest,
   loadCrewAuthorityRequests,
@@ -706,6 +707,9 @@ const StaffDashboardScreen = () => {
           );
         })}
       </div>
+
+      {/* Crew Field Operations Suite: Offline Manifest PDF/Sync, Visual Seat Map & Shift, Luggage Tagging, Wallet & Bhatta, Crew Profile */}
+      <StaffOperationsHubPanel user={user} activeTrip={activeTrip} />
 
       {showEmergencyAuthModal && (
         <div

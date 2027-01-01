@@ -520,12 +520,12 @@ const JourneyResultsScreen = () => {
       </div>
 
       <div style={{ padding: '14px 16px 140px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        {/* ─── Filter Pills ─────────────────────────────────────────────────── */}
-        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}>
+        {/* ─── Filter Pills with Live Counts ─────────────────────────────────── */}
+        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px', alignItems: 'center' }}>
           {[
-            { id: 'all', label: 'All Buses' },
-            { id: 'direct', label: 'Direct Trips' },
-            { id: 'connecting', label: 'Connecting' },
+            { id: 'all', label: `All Buses (${journeys.length})` },
+            { id: 'direct', label: `Direct Route (${journeys.filter((j) => j.type === 'direct').length})` },
+            { id: 'connecting', label: `Connecting (${journeys.filter((j) => j.type !== 'direct').length})` },
           ].map((f) => {
             const active = filter === f.id;
             return (
@@ -533,15 +533,16 @@ const JourneyResultsScreen = () => {
                 key={f.id}
                 onClick={() => setFilter(f.id)}
                 style={{
-                  background: active ? '#6366f1' : '#ffffff',
+                  background: active ? '#4f46e5' : '#ffffff',
                   color: active ? '#ffffff' : '#475569',
-                  border: active ? '1px solid #6366f1' : '1px solid #cbd5e1',
+                  border: active ? '1px solid #4f46e5' : '1px solid #cbd5e1',
                   borderRadius: '20px',
-                  padding: '6px 14px',
+                  padding: '7px 14px',
                   fontSize: '12px',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   whiteSpace: 'nowrap',
                   cursor: 'pointer',
+                  boxShadow: active ? '0 2px 8px rgba(79,70,229,0.22)' : 'none',
                 }}
               >
                 {f.label}
@@ -582,38 +583,41 @@ const JourneyResultsScreen = () => {
                 }}
               >
                 {/* 1. Status Badges & Live Tracking Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                     <span style={{
                       fontSize: '10px',
-                      fontWeight: 700,
+                      fontWeight: 800,
                       textTransform: 'uppercase',
-                      padding: '2px 8px',
+                      padding: '3px 8px',
                       borderRadius: '8px',
                       background: journey.type === 'direct' ? '#ecfdf5' : '#fffbeb',
                       color: journey.type === 'direct' ? '#047857' : '#b45309',
+                      border: journey.type === 'direct' ? '1px solid #a7f3d0' : '1px solid #fde68a',
                     }}>
                       {journey.type === 'direct' ? 'Direct Route' : 'Connecting'}
                     </span>
                     <span style={{
                       fontSize: '10px',
-                      fontWeight: 700,
-                      padding: '2px 8px',
+                      fontWeight: 800,
+                      padding: '3px 8px',
                       borderRadius: '8px',
                       background: '#eef2ff',
                       color: '#4338ca',
+                      border: '1px solid #c7d2fe',
                     }}>
                       Instant Confirm
                     </span>
                     {/* Pulsing GPS live tag */}
                     <span style={{
                       fontSize: '10px',
-                      fontWeight: 700,
-                      padding: '2px 8px',
+                      fontWeight: 800,
+                      padding: '3px 8px',
                       borderRadius: '8px',
                       background: '#f0fdf4',
                       color: '#166534',
-                      display: 'flex',
+                      border: '1px solid #bbf7d0',
+                      display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
                     }}>
@@ -622,17 +626,24 @@ const JourneyResultsScreen = () => {
                     </span>
                   </div>
 
-                  <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>
+                  <span style={{
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    padding: '3px 8px',
+                    borderRadius: '8px',
+                    background: Number(journey.availability) <= 6 ? '#fef2f2' : '#f1f5f9',
+                    color: Number(journey.availability) <= 6 ? '#dc2626' : '#334155',
+                  }}>
                     {journey.availability} seats left
                   </span>
                 </div>
 
                 {/* 2. Comprehensive Bus Operator & Fleet Owner Info */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <span>{op.name || primaryLeg.busName}</span>
-                      <ShieldCheck size={16} color="#059669" title="Verified Fleet Partner" />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <div style={{ fontSize: '16px', fontWeight: 900, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{op.name || primaryLeg.busName}</span>
+                      <ShieldCheck size={16} color="#059669" title="Verified Fleet Partner" style={{ flexShrink: 0 }} />
                     </div>
                     {/* Rating pill */}
                     <div style={{
@@ -641,10 +652,11 @@ const JourneyResultsScreen = () => {
                       gap: '4px',
                       background: '#10b981',
                       color: '#ffffff',
-                      padding: '2px 7px',
-                      borderRadius: '6px',
+                      padding: '3px 8px',
+                      borderRadius: '8px',
                       fontSize: '11px',
-                      fontWeight: 700,
+                      fontWeight: 800,
+                      flexShrink: 0,
                     }}>
                       <Star size={11} fill="#ffffff" stroke="#ffffff" />
                       <span>{op.rating || '4.8'}</span>
@@ -652,22 +664,48 @@ const JourneyResultsScreen = () => {
                   </div>
 
                   {/* Registered Owner & Operating Syndicate */}
-                  <div style={{ fontSize: '11px', color: '#4f46e5', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <div style={{ fontSize: '11.5px', color: '#4f46e5', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
                     <Building2 size={12} color="#6366f1" />
-                    <span>Operated by <strong>{op.businessName || 'Verma Fleet Logistics'}</strong></span>
+                    <span>Operator: <strong>{op.businessName || 'Verma Fleet Logistics'}</strong></span>
                     <span style={{ color: '#94a3b8' }}>•</span>
-                    <span style={{ color: '#64748b' }}>Owner: {op.ownerName || 'Rajesh Verma'}</span>
+                    <span style={{ color: '#475569' }}>Owner: <strong>{op.ownerName || 'Rajesh Verma'}</strong></span>
                   </div>
 
-                  {/* Coach Type & Registration Plate */}
-                  <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span>{op.coachModel || primaryLeg.busType}</span>
-                    <span style={{ color: '#cbd5e1' }}>|</span>
-                    <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#334155', background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', fontSize: '11px' }}>
-                      {op.regNumber || primaryLeg.busNumber}
+                  {/* Coach Type, RTA Vehicle Plate & On-Time Performance */}
+                  <div style={{ fontSize: '11.5px', color: '#475569', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
+                    <span style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      padding: '2px 7px',
+                      borderRadius: '6px',
+                      fontWeight: 700,
+                      color: '#0f172a',
+                    }}>
+                      {op.coachModel || primaryLeg.busType}
                     </span>
-                    <span style={{ color: '#cbd5e1' }}>|</span>
-                    <span style={{ color: '#059669', fontSize: '11px', fontWeight: 600 }}>⚡ {op.onTimeRate || '98%'} On-Time</span>
+                    <span style={{
+                      fontFamily: 'monospace',
+                      fontWeight: 900,
+                      color: '#78350f',
+                      background: '#fef3c7',
+                      border: '1px solid #f59e0b',
+                      padding: '2px 7px',
+                      borderRadius: '6px',
+                      fontSize: '11px',
+                    }}>
+                      🚌 {op.regNumber || primaryLeg.busNumber}
+                    </span>
+                    <span style={{
+                      background: '#ecfdf5',
+                      border: '1px solid #a7f3d0',
+                      color: '#047857',
+                      padding: '2px 7px',
+                      borderRadius: '6px',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                    }}>
+                      ⚡ {op.onTimeRate || '98%'} On-Time
+                    </span>
                   </div>
                 </div>
 
