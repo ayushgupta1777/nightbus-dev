@@ -116,8 +116,8 @@ const QaTestingPortalScreen = () => {
     }
   };
 
-  const loadAllQaTickets = async () => {
-    setLoading(true);
+  const loadAllQaTickets = async (silent = false) => {
+    if (!silent) setLoading(true);
     let liveList = [];
     try {
       const res = await qaFeedbackService.getFeedback({ limit: 100 });
@@ -169,6 +169,19 @@ const QaTestingPortalScreen = () => {
   useEffect(() => {
     loadAllQaTickets();
   }, []);
+
+  useEffect(() => {
+    const hasActiveLiveRun = tickets.some(
+      (t) =>
+        (t.executionMode === 'live_agent' || t.agentThreadId) &&
+        ['pending', 'in_progress'].includes(t.status)
+    );
+    if (!hasActiveLiveRun) return undefined;
+    const timer = setInterval(() => {
+      loadAllQaTickets(true);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [tickets]);
 
   const handleSubmitNewTest = async (e) => {
     e.preventDefault();
@@ -729,6 +742,53 @@ const QaTestingPortalScreen = () => {
                     </div>
                   </div>
 
+                  {/* Live 6-Step Progress Bar for Live Agent tickets */}
+                  {isLiveAgent && (() => {
+                    const liveStageMap = { queued: 0, triaging: 1, coding: 2, verifying: 3, waiting_approval: 4, committing_pushing: 4, reporting: 4, completed: 5 };
+                    const curIdx = isResolved ? 5 : (liveStageMap[item.agentStage] ?? (item.status === 'in_progress' ? 2 : 0));
+                    const steps = ['1. Received', '2. Reading', '3. Fixing', '4. Testing', '5. Git Push', '6. Done'];
+                    return (
+                      <div style={{ backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '11px', padding: '9px 11px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '10.5px', fontWeight: 900, color: '#4c1d95', textTransform: 'uppercase' }}>
+                            📡 Live Status: {isResolved ? 'Completed & Saved' : String(item.agentStage || 'queued').replace('_', ' ')}
+                          </span>
+                          <a
+                            href={liveTrackUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{ fontSize: '10.5px', fontWeight: 800, color: '#4f46e5', textDecoration: 'underline' }}
+                          >
+                            Open Full Live Screen ↗
+                          </a>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '4px' }}>
+                          {steps.map((lbl, idx) => {
+                            const done = isResolved || idx < curIdx;
+                            const active = !isResolved && idx === curIdx;
+                            return (
+                              <div
+                                key={lbl}
+                                style={{
+                                  textAlign: 'center',
+                                  padding: '4px 3px',
+                                  borderRadius: '6px',
+                                  fontSize: '9.5px',
+                                  fontWeight: 800,
+                                  backgroundColor: done ? '#d1fae5' : active ? '#dbeafe' : '#ffffff',
+                                  color: done ? '#065f46' : active ? '#1e40af' : '#64748b',
+                                  border: active ? '1px solid #3b82f6' : '1px solid #e2e8f0',
+                                }}
+                              >
+                                {done ? '✅ ' : active ? '⚡ ' : ''}{lbl}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
                   {/* Result & Changes Summary Box */}
                   <div style={{
                     backgroundColor: isResolved ? '#ecfdf5' : '#fffbeb',
@@ -1136,7 +1196,7 @@ const QaTestingPortalScreen = () => {
             {/* 2-Option AI Execution Mode Switcher */}
             <div>
               <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
-                Select AI Execution Pipeline (2 Options)
+                Choose Who Should Fix This (2 Options)
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <button
@@ -1156,10 +1216,10 @@ const QaTestingPortalScreen = () => {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 900, color: executionMode === 'live_agent' ? '#3730a3' : '#334155' }}>
                     <Zap size={14} color="#4f46e5" />
-                    <span>Option 1: Live Agent</span>
+                    <span>Option 1: Live Agent (Watch Live)</span>
                   </div>
                   <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
-                    Dispatches immediately to <strong>agent.nightbusjourney.com</strong> with live stage tracker &amp; Git commit/push status.
+                    Starts fixing immediately &amp; shows live step-by-step screen on <strong>agent.nightbusjourney.com</strong> + Fix History here.
                   </div>
                 </button>
 
@@ -1183,7 +1243,7 @@ const QaTestingPortalScreen = () => {
                     <span>Option 2: Automation Pipeline</span>
                   </div>
                   <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
-                    Saves to MongoDB as pending for the existing Auto-Watcher queue without live agent dispatch.
+                    Saves as pending in MongoDB queue for the background Auto-Watcher pipeline.
                   </div>
                 </button>
               </div>

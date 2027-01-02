@@ -798,21 +798,21 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
               {/* Execution Pipeline Switcher: Live Agent vs Automation Pipeline */}
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Execution Mode
+                  Where Should This Request Go?
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   {[
                     {
                       id: 'live_agent',
                       title: 'Live Agent',
-                      desc: 'Instant LangGraph + Live Tracker & Push',
+                      desc: 'Starts now + watch live screen step by step',
                       icon: Zap,
                       accent: '#818cf8'
                     },
                     {
                       id: 'automation_pipeline',
                       title: 'Automation Pipeline',
-                      desc: 'Save in DB for Auto-Watcher Queue',
+                      desc: 'Saves in DB queue for Auto-Watcher',
                       icon: Bot,
                       accent: '#34d399'
                     }
@@ -883,7 +883,7 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 ) : (
                   <>
                     <Send size={15} />
-                    <span>{executionMode === 'live_agent' ? 'Send to Live Agent (Track Live)' : 'Save to Automation Pipeline Queue'}</span>
+                    <span>{executionMode === 'live_agent' ? 'Send to Live Agent (Watch Status Live)' : 'Save to Automation Pipeline Queue'}</span>
                   </>
                 )}
               </button>
