@@ -23,11 +23,15 @@ import {
   FileCode2,
   ImagePlus,
   Trash2,
-  X
+  X,
+  Zap,
+  Bot,
+  GitBranch
 } from 'lucide-react';
 import { compressImageFileToDataUrl, resolveQaImageUrl } from '../../utils/qaImageHelper';
 
 const STAGING_BASE = 'https://ayushgupta1777.github.io/nightbus-dev';
+const AGENT_DASHBOARD_BASE = 'https://agent.nightbusjourney.com/ui';
 
 const TARGET_SCREEN_OPTIONS = [
   { route: '/', screenName: 'HomeScreen', label: 'Home Page (/)' },
@@ -62,6 +66,7 @@ const QaTestingPortalScreen = () => {
   const [customRoute, setCustomRoute] = useState('');
   const [issueType, setIssueType] = useState('feature');
   const [severity, setSeverity] = useState('high');
+  const [executionMode, setExecutionMode] = useState('live_agent'); // 'live_agent' | 'automation_pipeline'
   const [testTitle, setTestTitle] = useState('');
   const [testDescription, setTestDescription] = useState('');
   const [attachedImages, setAttachedImages] = useState([]);
@@ -179,6 +184,7 @@ const QaTestingPortalScreen = () => {
       description: testDescription.trim(),
       type: issueType,
       severity,
+      executionMode,
       route: routeToUse,
       screenName: matchedOpt?.screenName || 'CustomRoute',
       userRole: activeRole || 'customer',
@@ -189,6 +195,7 @@ const QaTestingPortalScreen = () => {
       metadata: {
         userName: testerName.trim() || 'QA Testing Team',
         testerEmail: testerEmail.trim() || 'support@nightbusjourney.com',
+        executionMode,
         submittedFrom: 'QaTestingPortal',
         timestamp: new Date().toISOString(),
       },
@@ -215,6 +222,8 @@ const QaTestingPortalScreen = () => {
         ...payloadWithImages,
         _id: 'local_' + Date.now(),
         status: 'pending',
+        agentStage: executionMode === 'live_agent' ? 'queued' : '',
+        agentTrackUrl: executionMode === 'live_agent' ? `${AGENT_DASHBOARD_BASE}` : '',
         createdAt: new Date().toISOString(),
       };
       setTickets((prev) => [created, ...prev]);
@@ -224,7 +233,11 @@ const QaTestingPortalScreen = () => {
       setAttachedImages([]);
       setPortalTab('history');
       setStatusFilter('all');
-      showToast('✅ Test / QA ticket submitted! Auto-Watcher will resolve it & email support@nightbusjourney.com.');
+      showToast(
+        executionMode === 'live_agent'
+          ? '🚀 Ticket sent to SentinelGraph Live Agent! Click "Track Live Agent ↗" on the card to monitor execution, commit & push.'
+          : '✅ Test / QA ticket saved to Automation Pipeline queue! Auto-Watcher will resolve it & email support@nightbusjourney.com.'
+      );
     } catch (err) {
       showToast('❌ Could not submit ticket: ' + (err?.message || 'Network error'));
     } finally {
@@ -370,26 +383,50 @@ const QaTestingPortalScreen = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={loadAllQaTickets}
-            style={{
-              background: 'rgba(255,255,255,0.18)',
-              border: '1px solid rgba(255,255,255,0.28)',
-              borderRadius: '10px',
-              color: '#ffffff',
-              padding: '6px 10px',
-              fontSize: '11px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
-          >
-            <RefreshCw size={12} />
-            <span>Refresh</span>
-          </button>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <a
+              href={AGENT_DASHBOARD_BASE}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                background: 'rgba(16, 185, 129, 0.22)',
+                border: '1px solid rgba(110, 231, 183, 0.45)',
+                borderRadius: '10px',
+                color: '#ecfdf5',
+                textDecoration: 'none',
+                padding: '6px 10px',
+                fontSize: '11px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <Zap size={12} />
+              <span>Live Agent UI ↗</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={loadAllQaTickets}
+              style={{
+                background: 'rgba(255,255,255,0.18)',
+                border: '1px solid rgba(255,255,255,0.28)',
+                borderRadius: '10px',
+                color: '#ffffff',
+                padding: '6px 10px',
+                fontSize: '11px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <RefreshCw size={12} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Summary KPI Strip */}
@@ -545,17 +582,25 @@ const QaTestingPortalScreen = () => {
               const isRevertQueued = item.status === 'revert_requested' || item.metadata?.actionType === 'revert';
               const isReverted = item.status === 'reverted' || (item.aiResultSummary || '').includes('REVERTED & REVOKED');
               const isResolved = !isRevertQueued && (item.status === 'resolved' || item.status === 'closed' || item.status === 'reverted');
+              const isLiveAgent = item.executionMode === 'live_agent' || Boolean(item.agentThreadId || item.agentTrackUrl);
+              const liveTrackUrl = item.agentTrackUrl || (item._id ? `${AGENT_DASHBOARD_BASE}?ticket=${item._id}` : AGENT_DASHBOARD_BASE);
               const targetRoute = (item.route || '/').startsWith('/') ? item.route || '/' : `/${item.route}`;
               const fullVerifyUrl = item.screenUrl || `${STAGING_BASE}${targetRoute}`;
               const understandingText =
                 item.aiUnderstanding ||
                 (isResolved
                   ? `AI reviewed ${item.screenName || 'this screen'} (${targetRoute}) for ${item.userRole || 'customer'} flow and verified your reported requirement.`
+                  : isLiveAgent
+                  ? `Dispatched to SentinelGraph Live Agent (stage: ${item.agentStage || 'queued'}). Open the Live Agent Tracker to watch code analysis & verification live.`
                   : 'Queued for AI Auto-Watcher — will inspect your test description & update AI understanding here automatically.');
               const resultText =
                 item.aiResultSummary ||
                 item.aiResolutionNotes ||
-                (isResolved ? 'Completed, linted, and deployed to live staging.' : 'Waiting in Auto-Watcher queue (runs every 5 mins).');
+                (isResolved
+                  ? 'Completed, linted, and deployed to live staging.'
+                  : isLiveAgent
+                  ? `Live Agent current stage: ${item.agentStage || 'queued'}${item.gitPushed ? ' • Code committed & pushed to Git!' : ''}`
+                  : 'Waiting in Auto-Watcher queue (runs every 5 mins).');
 
               return (
                 <div
@@ -595,11 +640,29 @@ const QaTestingPortalScreen = () => {
                             ? '⛔ CHANGES REVERTED'
                             : isResolved
                             ? '✅ COMPLETE & FIXED'
+                            : isLiveAgent
+                            ? `⚡ LIVE AGENT: ${String(item.agentStage || 'QUEUED').toUpperCase()}`
                             : '⏳ PENDING AI FIX'}
+                        </span>
+                        <span style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          padding: '2px 7px',
+                          borderRadius: '6px',
+                          backgroundColor: isLiveAgent ? '#ede9fe' : '#f1f5f9',
+                          color: isLiveAgent ? '#5b21b6' : '#475569',
+                        }}>
+                          {isLiveAgent ? '⚡ Live Agent' : '🤖 Auto-Watcher'}
                         </span>
                         <span style={{ fontSize: '10px', fontWeight: 800, color: '#4338ca', background: '#eef2ff', padding: '2px 7px', borderRadius: '6px' }}>
                           {item.screenName || 'Screen'} • {targetRoute}
                         </span>
+                        {(item.commitHash || item.gitPushed) && (
+                          <span style={{ fontSize: '10px', fontWeight: 800, fontFamily: 'monospace', color: '#065f46', background: '#d1fae5', padding: '2px 7px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <GitBranch size={10} />
+                            <span>{item.gitPushed ? 'Pushed' : 'Committed'}{item.commitHash ? ` ${String(item.commitHash).slice(0, 7)}` : ''}</span>
+                          </span>
+                        )}
                         {item.testerVerified === 'verified' && (
                           <span style={{ fontSize: '10px', fontWeight: 900, color: '#0369a1', background: '#e0f2fe', padding: '2px 7px', borderRadius: '6px' }}>
                             👍 QA Verified
@@ -735,6 +798,30 @@ const QaTestingPortalScreen = () => {
                       >
                         <span>Staging Link ↗</span>
                       </a>
+
+                      {isLiveAgent && (
+                        <a
+                          href={liveTrackUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            backgroundColor: '#ecfdf5',
+                            color: '#047857',
+                            border: '1px solid #a7f3d0',
+                            textDecoration: 'none',
+                            borderRadius: '10px',
+                            padding: '7px 10px',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          <Zap size={12} />
+                          <span>Track Live Agent ↗</span>
+                        </a>
+                      )}
                     </div>
 
                     {isResolved && (
@@ -1046,15 +1133,79 @@ const QaTestingPortalScreen = () => {
               )}
             </div>
 
-            <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '10px 12px', fontSize: '11.5px', color: '#065f46', fontWeight: 600 }}>
-              📩 Automatic notifications on completion: updates appear live in <strong>Fix History</strong> + completion email with Screen Verification Link is sent to <strong>support@nightbusjourney.com</strong>{testerEmail && testerEmail !== 'support@nightbusjourney.com' ? ` & ${testerEmail}` : ''}.
+            {/* 2-Option AI Execution Mode Switcher */}
+            <div>
+              <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#475569', textTransform: 'uppercase', marginBottom: '6px' }}>
+                Select AI Execution Pipeline (2 Options)
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setExecutionMode('live_agent')}
+                  style={{
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: '12px',
+                    border: executionMode === 'live_agent' ? '2px solid #4f46e5' : '1.5px solid #cbd5e1',
+                    backgroundColor: executionMode === 'live_agent' ? '#eef2ff' : '#ffffff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 900, color: executionMode === 'live_agent' ? '#3730a3' : '#334155' }}>
+                    <Zap size={14} color="#4f46e5" />
+                    <span>Option 1: Live Agent</span>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
+                    Dispatches immediately to <strong>agent.nightbusjourney.com</strong> with live stage tracker &amp; Git commit/push status.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setExecutionMode('automation_pipeline')}
+                  style={{
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: '12px',
+                    border: executionMode === 'automation_pipeline' ? '2px solid #059669' : '1.5px solid #cbd5e1',
+                    backgroundColor: executionMode === 'automation_pipeline' ? '#ecfdf5' : '#ffffff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 900, color: executionMode === 'automation_pipeline' ? '#065f46' : '#334155' }}>
+                    <Bot size={14} color="#059669" />
+                    <span>Option 2: Automation Pipeline</span>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
+                    Saves to MongoDB as pending for the existing Auto-Watcher queue without live agent dispatch.
+                  </div>
+                </button>
+              </div>
             </div>
+
+            {executionMode === 'live_agent' ? (
+              <div style={{ background: '#eef2ff', border: '1px solid #c7d2fe', borderRadius: '12px', padding: '10px 12px', fontSize: '11.5px', color: '#3730a3', fontWeight: 600 }}>
+                ⚡ Live Agent Tracking: Open <strong>Track Live Agent ↗</strong> on the ticket card or visit <strong>agent.nightbusjourney.com/ui</strong> to watch Triage → Coding → Verification → Git Commit &amp; Push live!
+              </div>
+            ) : (
+              <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '10px 12px', fontSize: '11.5px', color: '#065f46', fontWeight: 600 }}>
+                📩 Automatic notifications on completion: updates appear live in <strong>Fix History</strong> + completion email with Screen Verification Link is sent to <strong>support@nightbusjourney.com</strong>{testerEmail && testerEmail !== 'support@nightbusjourney.com' ? ` & ${testerEmail}` : ''}.
+              </div>
+            )}
 
             <button
               type="submit"
               disabled={submitting}
               style={{
-                background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
+                background: executionMode === 'live_agent'
+                  ? 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)'
+                  : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '12px',
@@ -1066,11 +1217,19 @@ const QaTestingPortalScreen = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                boxShadow: '0 6px 16px rgba(79, 70, 229, 0.3)',
+                boxShadow: executionMode === 'live_agent'
+                  ? '0 6px 16px rgba(79, 70, 229, 0.3)'
+                  : '0 6px 16px rgba(5, 150, 105, 0.3)',
               }}
             >
               <Send size={16} />
-              <span>{submitting ? 'Submitting to AI Queue...' : 'Send Test / Requirement to AI'}</span>
+              <span>
+                {submitting
+                  ? 'Submitting Ticket...'
+                  : executionMode === 'live_agent'
+                  ? 'Launch Live Agent Fix Now (agent.nightbusjourney.com)'
+                  : 'Save to Automation Pipeline Queue (Auto-Watcher)'}
+              </span>
             </button>
           </form>
         </div>

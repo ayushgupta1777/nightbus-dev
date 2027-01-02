@@ -16,11 +16,16 @@ import {
   Terminal,
   Activity,
   ImagePlus,
-  Trash2
+  Trash2,
+  Zap,
+  Bot,
+  ExternalLink
 } from 'lucide-react';
 import qaFeedbackService from '../services/qaFeedbackService';
 import { getRecentErrors, initErrorLogger } from '../utils/errorLogger';
 import { compressImageFileToDataUrl } from '../utils/qaImageHelper';
+
+const AGENT_DASHBOARD_BASE = 'https://agent.nightbusjourney.com/ui';
 
 // Helper to deduce Screen Name from route
 const getScreenNameFromPath = (pathname) => {
@@ -68,6 +73,7 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
   const [description, setDescription] = useState('');
   const [issueType, setIssueType] = useState('bug');
   const [severity, setSeverity] = useState('medium');
+  const [executionMode, setExecutionMode] = useState('live_agent'); // 'live_agent' | 'automation_pipeline'
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
@@ -144,6 +150,7 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
         description: description.trim(),
         type: issueType,
         severity,
+        executionMode,
         route: currentRoute,
         screenName: currentScreen,
         userRole: currentRole,
@@ -159,20 +166,23 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
           timestamp: new Date().toISOString(),
           userAgent: navigator.userAgent,
           userName: user?.name || 'Tester',
+          executionMode,
           ...(finalImageList.length > 0 ? { images: finalImageList } : {})
         }
       };
 
       const res = await qaFeedbackService.submitFeedback(payload);
-      setSubmissionSuccess(res?.data || res);
+      const savedTicket = res?.data || res;
+      setSubmissionSuccess(savedTicket);
       setDescription('');
       setAttachedImages([]);
 
-      // Auto close modal after 2.5 seconds
+      // Give tester extra time to click Live Agent Tracker when Live Agent mode is chosen
+      const closeDelayMs = (savedTicket?.executionMode || executionMode) === 'live_agent' ? 8500 : 2800;
       setTimeout(() => {
         setIsOpen(false);
         setSubmissionSuccess(null);
-      }, 2500);
+      }, closeDelayMs);
     } catch (err) {
       console.error('Failed to submit feedback:', err);
       setErrorMessage(err.message || 'Failed to submit report. Please check server connection.');
@@ -443,26 +453,57 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
             {/* Modal Body / Form */}
             <form onSubmit={handleSubmit} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Submission Success Notice */}
-              {submissionSuccess && (
-                <div style={{
-                  padding: '14px',
-                  borderRadius: '12px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  color: '#34d399'
-                }}>
-                  <CheckCircle2 size={20} />
-                  <div style={{ fontSize: '12px' }}>
-                    <strong>Issue Logged Successfully!</strong>
-                    <div style={{ color: '#a7f3d0', fontSize: '11px', marginTop: '2px' }}>
-                      Ticket #{submissionSuccess._id?.slice(-6) || 'SAVED'} is in DB. Ready for AI direct resolution.
+              {submissionSuccess && (() => {
+                const isLiveMode = (submissionSuccess.executionMode || executionMode) === 'live_agent';
+                const trackHref = submissionSuccess.agentTrackUrl || `${AGENT_DASHBOARD_BASE}?ticket=${submissionSuccess._id || ''}`;
+                return (
+                  <div style={{
+                    padding: '14px',
+                    borderRadius: '12px',
+                    background: isLiveMode ? 'rgba(99, 102, 241, 0.14)' : 'rgba(16, 185, 129, 0.12)',
+                    border: isLiveMode ? '1px solid rgba(129, 140, 248, 0.45)' : '1px solid rgba(16, 185, 129, 0.3)',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '10px',
+                    color: isLiveMode ? '#c7d2fe' : '#34d399'
+                  }}>
+                    <CheckCircle2 size={20} style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <div style={{ fontSize: '12px', flex: 1 }}>
+                      <strong>
+                        {isLiveMode ? 'Sent to SentinelGraph Live Agent!' : 'Queued in Automation Pipeline!'}
+                      </strong>
+                      <div style={{ color: isLiveMode ? '#e0e7ff' : '#a7f3d0', fontSize: '11px', marginTop: '2px' }}>
+                        {isLiveMode
+                          ? `Ticket #${submissionSuccess._id?.slice(-6) || 'LIVE'} (${submissionSuccess.agentStage || 'queued'}). Watch live coding, commit & push status:`
+                          : `Ticket #${submissionSuccess._id?.slice(-6) || 'SAVED'} is saved in DB for the Auto-Watcher queue.`}
+                      </div>
+                      {isLiveMode && (
+                        <a
+                          href={trackHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            marginTop: '8px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            background: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                            color: '#ffffff',
+                            textDecoration: 'none',
+                            padding: '6px 11px',
+                            borderRadius: '8px',
+                            fontSize: '11px',
+                            fontWeight: 700
+                          }}
+                        >
+                          <ExternalLink size={12} />
+                          <span>Track Live Agent (agent.nightbusjourney.com)</span>
+                        </a>
+                      )}
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Error Notice */}
               {errorMessage && (
@@ -754,6 +795,62 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 )}
               </div>
 
+              {/* Execution Pipeline Switcher: Live Agent vs Automation Pipeline */}
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Execution Mode
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {[
+                    {
+                      id: 'live_agent',
+                      title: 'Live Agent',
+                      desc: 'Instant LangGraph + Live Tracker & Push',
+                      icon: Zap,
+                      accent: '#818cf8'
+                    },
+                    {
+                      id: 'automation_pipeline',
+                      title: 'Automation Pipeline',
+                      desc: 'Save in DB for Auto-Watcher Queue',
+                      icon: Bot,
+                      accent: '#34d399'
+                    }
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const active = executionMode === opt.id;
+                    return (
+                      <button
+                        type="button"
+                        key={opt.id}
+                        onClick={() => setExecutionMode(opt.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '9px 10px',
+                          borderRadius: '10px',
+                          cursor: 'pointer',
+                          background: active ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+                          border: active ? `1.5px solid ${opt.accent}` : '1px solid rgba(255, 255, 255, 0.08)',
+                          color: '#f8fafc',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '3px',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: 700, color: active ? opt.accent : '#cbd5e1' }}>
+                          <Icon size={13} />
+                          <span>{opt.title}</span>
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.3 }}>
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Submit Button */}
               <button
                 type="submit"
@@ -761,7 +858,9 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 style={{
                   background: isSubmitting
                     ? 'rgba(99, 102, 241, 0.4)'
-                    : 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
+                    : executionMode === 'live_agent'
+                    ? 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)'
+                    : 'linear-gradient(135deg, #059669 0%, #047857 100%)',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '10px',
@@ -773,16 +872,18 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
-                  boxShadow: '0 4px 14px rgba(99, 102, 241, 0.4)',
+                  boxShadow: executionMode === 'live_agent'
+                    ? '0 4px 14px rgba(99, 102, 241, 0.4)'
+                    : '0 4px 14px rgba(5, 150, 105, 0.35)',
                   transition: 'all 0.2s ease'
                 }}
               >
                 {isSubmitting ? (
-                  <span>Saving to Database...</span>
+                  <span>{executionMode === 'live_agent' ? 'Dispatching to Live Agent...' : 'Saving to Database...'}</span>
                 ) : (
                   <>
                     <Send size={15} />
-                    <span>Submit to AI Resolution Queue</span>
+                    <span>{executionMode === 'live_agent' ? 'Send to Live Agent (Track Live)' : 'Save to Automation Pipeline Queue'}</span>
                   </>
                 )}
               </button>
