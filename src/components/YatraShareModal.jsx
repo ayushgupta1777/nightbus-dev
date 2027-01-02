@@ -133,12 +133,13 @@ const YatraShareModal = ({ pkg, user, onClose }) => {
   if (!pkg) return null;
 
   const refCode = getOrCreateReferralCode(user);
+  const baseSubpath = (import.meta.env?.BASE_URL || '/dev').replace(/\/$/, '');
   const originBase =
     typeof window !== 'undefined' && window.location.origin.includes('github.io')
       ? 'https://ayushgupta1777.github.io/nightbus-dev'
       : typeof window !== 'undefined'
-      ? window.location.origin
-      : 'https://ayushgupta1777.github.io/nightbus-dev';
+      ? `${window.location.origin}${baseSubpath}`
+      : 'https://nightbusjourney.com/dev';
 
   const bookingUrl = `${originBase}/yatra/${pkg._id}?ref=${encodeURIComponent(refCode)}`;
   const summaryText = buildShareSummaryText(pkg, refCode, bookingUrl);

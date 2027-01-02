@@ -2,7 +2,7 @@
 // Historical archive of previously resolved & deployed QA tickets from QA_RESOLUTION_LOG.md
 // so the QA team can review past fixes, AI understanding, results, and screen links anytime.
 
-const STAGING_BASE = 'https://ayushgupta1777.github.io/nightbus-dev';
+const STAGING_BASE = 'https://nightbusjourney.com/dev';
 
 export const QA_RESOLVED_ARCHIVE = [
   {

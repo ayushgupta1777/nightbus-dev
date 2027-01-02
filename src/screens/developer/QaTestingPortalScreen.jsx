@@ -30,8 +30,8 @@ import {
 } from 'lucide-react';
 import { compressImageFileToDataUrl, resolveQaImageUrl } from '../../utils/qaImageHelper';
 
-const STAGING_BASE = 'https://ayushgupta1777.github.io/nightbus-dev';
-const AGENT_DASHBOARD_BASE = 'https://agent.nightbusjourney.com/ui';
+const STAGING_BASE = 'https://nightbusjourney.com/dev';
+const AGENT_DASHBOARD_BASE = 'https://agent.nightbusjourney.com';
 
 const TARGET_SCREEN_OPTIONS = [
   { route: '/', screenName: 'HomeScreen', label: 'Home Page (/)' },
