@@ -1216,7 +1216,7 @@ const QaTestingPortalScreen = () => {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 900, color: executionMode === 'live_agent' ? '#3730a3' : '#334155' }}>
                     <Zap size={14} color="#4f46e5" />
-                    <span>Option 1: Live Agent (Watch Live)</span>
+                    <span>Option 1: Sentinel Agent (Live)</span>
                   </div>
                   <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
                     Starts fixing immediately &amp; shows live step-by-step screen on <strong>agent.nightbusjourney.com</strong> + Fix History here.
@@ -1240,10 +1240,10 @@ const QaTestingPortalScreen = () => {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 900, color: executionMode === 'automation_pipeline' ? '#065f46' : '#334155' }}>
                     <Bot size={14} color="#059669" />
-                    <span>Option 2: Automation Pipeline</span>
+                    <span>Option 2: Current Pipeline</span>
                   </div>
                   <div style={{ fontSize: '11px', color: '#475569', lineHeight: 1.35 }}>
-                    Saves as pending in MongoDB queue for the background Auto-Watcher pipeline.
+                    Continues existing MongoDB queue for the background Auto-Watcher pipeline.
                   </div>
                 </button>
               </div>
@@ -1287,8 +1287,8 @@ const QaTestingPortalScreen = () => {
                 {submitting
                   ? 'Submitting Ticket...'
                   : executionMode === 'live_agent'
-                  ? 'Launch Live Agent Fix Now (agent.nightbusjourney.com)'
-                  : 'Save to Automation Pipeline Queue (Auto-Watcher)'}
+                  ? 'Send to Sentinel Agent (Watch Live)'
+                  : 'Submit to Current Pipeline Queue (Auto-Watcher)'}
               </span>
             </button>
           </form>

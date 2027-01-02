@@ -523,6 +523,62 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 </div>
               )}
 
+              {/* 2-Option Pipeline Switcher — Right at Top of Modal */}
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#cbd5e1', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Choose Who Should Handle This (2 Options)
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {[
+                    {
+                      id: 'live_agent',
+                      title: 'Sentinel Agent (Live)',
+                      desc: 'New live AI agent • Watch live status & push',
+                      icon: Zap,
+                      accent: '#818cf8'
+                    },
+                    {
+                      id: 'automation_pipeline',
+                      title: 'Current Pipeline',
+                      desc: 'Existing DB queue for Auto-Watcher',
+                      icon: Bot,
+                      accent: '#34d399'
+                    }
+                  ].map((opt) => {
+                    const Icon = opt.icon;
+                    const active = executionMode === opt.id;
+                    return (
+                      <button
+                        type="button"
+                        key={opt.id}
+                        onClick={() => setExecutionMode(opt.id)}
+                        style={{
+                          textAlign: 'left',
+                          padding: '9px 10px',
+                          borderRadius: '10px',
+                          cursor: 'pointer',
+                          background: active ? (opt.id === 'live_agent' ? 'rgba(99, 102, 241, 0.22)' : 'rgba(16, 185, 129, 0.16)') : 'rgba(255, 255, 255, 0.03)',
+                          border: active ? `1.5px solid ${opt.accent}` : '1px solid rgba(255, 255, 255, 0.1)',
+                          color: '#f8fafc',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '3px',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: 800, color: active ? opt.accent : '#cbd5e1' }}>
+                          <Icon size={13} />
+                          <span>{opt.title}</span>
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.3 }}>
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Issue Type Selector */}
               <div>
                 <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -795,62 +851,6 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 )}
               </div>
 
-              {/* Execution Pipeline Switcher: Live Agent vs Automation Pipeline */}
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Where Should This Request Go?
-                </label>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                  {[
-                    {
-                      id: 'live_agent',
-                      title: 'Live Agent',
-                      desc: 'Starts now + watch live screen step by step',
-                      icon: Zap,
-                      accent: '#818cf8'
-                    },
-                    {
-                      id: 'automation_pipeline',
-                      title: 'Automation Pipeline',
-                      desc: 'Saves in DB queue for Auto-Watcher',
-                      icon: Bot,
-                      accent: '#34d399'
-                    }
-                  ].map((opt) => {
-                    const Icon = opt.icon;
-                    const active = executionMode === opt.id;
-                    return (
-                      <button
-                        type="button"
-                        key={opt.id}
-                        onClick={() => setExecutionMode(opt.id)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '9px 10px',
-                          borderRadius: '10px',
-                          cursor: 'pointer',
-                          background: active ? 'rgba(99, 102, 241, 0.16)' : 'rgba(255, 255, 255, 0.03)',
-                          border: active ? `1.5px solid ${opt.accent}` : '1px solid rgba(255, 255, 255, 0.08)',
-                          color: '#f8fafc',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '3px',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', fontWeight: 700, color: active ? opt.accent : '#cbd5e1' }}>
-                          <Icon size={13} />
-                          <span>{opt.title}</span>
-                        </div>
-                        <div style={{ fontSize: '10px', color: '#94a3b8', lineHeight: 1.3 }}>
-                          {opt.desc}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
               {/* Submit Button */}
               <button
                 type="submit"
@@ -879,11 +879,11 @@ const FloatingFeedbackWidget = ({ viewMode = 'phone' }) => {
                 }}
               >
                 {isSubmitting ? (
-                  <span>{executionMode === 'live_agent' ? 'Dispatching to Live Agent...' : 'Saving to Database...'}</span>
+                  <span>{executionMode === 'live_agent' ? 'Sending to Sentinel Agent...' : 'Saving to Queue...'}</span>
                 ) : (
                   <>
                     <Send size={15} />
-                    <span>{executionMode === 'live_agent' ? 'Send to Live Agent (Watch Status Live)' : 'Save to Automation Pipeline Queue'}</span>
+                    <span>{executionMode === 'live_agent' ? 'Send to Sentinel Agent (Watch Live)' : 'Submit to Current Pipeline Queue'}</span>
                   </>
                 )}
               </button>
